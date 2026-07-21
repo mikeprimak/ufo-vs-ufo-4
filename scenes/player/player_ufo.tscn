@@ -1,9 +1,8 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
 [ext_resource type="Script" path="res://scripts/aim_hud.gd" id="3_hud"]
-[ext_resource type="AudioStream" path="res://audio/hover_loop.wav" id="4_hum"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -100,9 +99,6 @@ surface_material_override/0 = SubResource("light_mat")
 top_level = true
 mesh = SubResource("shadow_mesh")
 surface_material_override/0 = SubResource("shadow_mat")
-
-[node name="HumSFX" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("4_hum")
 
 [node name="AimSystem" type="Node" parent="."]
 script = ExtResource("2_aim")

@@ -23,9 +23,6 @@ var wobble_amp_deg := 4.0                # peak tilt of a wobble — slight, gen
 var wobble_hz := 1.1                     # wobble oscillation speed
 var wobble_decay := 1.4                  # /s exponential settle back to flat
 var rim_spin_deg := 35.0                 # °/s lazy rim-light spin (idle personality)
-var hum_volume_db := -16.0               # hover hum loudness (placeholder loop)
-var hum_pitch_min := 0.9                 # hum pitch at rest...
-var hum_pitch_max := 1.25                # ...to full speed — the relaxing engine cue
 var cam_breath_fov_deg := 0.6            # idle camera FOV breathing, barely-there
 var cam_breath_hz := 0.06                # one breath ~17 s; fades out in action
 

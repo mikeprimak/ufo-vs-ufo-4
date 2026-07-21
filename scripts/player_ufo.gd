@@ -24,18 +24,10 @@ var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
 @onready var _shadow: MeshInstance3D = $Shadow
-@onready var _hum: AudioStreamPlayer = $HumSFX
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	# looping hum: imported WAVs don't loop by default; set it on the stream once
-	var wav := _hum.stream as AudioStreamWAV
-	if wav and wav.loop_mode == AudioStreamWAV.LOOP_DISABLED:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_end = wav.data.size() / 2  # frames (16-bit mono)
-	_hum.volume_db = Tuning.hum_volume_db
-	_hum.play()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -139,9 +131,6 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 
 	# rim lights spin lazily — idle personality
 	_lights.rotate_y(deg_to_rad(Tuning.rim_spin_deg) * delta)
-
-	# hover hum rises gently with speed — the relaxing engine cue
-	_hum.pitch_scale = lerpf(Tuning.hum_pitch_min, Tuning.hum_pitch_max, speed_frac)
 
 	# occasional wobble: a damped tilt around a random horizontal axis —
 	# a little idle personality, settling flat on its own

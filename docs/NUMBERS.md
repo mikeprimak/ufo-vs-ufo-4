@@ -23,7 +23,7 @@
 | Idle wobble | 4° @ 1.1 Hz, decay 1.4/s | occasional (every 4–9 s), random axis, settles flat (user call) |
 | Blob shadow | r 1.6u, 32% black, unshaded | pinned to ground under saucer — grounds the hover |
 | Rim lights | 4 emissive, 35°/s lazy spin | idle personality |
-| Hover hum | −16 dB, pitch 0.9→1.25 with speed | placeholder loop (donor boost_loop.wav) |
+| Hover hum | REMOVED for now | placeholder sounded bad (user call); revisit with real audio in 4.2 |
 | Camera breathing | ±0.6° FOV @ 0.06 Hz | idle only, fades out in action |
 
 ## Lock-on (Zelda-style — combat core)
