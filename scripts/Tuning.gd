@@ -149,6 +149,8 @@ var ram_damage := 5.0                    # direct; kills come from wall/ground s
 var ram_wall_damage := 30.0              # to the rammed rival
 var ram_cooldown := 0.5                  # s between saucer-bump events
 var ram_kill_window := 0.6               # s after a shove in which wall contact = rammed kill
+var ram_min_speed_frac := 0.35           # below this fraction of max speed, contact = nudge, not ram
+var ram_reaction_frac := 0.5             # rammer's share of the knockback (equal mass v1)
 var knockback_decay := 3.0               # /s exponential decay of shove velocity
 var missile_stagger := 6.0               # units/s impulse on missile hit — never control loss
 

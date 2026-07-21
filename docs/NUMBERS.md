@@ -98,7 +98,7 @@
 | Boost 1.6× · heat gain 40/s · cool 25/s · overheat 100 → 1.5s stall · shield drains same gauge | lift |
 
 ## Collision / ram (LIFTED)
-| Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 · ram-into-wall dmg 30 | lift |
+| Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
 
 ## Boundaries (LIFTED)
 | Invisible walls + ceiling · out-of-bounds grace 0.5s · relocate ~1.0s | lift |

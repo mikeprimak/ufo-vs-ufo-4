@@ -8,12 +8,19 @@ extends CharacterBody3D
 
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
+const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
 
 var look_pitch := 0.0                    # rad; camera/aim pitch (the disc stays level)
 var look_rate := 0.0                     # abs smoothed yaw rate, deg/s — camera reads it
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
 var _look_stick := Vector2.ZERO
+var _knockback := Vector3.ZERO           # shove velocity (rams, missile stagger, wall rebound);
+                                         # decays on its own, NEVER locks control (LIFTED §3d)
+var _scrape_cooldown := 0.0              # s between repeated contact taxes while grinding
+var _hard_contact := false               # in a thud-tier contact — one hit per impact, not per tick
+var _contact_gap := 0.0                  # s since we last touched geometry
+var _ram_cooldown := 0.0                 # s between saucer-bump events
 var _look_vel := Vector2.ZERO            # smoothed stick look rate (deg/s) — eases in/out
 var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion
 var _bob_time := 0.0
@@ -55,6 +62,8 @@ func is_wrecked() -> bool:
 func relocate_to(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
+	_knockback = Vector3.ZERO
+	_hard_contact = false
 	_speed_ramp = Tuning.relocate_start_speed_scale
 
 
@@ -110,12 +119,19 @@ func _physics_process(delta: float) -> void:
 		var flat_basis := Basis(Vector3.UP, rotation.y)
 		desired = flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
 				0.0, _move_input.y * Tuning.max_move_speed)
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	# knockback rides in a separate channel: subtract last frame's shove before
+	# reading intent back, so a shove decays on its own clock instead of being
+	# fought by move_accel (would clip the donor's floaty push-around short)
+	var flat := Vector3(velocity.x, 0.0, velocity.z) \
+			- Vector3(_knockback.x, 0.0, _knockback.z)
 	if _move_input.length_squared() < 0.001:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
 		flat = flat.move_toward(desired * _speed_ramp, Tuning.move_accel * delta)
+	_knockback *= exp(-Tuning.knockback_decay * delta)
+	_scrape_cooldown = maxf(_scrape_cooldown - delta, 0.0)
+	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)
 
 	# --- Vertical: hold hover_height above whatever terrain is below (contour-follow).
 	var ground_y := _probe_ground_y()
@@ -124,8 +140,15 @@ func _physics_process(delta: float) -> void:
 		var target_y := ground_y + Tuning.hover_height
 		lift = (target_y - global_position.y) * Tuning.terrain_follow_lerp
 
-	velocity = Vector3(flat.x, lift, flat.z)
+	velocity = Vector3(flat.x, lift, flat.z) + _knockback
+	# impact angle must come from the PRE-slide direction — after move_and_slide
+	# the direction has already been bent along the wall (LIFT_MAP §3a warning)
+	var pre_slide_dir := velocity.normalized()
+	var pre_slide_speed := Vector3(velocity.x, 0.0, velocity.z).length()
 	move_and_slide()
+	_handle_contacts(pre_slide_dir, pre_slide_speed, delta)
+	if _health.wrecked:
+		return  # a wall crash wrecked us this frame — skip cosmetics
 
 	# blob shadow: pinned to the ground under the saucer — grounds the hover
 	if is_nan(ground_y):
@@ -192,9 +215,102 @@ func _apply_locked_look(locked: Node3D, delta: float) -> void:
 	_look_vel = Vector2.ZERO
 
 
+## Shove impulse (rams, missile stagger, wall rebound). Decays on its own —
+## pushes us around without ever taking the stick away (LIFTED §3d, verbatim).
+func apply_shove(impulse: Vector3) -> void:
+	_knockback += impulse
+
+
+## Three-feel collision (LIFTED §3a — play-tested feel, tiers preserved
+## exactly): tier by impact angle from the PRE-slide travel dir vs the surface
+## normal. Shallow = graze (small tax, move_and_slide already glides us along);
+## steep = thud (speed crush + rebound + damage); near-perpendicular = the big
+## damage number. Damage lands per distinct impact, not per grind tick
+## (CONTACT_LINGER debounce). Never an instant destroy — you only explode at
+## zero health. Saucer contacts are rams, never wall geometry. Silent for now
+## (donor's pitched bump.wav waits for 4.2 like all audio).
+func _handle_contacts(travel_dir: Vector3, speed: float, delta: float) -> void:
+	var geometry: KinematicCollision3D = null
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var other := col.get_collider()
+		if other and other.has_method("apply_shove"):
+			_try_ram(other, col.get_normal(), speed)
+		elif geometry == null:
+			geometry = col
+	if geometry == null or travel_dir == Vector3.ZERO:
+		_contact_gap += delta  # linger so frame-flicker doesn't count as a fresh impact
+		if _contact_gap > CONTACT_LINGER:
+			_hard_contact = false
+		return
+	_contact_gap = 0.0
+	var normal := geometry.get_normal()
+	var incidence_deg := rad_to_deg(asin(clampf(travel_dir.dot(-normal), 0.0, 1.0)))
+	if incidence_deg >= Tuning.hard_hit_angle_deg:
+		if not _hard_contact:
+			# damage per distinct impact — grinding costs speed, damage lands once
+			var dmg := Tuning.crash_impact_damage \
+					if incidence_deg >= Tuning.crash_impact_angle_deg \
+					else Tuning.hard_hit_damage
+			take_hit(dmg)
+			if _health.wrecked:
+				_hard_contact = false
+				return
+		_hard_contact = true
+		if _scrape_cooldown == 0.0:
+			_scrape_cooldown = Tuning.scrape_tax_cooldown
+			_deflect(normal)
+	else:
+		_hard_contact = false
+		if _scrape_cooldown == 0.0:
+			_scrape_cooldown = Tuning.scrape_tax_cooldown
+			# graze tax rides the same ramp as everything else — a brief max-speed
+			# trim, not the donor's forward-speed penalty (1.7 semantics call)
+			_speed_ramp = minf(_speed_ramp, 1.0 - Tuning.wall_scrape_speed_loss)
+
+
+## Wall thud (LIFTED §3a with the §3b seam cut): speed crushed to a ramp floor
+## + a modest rebound off the wall; move_and_slide already deflects travel
+## along the wall. The donor also knocked the NOSE toward the along-wall
+## direction — an orientation write that would fight facing=aim here, so it is
+## deliberately dropped, not ported. Control stays live throughout
+## (kart-style survivable bounce — donor play-tested, don't "improve").
+func _deflect(normal: Vector3) -> void:
+	_speed_ramp = minf(_speed_ramp, Tuning.wall_hit_speed_floor)
+	apply_shove(normal * Tuning.hard_hit_bounce)
+
+
+## Ram-as-weapon (GAME_SPEC §8): meaningful-speed contact shoves the other
+## saucer away (speed-scaled) plus chip damage — the KILL comes from slamming
+## them into a wall inside their shove window. Below ram_min_speed_frac it's a
+## nudge: creeping into a rival is not an attack. Mass equal in v1
+## (saucer_mass); the rammer eats a reaction share, Newton-style, so a ram
+## reads weighty on both ends.
+func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
+	if _ram_cooldown > 0.0:
+		return
+	var frac := clampf(speed / Tuning.max_move_speed, 0.0, 1.0)
+	if frac < Tuning.ram_min_speed_frac:
+		return
+	_ram_cooldown = Tuning.ram_cooldown
+	var dir := Vector3(-normal.x, 0.0, -normal.z)  # normal points back at us; push them away, flat
+	if dir.length() < 0.01 and other is Node3D:
+		dir = other.global_position - global_position
+		dir.y = 0.0
+	if dir.length() < 0.01:
+		return
+	dir = dir.normalized()
+	other.apply_shove(dir * Tuning.ram_knockback * frac)
+	if other.has_method("take_hit"):
+		other.take_hit(Tuning.ram_damage)
+	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
+
+
 ## Wreck: the saucer vanishes into the burst (Health plays it) — collision off
 ## so nothing bumps an invisible ghost during the downtime. No fade-to-black.
 func _on_died() -> void:
+	_knockback = Vector3.ZERO  # a wreck clears any shove (donor _die call)
+	_hard_contact = false
 	_visual.visible = false
 	_shadow.visible = false
 	_col.set_deferred("disabled", true)
