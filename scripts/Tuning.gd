@@ -168,7 +168,7 @@ var boost_ramp_down := 1.5               # /s ease down — boost coasts off (mo
 
 # ---- Shield (LIFTED energy bubble) ----
 var shield_heat_per_s := 35.0            # a bit cheaper than boost
-var shield_reflect_chance := 0.25        # odds a deflected bullet snaps back at the shooter
+var shield_reflect_chance := 0.75        # odds a deflected bullet snaps back at the shooter (user retune: was 0.25 — shield should punish shooters)
 var shield_reflect_cone_deg := 6.0
 var shield_radius := 2.2
 

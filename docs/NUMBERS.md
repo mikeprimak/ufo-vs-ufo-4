@@ -97,7 +97,7 @@
 
 ## Boost + shield (LIFTED, shared heat gauge — built at 2.1)
 | Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 100 → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
-| Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 25% snap back at shooter in a 6° cone · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
+| Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 75% snap back at shooter in a 6° cone (user retune, was 25%) · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
 
 ## Collision / ram (LIFTED)
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
