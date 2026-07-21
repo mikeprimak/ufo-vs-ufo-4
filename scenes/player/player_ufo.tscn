@@ -1,6 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
+[ext_resource type="Script" path="res://scripts/aim_hud.gd" id="3_hud"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -36,3 +38,17 @@ surface_material_override/0 = SubResource("saucer_mat")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
 mesh = SubResource("dome_mesh")
 surface_material_override/0 = SubResource("saucer_mat")
+
+[node name="AimSystem" type="Node" parent="."]
+script = ExtResource("2_aim")
+
+[node name="UI" type="CanvasLayer" parent="AimSystem"]
+
+[node name="AimHUD" type="Control" parent="AimSystem/UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_hud")

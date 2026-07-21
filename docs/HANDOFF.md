@@ -3,14 +3,15 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Current position
-- **Roadmap step:** 1.1 BUILT (omnidirectional flight + fixed camera) — **awaiting user playtest** before 1.2 (detached reticle, LIFT).
+- **Roadmap step:** 1.2 BUILT (detached reticle, LIFT) — **awaiting user playtest** before 1.3 (weapons, LIFT).
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
 
-## Step 1.1 — how to playtest
-- Run the project (main scene is `tests/flight_test.tscn`): WASD / left stick.
-- Check: push-a-direction = go-that-direction on screen, always; small stick = creep; zero input = crisp hover stop; height follows the mounds; cosmetic tilt + idle bob only (body never rotates); camera never rotates.
-- **Likely retune:** `Tuning.cam_distance/cam_height` are the racer's chase values (9 / 2.5) per NUMBERS.md — at hover height 6 this frames fairly low/flat for reading a battlefield. If it feels wrong, raise `cam_height` (try 10–14) and/or `cam_distance` and log the call in DECISIONS.md + NUMBERS.md.
-- New scripts: `scripts/player_ufo.gd` (fresh, arena — donor flight model NOT ported), `scripts/fixed_camera.gd`. Player scene: `scenes/player/player_ufo.tscn`.
+## Step 1.2 — how to playtest
+- Run the project (main scene is `tests/aim_test.tscn`): WASD/left stick to fly, mouse/right stick to aim. Esc frees the mouse; click recaptures.
+- Check: aim fully independent of movement (fly one way, aim another); reticle eases with no overshoot; lock bracket acquires the red dummies (incl. the far one at ~170u) and tightens; tracking assist nudges the reticle with a bracketed target.
+- Aim feel dials: `Tuning.reticle_speed_px` (most important number in the game), `aim_settle_lerp`, `mouse_aim_scale`, `aim_sensitivity`.
+- Aim lives in the player scene: `PlayerUFO/AimSystem` (+ `UI/AimHUD`), so every scene with the player gets the reticle. Twin near/far reticle kept as lifted — trim to single only if playtest says the depth cue is noise on a fixed-height plane.
+- Camera framing note from 1.1 still open: `cam_height`/`cam_distance` are racer values; retune when it bothers you.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

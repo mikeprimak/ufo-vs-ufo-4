@@ -1,0 +1,97 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://tests/aim_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/fixed_camera.gd" id="3_cam"]
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="StandardMaterial3D" id="ground_mat"]
+albedo_color = Color(0.22, 0.32, 0.24, 1)
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="SphereShape3D" id="mound_shape_25"]
+radius = 25.0
+
+[sub_resource type="StandardMaterial3D" id="mound_mat"]
+albedo_color = Color(0.38, 0.32, 0.24, 1)
+
+[sub_resource type="SphereMesh" id="mound_mesh_25"]
+radius = 25.0
+height = 50.0
+
+[sub_resource type="BoxShape3D" id="dummy_shape"]
+size = Vector3(3, 3, 3)
+
+[sub_resource type="StandardMaterial3D" id="dummy_mat"]
+albedo_color = Color(0.9, 0.3, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="dummy_mesh"]
+size = Vector3(3, 3, 3)
+
+[node name="AimTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+surface_material_override/0 = SubResource("ground_mat")
+
+[node name="Mound1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, -18, -35)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound1"]
+shape = SubResource("mound_shape_25")
+
+[node name="Mesh" type="MeshInstance3D" parent="Mound1"]
+mesh = SubResource("mound_mesh_25")
+surface_material_override/0 = SubResource("mound_mat")
+
+[node name="Dummy1" type="StaticBody3D" parent="." groups=["targets"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 6, -15)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Dummy1"]
+shape = SubResource("dummy_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Dummy1"]
+mesh = SubResource("dummy_mesh")
+surface_material_override/0 = SubResource("dummy_mat")
+
+[node name="Dummy2" type="StaticBody3D" parent="." groups=["targets"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 6, 30)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Dummy2"]
+shape = SubResource("dummy_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Dummy2"]
+mesh = SubResource("dummy_mesh")
+surface_material_override/0 = SubResource("dummy_mat")
+
+[node name="DummyFar" type="StaticBody3D" parent="." groups=["targets"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -170)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="DummyFar"]
+shape = SubResource("dummy_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="DummyFar"]
+mesh = SubResource("dummy_mesh")
+surface_material_override/0 = SubResource("dummy_mat")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)
+shadow_enabled = false
+
+[node name="PlayerUFO" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("../PlayerUFO")
