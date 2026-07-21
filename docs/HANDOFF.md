@@ -3,8 +3,14 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Current position
-- **Roadmap step:** 0.1 COMPLETE (project + skeleton). **Next: 1.1 — omnidirectional flight + fixed camera.**
+- **Roadmap step:** 1.1 BUILT (omnidirectional flight + fixed camera) — **awaiting user playtest** before 1.2 (detached reticle, LIFT).
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
+
+## Step 1.1 — how to playtest
+- Run the project (main scene is `tests/flight_test.tscn`): WASD / left stick.
+- Check: push-a-direction = go-that-direction on screen, always; small stick = creep; zero input = crisp hover stop; height follows the mounds; cosmetic tilt + idle bob only (body never rotates); camera never rotates.
+- **Likely retune:** `Tuning.cam_distance/cam_height` are the racer's chase values (9 / 2.5) per NUMBERS.md — at hover height 6 this frames fairly low/flat for reading a battlefield. If it feels wrong, raise `cam_height` (try 10–14) and/or `cam_distance` and log the call in DECISIONS.md + NUMBERS.md.
+- New scripts: `scripts/player_ufo.gd` (fresh, arena — donor flight model NOT ported), `scripts/fixed_camera.gd`. Player scene: `scenes/player/player_ufo.tscn`.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

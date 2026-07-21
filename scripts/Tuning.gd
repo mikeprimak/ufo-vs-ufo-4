@@ -19,6 +19,7 @@ var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
 # ---- Camera (FIXED orientation — never rotates; angle lifted from racer) ----
 var cam_distance := 9.0                  # donor's proven framing distance
 var cam_height := 2.5
+var cam_lag := 0.15                      # s of positional follow lag (donor value)
 var cam_fov := 75.0
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
 
