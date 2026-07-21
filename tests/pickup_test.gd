@@ -17,9 +17,10 @@ func _ready() -> void:
 			"through one, the readout flips to MSL 2, and RT throws missiles ",
 			"until they're gone — then the trigger silently hands back to the ",
 			"gun. A used crate blinks out and returns after 6s. Fly ~110u from ",
-			"the middle in any direction: TURN BACK flashes, and half a second ",
-			"later you're set back inside the rim, still facing the same way, ",
-			"rolling — never a dead stop. The rival still contests the humans. ",
+			"the middle in any direction: TURN BACK flashes and you get 8s to fly ",
+			"back in on your own; ignore it and you're set back inside the rim, ",
+			"still facing the same way, rolling — never a dead stop. The rival ",
+			"still contests the humans. ",
 			"R = relocate to spawn.")
 
 

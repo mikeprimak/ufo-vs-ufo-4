@@ -2,6 +2,7 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (2.2 playtest, user call)** `oob_grace` 0.5s → **8.0s**. Half a second is a yank; 8s is a warning you can act on — you see TURN BACK, you turn back, nothing happens to you. The relocate becomes the consequence of ignoring it rather than the boundary itself. 2.1 and 2.2 otherwise PASSED playtest as built (no other retunes requested).
 - **2026-07-21 (2.2)** Donor's `ammo_pickup.gd` ported as **`weapon_pickup.gd`** — the rename is the point: the machine gun has no ammo now (it eats the gauge), so a crate hands you a WEAPON, not a refill. Gun-crate `kind` dropped entirely; missile is the only kind until more pickup weapons exist. Player-only (guarded by "does this body have a MissileLauncher"), donor call kept — rivals get ammo concerns at 2.5. Pickup SFX stripped (audio 4.2). Grabbing at cap still consumes the crate (donor kart convention).
 - **2026-07-21 (2.2)** `missile_start_count` 3 → **0**: you spawn with the gun and nothing else, so the first crate is a real event. Crates are the whole weapon economy — GAME_SPEC §19's cut of the credit/upgrade economy stands.
 - **2026-07-21 (2.2)** Crates are placed by **`pickup_field.gd`** from an exported `Array[Vector2]` of XZ points, raycast down to sit `height` above whatever ground is under them — data-driven, never hand-placed (CLAUDE.md guardrail), and the same list survives the 3.1 arena builder. Crate position is set BEFORE `add_child` because the crate latches its bob rest-height in `_ready`.

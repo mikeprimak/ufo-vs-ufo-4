@@ -207,6 +207,6 @@ var pickup_trigger_radius := 5.0         # generous grab sphere, units
 # ---- Boundaries (pattern LIFTED; arena geometry is new) ----
 var arena_radius := 220.0                # playable circle, units — invisible, no ceiling needed
 var relocate_inset := 12.0               # put you back this far INSIDE the rim, not on it
-var oob_grace := 0.5                     # s out of bounds before relocate (NUMBERS.md)
+var oob_grace := 8.0                     # s out of bounds before relocate (user playtest: 0.5 yanked too fast — give a real chance to turn back)
 var relocate_time_cost := 1.0            # s to ramp back to full speed after relocate
 var relocate_start_speed_scale := 0.25   # rolling start — never a dead stop

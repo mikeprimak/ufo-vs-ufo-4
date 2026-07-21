@@ -104,7 +104,7 @@
 
 ## Pickups + boundaries (built at 2.2)
 | Missile crate: +2 toward cap 6 · trigger sphere 5u · respawn 6s · spins 60°/s, bobs 0.5u @ 0.6 Hz · placed from a Vector2 point list, 6u above the ground under each point | lift; placement is new |
-| Arena: circle radius 220 (test scenes override) · out-of-bounds grace 0.5s → relocate to the rim, 12u inset · rolling restart at 25% speed over 1.0s | pattern lift, geometry new |
+| Arena: circle radius 220 (test scenes override) · out-of-bounds grace 8s (user playtest retune, was 0.5) → relocate to the rim, 12u inset · rolling restart at 25% speed over 1.0s | pattern lift, geometry new |
 | Player starts with 0 missiles — the machine gun is the only thing you always have | new (one-shoot-button model) |
 
 ## Collision / ram (LIFTED)
