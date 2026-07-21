@@ -1,27 +1,27 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene format=3 uid="uid://ddhso4lgedpks"]
 
-[ext_resource type="Script" path="res://tests/flight_test.gd" id="1_test"]
+[ext_resource type="Script" uid="uid://c3pf1k28f677s" path="res://tests/flight_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
-[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
+[ext_resource type="Script" uid="uid://26c78pn3rp0g" path="res://scripts/chase_camera.gd" id="3_cam"]
 
 [sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
 size = Vector3(400, 1, 400)
 
 [sub_resource type="StandardMaterial3D" id="ground_mat"]
 albedo_color = Color(0.22, 0.32, 0.24, 1)
 
-[sub_resource type="BoxMesh" id="ground_mesh"]
-size = Vector3(400, 1, 400)
-
 [sub_resource type="SphereShape3D" id="mound_shape_25"]
 radius = 25.0
-
-[sub_resource type="StandardMaterial3D" id="mound_mat"]
-albedo_color = Color(0.38, 0.32, 0.24, 1)
 
 [sub_resource type="SphereMesh" id="mound_mesh_25"]
 radius = 25.0
 height = 50.0
+
+[sub_resource type="StandardMaterial3D" id="mound_mat"]
+albedo_color = Color(0.38, 0.32, 0.24, 1)
 
 [sub_resource type="SphereShape3D" id="mound_shape_30"]
 radius = 30.0
@@ -33,92 +33,91 @@ height = 60.0
 [sub_resource type="BoxShape3D" id="pillar_shape"]
 size = Vector3(4, 14, 4)
 
-[sub_resource type="StandardMaterial3D" id="pillar_mat"]
-albedo_color = Color(0.5, 0.5, 0.55, 1)
-
 [sub_resource type="BoxMesh" id="pillar_mesh"]
 size = Vector3(4, 14, 4)
 
-[node name="FlightTest" type="Node3D"]
+[sub_resource type="StandardMaterial3D" id="pillar_mat"]
+albedo_color = Color(0.5, 0.5, 0.55, 1)
+
+[node name="FlightTest" type="Node3D" unique_id=2127092525]
 script = ExtResource("1_test")
 
-[node name="Ground" type="StaticBody3D" parent="."]
+[node name="Ground" type="StaticBody3D" parent="." unique_id=166449174]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=687910265]
 shape = SubResource("ground_shape")
 
-[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=1791865401]
 mesh = SubResource("ground_mesh")
 surface_material_override/0 = SubResource("ground_mat")
 
-[node name="Mound1" type="StaticBody3D" parent="."]
+[node name="Mound1" type="StaticBody3D" parent="." unique_id=853354063]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, -18, -35)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound1"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound1" unique_id=1614532536]
 shape = SubResource("mound_shape_25")
 
-[node name="Mesh" type="MeshInstance3D" parent="Mound1"]
+[node name="Mesh" type="MeshInstance3D" parent="Mound1" unique_id=880774173]
 mesh = SubResource("mound_mesh_25")
 surface_material_override/0 = SubResource("mound_mat")
 
-[node name="Mound2" type="StaticBody3D" parent="."]
+[node name="Mound2" type="StaticBody3D" parent="." unique_id=1590675938]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, -21, 25)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound2"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound2" unique_id=1953978721]
 shape = SubResource("mound_shape_30")
 
-[node name="Mesh" type="MeshInstance3D" parent="Mound2"]
+[node name="Mesh" type="MeshInstance3D" parent="Mound2" unique_id=1520054406]
 mesh = SubResource("mound_mesh_30")
 surface_material_override/0 = SubResource("mound_mat")
 
-[node name="Mound3" type="StaticBody3D" parent="."]
+[node name="Mound3" type="StaticBody3D" parent="." unique_id=527512552]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, -19, 70)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound3"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Mound3" unique_id=1302101263]
 shape = SubResource("mound_shape_25")
 
-[node name="Mesh" type="MeshInstance3D" parent="Mound3"]
+[node name="Mesh" type="MeshInstance3D" parent="Mound3" unique_id=1720070599]
 mesh = SubResource("mound_mesh_25")
 surface_material_override/0 = SubResource("mound_mat")
 
-[node name="Pillar1" type="StaticBody3D" parent="."]
+[node name="Pillar1" type="StaticBody3D" parent="." unique_id=750401508]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 7, -20)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar1"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar1" unique_id=441804415]
 shape = SubResource("pillar_shape")
 
-[node name="Mesh" type="MeshInstance3D" parent="Pillar1"]
+[node name="Mesh" type="MeshInstance3D" parent="Pillar1" unique_id=58123767]
 mesh = SubResource("pillar_mesh")
 surface_material_override/0 = SubResource("pillar_mat")
 
-[node name="Pillar2" type="StaticBody3D" parent="."]
+[node name="Pillar2" type="StaticBody3D" parent="." unique_id=1894462830]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 7, 20)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar2"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar2" unique_id=808758781]
 shape = SubResource("pillar_shape")
 
-[node name="Mesh" type="MeshInstance3D" parent="Pillar2"]
+[node name="Mesh" type="MeshInstance3D" parent="Pillar2" unique_id=1237767104]
 mesh = SubResource("pillar_mesh")
 surface_material_override/0 = SubResource("pillar_mat")
 
-[node name="Pillar3" type="StaticBody3D" parent="."]
+[node name="Pillar3" type="StaticBody3D" parent="." unique_id=1337958759]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 7, 55)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar3"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar3" unique_id=1451717224]
 shape = SubResource("pillar_shape")
 
-[node name="Mesh" type="MeshInstance3D" parent="Pillar3"]
+[node name="Mesh" type="MeshInstance3D" parent="Pillar3" unique_id=1478740075]
 mesh = SubResource("pillar_mesh")
 surface_material_override/0 = SubResource("pillar_mat")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1539036803]
 transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)
-shadow_enabled = false
 
-[node name="PlayerUFO" parent="." instance=ExtResource("2_player")]
+[node name="PlayerUFO" parent="." unique_id=259010705 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1145446320]
 script = ExtResource("3_cam")
 target_path = NodePath("../PlayerUFO")

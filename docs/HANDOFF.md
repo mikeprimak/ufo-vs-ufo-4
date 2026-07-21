@@ -2,6 +2,12 @@
 
 > Read me first each session. Update at the end of every change set.
 
+## Last session (2026-07-21) — summary
+- Steps 0.1 → 1.3 all built and tagged: skeleton (`step-0-setup`), dual-stick movement + chase cam (`step-1.1-move-v2`), nose-aim + red highlight (`step-1.2-aim-v2`), Zelda lock-on (`step-1.3-lockon`).
+- Mid-session CONTROL PIVOT: omnidirectional twin-stick + detached reticle → standard dual-stick shooter (see DECISIONS). Updated specs adopted into /docs.
+- Playtest feel passes (all user calls, in DECISIONS/NUMBERS): camera never below saucer, no camera roll, saucer stays flat, crosshair leads the nose, slower look (90°/s smoothed), slower move (20 u/s), hover 9u, lazy bob + occasional wobble, blob shadow, floaty accel 50, terrain swell 3/s, spinning rim lights, idle camera breathing. ALL SOUND REMOVED for now (placeholder hum rejected — real audio waits for 4.2).
+- **Step 1.3 lock-on is UNPLAYTESTED** — that's where next session starts.
+
 ## Current position
 - **Step 1.3 (lock-on) BUILT** — **awaiting user playtest** before 1.4 (weapons, LIFT). 1.1/1.2 playtested and feel-tuned (see DECISIONS).
 - Specs in /docs are current (user's updated GAME_SPEC §4/§5/§6a + ROADMAP + NUMBERS adopted).
@@ -19,9 +25,10 @@
 - Feel dials: `Tuning.look_yaw_speed_deg` / `look_pitch_speed_deg` / `mouse_look_deg_per_px` (look feel), `cam_lag` (swing-behind), `look_pitch_min/max_deg` (pitch reach).
 - Kept for next step (lock-on): `aim_system.gd` lock scan (`lock_range`, `lock_radius_px`, `lock_segment_*`), bracket HUD, `gun_stickiness_bias` for aim assist.
 
-## Notes for new step 1.3 (lock-on)
-- LB (Zelda Z-target): locked → camera frames both, auto-face target, left stick target-relative (fwd/back = distance, left/right = orbit), right stick = switch targets, LB again = release. Needs a `lock_on` input action (LB / keyboard key) added to the Input Map.
-- Acquisition stays generous; layer aim assist on top for lots of kills.
+## Next session
+1. **Playtest lock-on** (instructions above), retune dials to taste.
+2. Then **step 1.4 — weapons (LIFT)**: machine gun (pooled tracers) + homing missile from `_lift/scripts/` per LIFT_MAP §2/§5 (mind the `"targets"` contract §5a, `activate()` signature §5d, pooling §5e). Wire to nose-aim + locked-fire; layer aim assist (`aim_assist_magnetism`, `bullet_magnetism` dials already staged). Weapons need SFX eventually but audio is deferred — port weapons silent.
+3. Decide keyboard/mouse target-switch gesture (mouse wheel?) while wiring weapons.
 
 ## Known benign noise
 - Headless smoke test prints `2 ObjectDB instances were leaked at exit` — it's the hover-hum AudioStreamWAV caught mid-playback by `--quit-after`. Exit code stays 0; not a real leak. Don't chase it.
