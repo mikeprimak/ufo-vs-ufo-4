@@ -82,7 +82,14 @@ func _fire() -> void:
 		missiles -= 1
 
 	var dir: Vector3 = aim.aim_dir
-	var target: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) else null
+	# a missile chases whatever the reticle claimed — hard lock first, else the
+	# soft lock. Without this the button would still be mandatory for missiles,
+	# which is exactly the friction the soft lock exists to remove (2.2r).
+	var target: Node3D = aim.locked_target
+	if not is_instance_valid(target):
+		target = aim.soft_target
+	if not is_instance_valid(target):
+		target = null
 	var missile := _next_missile()
 	missile.activate(player.global_position + dir * MUZZLE_OFFSET, dir, target, player)
 

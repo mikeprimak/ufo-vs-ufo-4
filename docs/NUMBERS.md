@@ -32,7 +32,8 @@
 | Highlight range | 80 units | targetable goes red near crosshair when this close |
 | Highlight cone | 35° off facing | how "near the crosshair" to highlight |
 | Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
-| Lock acquire | instant on RB | generous — key dial for "lots of kills" |
+| Soft lock (no button) | claim cone 12° half-angle (= the drawn circle) · release 22° (sticky) · steal threshold 0.6× screen distance · range 100u | key dial for "lots of kills" |
+| Hard lock acquire | instant on RB — commits whatever soft lock already claimed | generous |
 | Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
 | Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
 | Target-switch (kb/mouse) | mouse wheel while locked | up = left, down = right; same screen-space pick |
@@ -58,7 +59,7 @@
 |---|---|---|
 | Aim = facing | yes | fire where you look; center crosshair |
 | Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
-| Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
+| Bullet magnetism | 0.45 (was 0.15) | shot dir slerped toward the soft/hard-locked target at launch — this is what makes the button-free reticle work |
 | Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
 | Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
 

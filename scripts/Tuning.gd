@@ -52,12 +52,13 @@ var aim_sensitivity_min := 0.4
 var aim_sensitivity_max := 2.0
 var aim_line_length := 120.0             # units; shot/aim reach (gun range)
 
-# ---- Target highlight + lock-on (Zelda-style — the combat core) ----
-var highlight_range := 80.0              # targetable goes red near the crosshair inside this
-var highlight_cone_deg := 35.0           # how "near the crosshair" counts, off facing
-var bracket_tighten_time := 0.15         # highlight bracket animation
-var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate
-var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked
+# ---- Soft lock (the big reticle — automatic, no button) + hard lock ----
+var soft_lock_range := 100.0             # a target inside this AND inside the reticle soft-locks
+var soft_lock_cone_deg := 12.0           # THE RETICLE: half-angle off aim; the drawn circle is this
+var soft_lock_release_deg := 22.0        # sticky — hold the target until aim drifts THIS far off
+var soft_lock_steal_frac := 0.6          # a rival must be this much nearer the crosshair to steal the soft lock
+var bracket_tighten_time := 0.15         # bracket animation
+var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when hard-locked
 var lock_break_range := 140.0            # target too far -> auto-release
 var lock_switch_flick := 0.6             # stick magnitude that counts as a switch flick
 var lock_switch_rearm := 0.35            # stick must settle below this before the next flick
@@ -67,7 +68,7 @@ var cam_lock_blend := 4.0                # /s ease in/out of the locked framing
 
 # ---- Aim assist (layered so free-fire AND locked-fire feel deadly) ----
 var aim_assist_magnetism := 0.25         # look slows over targets (1.4)
-var bullet_magnetism := 0.15             # near-misses curve slightly toward the target (1.4)
+var bullet_magnetism := 0.45             # shots bend toward the SOFT-locked target (2.2r: was 0.15 — soft lock is the aim system now, it has to visibly work)
 
 # ---- Machine gun (LIFTED; the DEFAULT weapon — never runs out) ----
 var gun_damage := 2.0                    # low — reward sustained tracking

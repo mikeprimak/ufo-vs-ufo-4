@@ -108,30 +108,20 @@ func _physics_process(delta: float) -> void:
 				delta * (1.0 - Tuning.relocate_start_speed_scale)
 				/ maxf(Tuning.relocate_time_cost, 0.001))
 
+	# Lock only ever aims — it NEVER changes how you move (user call, 2.2r).
+	# The donor's target-relative orbit mode is gone: switching the meaning of
+	# the stick because something wandered into your sights is disorienting,
+	# and it wrecked the creep-and-grab. With the nose pinned on a target,
+	# plain strafing already circles it — the orbit falls out for free.
 	var locked: Node3D = _aim.locked_target
-	var desired := Vector3.ZERO
 	if is_instance_valid(locked):
-		# Z-target mode (GAME_SPEC §6a): auto-face the target; left stick is
-		# TARGET-relative — fwd/back = close/retreat, left/right = orbit
-		_apply_locked_look(locked, delta)
-		var to_t := locked.global_position - global_position
-		to_t.y = 0.0
-		var dist := to_t.length()
-		if dist > 0.01:
-			var fwd := to_t / dist
-			var tangent := fwd.cross(Vector3.UP)  # facing the target, this is "my right"
-			# orbit is an angular rate around the target; cap the linear speed
-			# so far targets don't turn the orbit into a slingshot
-			var tangential := minf(deg_to_rad(Tuning.lock_orbit_speed_deg) * dist,
-					Tuning.strafe_speed)
-			desired = fwd * -_move_input.y * Tuning.max_move_speed \
-					+ tangent * _move_input.x * tangential
+		_apply_locked_look(locked, delta)  # auto-face; the stick is untouched
 	else:
 		_apply_look(delta)
-		# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
-		var flat_basis := Basis(Vector3.UP, rotation.y)
-		desired = flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
-				0.0, _move_input.y * Tuning.max_move_speed)
+	# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
+	var flat_basis := Basis(Vector3.UP, rotation.y)
+	var desired := flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
+			0.0, _move_input.y * Tuning.max_move_speed)
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -188,7 +178,7 @@ func _apply_look(delta: float) -> void:
 	# aim-assist magnetism (1.4): the look slows while a target is under your
 	# sights, so the crosshair "sticks" as it sweeps across — generous free-fire
 	var assist := 1.0
-	if is_instance_valid(_aim.highlighted_target):
+	if is_instance_valid(_aim.soft_target):
 		assist = 1.0 - Tuning.aim_assist_magnetism
 	# settle-lerp on the turn RATE (donor trick, applied to look): the turn
 	# eases up to speed and eases to rest — smooth, controllable, no snap

@@ -2,9 +2,18 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## This session (2026-07-21, seventh sitting) — control retune, then STEP 2.2 BUILT
+## This session (2026-07-21, seventh sitting) — control retune, STEP 2.2, then SOFT LOCK
 
-### Step 2.2 — weapon crates + arena boundaries — BUILT + PLAYTESTED + APPROVED (`step-2.2-pickups`)
+### Soft lock — targeting without a button (2.2r, user call, BUILT — awaiting playtest)
+- **Big reticle circle** drawn at screen center at the TRUE size of the claim cone (`soft_lock_cone_deg` 12°, computed against camera FOV — it widens when boost widens the FOV). Enemy inside it → claimed automatically: red bracket, bullets bend onto it (`bullet_magnetism` 0.15 → **0.45**), missiles chase it. No button, aim stays free.
+- **Sticky, two cones:** claim at 12°, hold until aim drifts to 22°, and another target only steals the claim by being 0.6× nearer the crosshair. One cone flickers; this doesn't.
+- **Neither lock changes movement any more** — the target-relative orbit mode is deleted. Left stick is always forward/back + strafe relative to facing. With the nose auto-faced by hard lock, strafing already circles the target, so the orbit falls out for free.
+- **Hard lock (RB) survives as the commitment layer:** auto-face + camera framing + target switching, and it one-taps whatever soft lock already claimed.
+- `highlighted_target` → `soft_target` throughout; `lock_orbit_speed_deg` deleted. Verified headless (claim / sticky hold / release all correct). Smoke test exit 0.
+
+### Step 2.2 (earlier this sitting)
+
+**Weapon crates + arena boundaries — BUILT + PLAYTESTED + APPROVED (`step-2.2-pickups`)**
 - **`weapon_pickup.gd`** (donor `ammo_pickup.gd`, renamed — the gun has no ammo now, so a crate is a WEAPON): orange spinning/bobbing pillar, 5u grab sphere, +2 missiles, blinks out and returns after 6s. Player-only. Silent (audio 4.2).
 - **`pickup_field.gd`** places crates from an exported `Array[Vector2]` of XZ points, raycast down so they float 6u above whatever ground is under them — data-driven, never hand-placed; the same point list feeds the 3.1 arena builder.
 - **`arena_bounds.gd`** — donor's dwell-then-relocate PATTERN on new geometry: a flat XZ circle (`arena_radius` 220; test scenes override). Out of bounds → flashing TURN BACK for `oob_grace` 8s (playtest retune, was 0.5) → set back on the rim you left from (12u inset), facing untouched, rolling at 25% speed. No visible wall, no ceiling.
@@ -48,6 +57,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **The question worth answering:** with missiles scarce, does the gun-plus-crate rhythm hold up against a tank in `tests/ground_test.tscn` (crates are in there too)? Dial `missile_crate_refill` (2) / `pickup_respawn_s` (6) / `missile_cap` (6).
 
 ## Next session
+0. **Playtest the soft lock first** (it changes how all combat feels): does the circle read? do kills come easy? does hard lock still feel worth pressing, or should it go too? Dials: `soft_lock_cone_deg` / `soft_lock_release_deg` / `bullet_magnetism`.
 1. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
 
 ## Previous session (2026-07-21, fifth sitting) — summary

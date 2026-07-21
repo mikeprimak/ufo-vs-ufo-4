@@ -84,11 +84,12 @@ func _fire() -> void:
 	boost.add_heat(Tuning.gun_heat_per_shot)
 
 	var dir: Vector3 = aim.aim_dir
-	# bullet magnetism (aim-assist layer): shots leave slightly bent toward the
-	# locked — or red-highlighted — target, so near-misses connect (GAME_SPEC:
-	# generous hits). Same slerp structure as the donor's stickiness bias.
+	# bullet magnetism: shots bend onto the SOFT-locked target (or the hard lock
+	# if you committed to one). This is what makes the button-free reticle work —
+	# the circle claims a target and the stream follows it (2.2r raised the bend
+	# 0.15 → 0.45). Same slerp structure as the donor's stickiness bias.
 	var mark: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) \
-			else aim.highlighted_target
+			else aim.soft_target
 	if is_instance_valid(mark):
 		var to_target: Vector3 = \
 				(mark.global_position - player.global_position).normalized()

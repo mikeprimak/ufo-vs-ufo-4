@@ -1,18 +1,21 @@
 extends Node
 ## Aim truth + lock-on (GAME_SPEC §6a — the combat core).
-## Free: nose-aim (facing + look pitch); a targetable in range and near the
-## facing cone highlights red = "lockable" (generous on purpose). LB locks it,
-## Zelda Z-target style: aim trains on the target and the crosshair rides it;
-## auto-face + target-relative movement live in player_ufo.gd; the camera
-## frames both. Right stick flicks switch targets; LB again (or death, or
-## leaving lock_break_range) releases. Weapons read aim_dir / locked_target /
-## highlighted_target from here — this node owns aim truth.
+## Free: nose-aim (facing + look pitch). An enemy inside the big reticle
+## circle SOFT-LOCKS automatically (no button, 2.2r) — shots bend onto it while
+## your aim stays free to leave. RB hard-locks, Zelda Z-target style: aim trains
+## on the target, the crosshair rides it, the nose auto-faces and the camera
+## frames both. Movement is NEVER changed by either lock (user call, 2.2r):
+## left stick stays forward/back + strafe relative to facing, exactly as in free
+## flight — with the nose pinned on a target, strafing IS the orbit. Right stick
+## flicks switch targets; RB again (or death, or leaving lock_break_range)
+## releases. Weapons read aim_dir / locked_target / soft_target from here —
+## this node owns aim truth.
 
 var reticle_pos := Vector2.ZERO       # screen px — aim point ahead, or the target when locked
 var aim_dir := Vector3.FORWARD        # world-space, from the saucer
 var target_screen := Vector2.ZERO
-var highlighted_target: Node3D = null # red = lockable (free aim only)
-var highlight_time := 0.0
+var soft_target: Node3D = null        # SOFT LOCK: auto-claimed inside the reticle, no button (2.2r)
+var soft_time := 0.0
 var locked_target: Node3D = null      # the Z-target
 var lock_time := 0.0                  # s since lock (bracket anim)
 
@@ -43,7 +46,7 @@ func _process(delta: float) -> void:
 	if player.is_wrecked():  # aim sleeps through the wreck downtime
 		if is_instance_valid(locked_target):
 			_release()
-		highlighted_target = null
+		soft_target = null
 		return
 
 	if Input.is_action_just_pressed("lock_on"):
@@ -65,8 +68,8 @@ func _process(delta: float) -> void:
 		target_screen = camera.unproject_position(locked_target.global_position)
 		reticle_pos = target_screen
 		lock_time += delta
-		highlighted_target = null  # bracket duty passes to the lock
-		highlight_time = 0.0
+		soft_target = null  # bracket duty passes to the hard lock
+		soft_time = 0.0
 		_flick_switch()
 		if _wheel_switch != 0:
 			_switch_toward(Vector2(_wheel_switch, 0.0))
@@ -89,15 +92,16 @@ func _process(delta: float) -> void:
 	var aim_point := player.global_position + aim_dir * Tuning.aim_line_length
 	reticle_pos = camera.unproject_position(aim_point)
 
-	_update_highlight(delta)
+	_update_soft_lock(delta)
 
 
-## LB with nothing highlighted still tries the nearest target in range —
-## acquisition stays generous (GAME_SPEC §6a).
+## RB hard-locks whatever the soft lock already claimed — one tap to commit,
+## no separate acquisition step. Nothing soft-locked? Take the nearest target
+## in range anyway; acquisition stays generous (GAME_SPEC §6a).
 func _acquire() -> void:
-	var t := highlighted_target
+	var t := soft_target
 	if t == null:
-		t = _nearest_target(Tuning.highlight_range)
+		t = _nearest_target(Tuning.soft_lock_range)
 	if t != null:
 		locked_target = t
 		lock_time = 0.0
@@ -161,13 +165,25 @@ func _switch_toward(flick: Vector2) -> void:
 		target_screen = camera.unproject_position(best.global_position)
 
 
-func _update_highlight(delta: float) -> void:
-	# gate: in range + inside the facing cone + on screen; rank: nearest the
-	# crosshair in screen space (the lifted screen-space idea — what LOOKS
-	# closest to your sights highlights, regardless of depth)
+## SOFT LOCK (2.2r, user call — the big reticle): put an enemy inside the
+## reticle circle and it soft-locks by itself; your shots bend onto it. No
+## button, and aim stays completely free — you can pull off it at any moment.
+## The point of the button being gone is that targeting should never be a
+## decision; committing to a duel (hard lock, RB) still is.
+##
+## Two cones, because a single one flickers: a target is CLAIMED inside
+## `soft_lock_cone_deg` (the circle you see) and HELD until aim drifts all the
+## way out to `soft_lock_release_deg` — "unless you move your aim significantly
+## far away". A rival only steals the lock by being clearly nearer the
+## crosshair (`soft_lock_steal_frac`), so two enemies side by side don't
+## ping-pong the bracket between them.
+func _update_soft_lock(delta: float) -> void:
+	var acquire_cos := cos(deg_to_rad(Tuning.soft_lock_cone_deg))
+	var release_cos := cos(deg_to_rad(Tuning.soft_lock_release_deg))
+
 	var best: Node3D = null
 	var best_d := INF
-	var cone_cos := cos(deg_to_rad(Tuning.highlight_cone_deg))
+	var held_d := INF  # screen distance of the target we're already holding
 	for t in get_tree().get_nodes_in_group("targets"):
 		var t3 := t as Node3D
 		# entities join "targets" so one contract serves player and AI — never target self
@@ -175,20 +191,31 @@ func _update_highlight(delta: float) -> void:
 			continue
 		var to_t := t3.global_position - player.global_position
 		var dist := to_t.length()
-		if dist > Tuning.highlight_range or dist < 0.01:
+		if dist > Tuning.soft_lock_range or dist < 0.01:
 			continue
-		if to_t.dot(aim_dir) / dist < cone_cos:  # outside the facing cone
+		var cone_dot := to_t.dot(aim_dir) / dist
+		var screen_d := camera.unproject_position(t3.global_position).distance_to(reticle_pos)
+		# the one we're holding gets the wider cone; everyone else must be
+		# inside the drawn circle to be a candidate at all
+		if t3 == soft_target:
+			if cone_dot >= release_cos:
+				held_d = screen_d
 			continue
-		var d := camera.unproject_position(t3.global_position).distance_to(reticle_pos)
-		if d < best_d:
+		if cone_dot < acquire_cos:
+			continue
+		if screen_d < best_d:
 			best = t3
-			best_d = d
+			best_d = screen_d
 
-	if best != highlighted_target:
-		highlighted_target = best
-		highlight_time = 0.0
-		if best:
-			target_screen = camera.unproject_position(best.global_position)
-	elif is_instance_valid(highlighted_target):
-		highlight_time += delta
-		target_screen = camera.unproject_position(highlighted_target.global_position)
+	# keep what we hold unless it slipped the release cone, or a challenger is
+	# decisively closer to the crosshair
+	if held_d < INF and (best == null or best_d > held_d * Tuning.soft_lock_steal_frac):
+		soft_time += delta
+		target_screen = camera.unproject_position(soft_target.global_position)
+		return
+
+	if best != soft_target:
+		soft_target = best
+		soft_time = 0.0
+	if is_instance_valid(soft_target):
+		target_screen = camera.unproject_position(soft_target.global_position)

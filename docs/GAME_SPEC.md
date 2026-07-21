@@ -27,7 +27,7 @@ This is the **universally-understood third-person/FPS control scheme** (Halo/CoD
 - **Right stick / mouse:** AIM / LOOK — turns the **camera AND the UFO together** (facing = aim = where the nose points, unified). Where you look is where you shoot. This is the "facing" control.
 - **Right trigger / left-click:** FIRE — the **one and only shoot button**. Fires whatever weapon you're holding, where you're facing/aiming (nose-aim). Default = the machine gun (cone-spread, hold to stream, **never runs out** — it costs energy off the shared gauge instead of ammo). Pick up a weapon crate and RT fires *that* until its ammo runs out, then it silently reverts to the machine gun. **No weapon-select button** — the pickup IS the select.
 - **Left trigger LT:** boost (heat-managed dash). **Left bumper LB / E:** shield (hold to deflect).
-- **Right bumper RB / Q:** lock on / off (§6a).
+- **Right bumper RB / Q:** hard lock on / off (§6a). Soft lock needs no button at all.
 - **One energy gauge for everything you hold down** — gun, boost, and shield all drain it; max it out and all three lock out for the overheat stall. Choosing what to spend it on is the moment-to-moment skill.
 - **Tractor beam is AUTOMATIC** — no button. See §7-beam.
 - **Pause:** Start / Esc.
@@ -44,17 +44,20 @@ This is the **universally-understood third-person/FPS control scheme** (Halo/CoD
 - Pull back far enough to read the battlefield (Rare's lesson: more pullback = more room). Subtle zoom-out in dense combat OK.
 - **When locked (§6a):** camera auto-frames you + the target (Zelda-style), keeping both readable.
 
-## 6a. Lock-on (Zelda Z-target style — the combat core)
-The centerpiece of combat. Solves the circling/lost-target/hard-tracking problems that dogged earlier versions, and makes the player feel lethal (goal: lots of successful locks + kills).
-- **Acquire:** a target near your facing/crosshair highlights (goes red = "lockable"). Press **RB** to lock the highlighted/nearest rival UFO (or ground target).
-- **When locked:**
-  - Camera auto-frames you + the target (keeps both on screen).
-  - The UFO **auto-faces the target**; your aim/fire is trained on it.
-  - **Left stick becomes target-relative:** forward/back = close/retreat distance; **left/right = circle-strafe (orbit) around the target.** This is the Zelda/Dark Souls duel feel — orbit and blast.
-  - **Right stick = switch targets** (flick to lock the next nearby target). It no longer needs to aim (the lock handles facing), so it's repurposed to target-cycling.
-  - Your weapon (RT) fires at the locked target; the cone-spread gun makes hits generous.
-- **Release:** press RB again (or the target dies/leaves range) → back to free look/aim.
-- **Design intent:** lock-on is a *focus tool for duels*, not required for all shooting. Unlocked, you drive/look/shoot freely and grab humans; lock when you want to commit to killing a specific rival. Keep acquisition **generous** (targets highlight and lock readily) — this is the key dial for "lots of kills."
+## 6a. Targeting: soft lock (automatic) + hard lock (RB) — the combat core
+Two layers, and the split is deliberate: **targeting is never a decision; committing to a duel is.**
+
+**Soft lock — no button, this is the primary system.** A large circle is drawn at screen center (it's the claim cone at true size). Put an enemy inside it and it is claimed automatically: a red bracket lands on it, your bullets bend onto it, and your missiles chase it. Aim stays completely free the whole time — you can pull off it whenever you like.
+- **Sticky, so it never flickers:** a target is *claimed* inside `soft_lock_cone_deg` but *held* until your aim drifts all the way out to `soft_lock_release_deg`. Another enemy only steals the claim by being clearly nearer the crosshair (`soft_lock_steal_frac`) — two rivals side by side don't ping-pong the bracket.
+- This is the "lots of kills" dial. Keep it generous.
+
+**Hard lock — RB, optional.** One tap commits to whatever the soft lock already claimed (nothing claimed → the nearest target in range; acquisition stays generous).
+- The UFO **auto-faces the target**, the crosshair rides it, the bracket goes gold, and the camera frames both of you (Zelda-style).
+- **Right stick = switch targets** (flick, or mouse wheel). It isn't needed for aiming while the lock holds facing.
+- **Release:** RB again, or the target dies / leaves `lock_break_range`.
+
+**Neither lock ever changes how you move.** Left stick stays forward/back + strafe relative to facing, in free flight and in lock alike. An earlier target-relative orbit mode was cut: silently reversing the meaning of the stick because something wandered into your sights is disorienting, and it broke creep-and-grab whenever an enemy stood near the humans. With the nose pinned on a target, ordinary strafing already circles it — **the orbit falls out for free**, and it stays under your control.
+
 - Aim assist (magnetism, bullet-magnetism, target friction) layered on top so both free-fire and locked-fire connect easily and the player feels deadly.
 
 ## 6-beam. Tractor beam & abducting humans (automatic — the signature verb)
