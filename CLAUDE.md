@@ -12,13 +12,13 @@ You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmage
 5. **Simplicity is the product.** Instantly playable. Reject complexity; propose the simpler version. (This game deliberately CUT Carmageddon's credit/repair/upgrade economy for pick-up-and-play — do not reintroduce it.)
 
 ## Load-bearing design (do not break)
-- **Omnidirectional movement, NO facing.** The saucer is a hovering disc that moves any direction; analog throttle by input magnitude; stops/hovers at zero. **Never add turn-to-face + throttle (tank controls)** — it reintroduces the blind-spot problem. Cosmetic tilt is fine.
-- **Fixed height** above terrain (contour-following); no manual altitude.
-- **Fixed-orientation camera** (does NOT rotate with the craft) at the old build's angle/distance. Rotating camera + omnidirectional movement = disorientation.
-- **Detached reticle** aim, independent of movement (lifted).
-- **Auto tractor beam** on dwell (no button); creep-and-grab via analog throttle; dwell = a vulnerable moment.
+- **Standard dual-stick 3D shooter controls** (Halo/CoD-style on a hovering UFO): left stick = move (fwd/back + strafe relative to facing); right stick = look/aim (turns camera + UFO together — facing = aim, unified); RT gun, LT missile. The UFO HAS a facing. NO free-floating detached reticle (aim is unified with facing; center crosshair). Fixed height + terrain-follow; no manual altitude.
+- **Follow-behind chase camera** turned by the right stick (lift/adapt from `_lift/`).
+- **Lock-on (LB, Zelda Z-target style)** is the combat core: locked → camera frames both, auto-face target, left stick target-relative (fwd/back = distance, left/right = orbit), right stick = switch targets, LB again = release. Keep acquisition generous. Aim assist layered on for lots of kills.
+- **Auto tractor beam** on dwell (no button); creep-and-grab via analog movement; dwell = a vulnerable moment.
 - **Can't die:** explode → regen → keep going; cost is time + dropped humans; no game-over, no fade-to-black.
 - **Win = most humans abducted** (shared pool, ends on pool-empty or timer); wrecking a UFO drops its carried humans.
+- NOTE: an earlier omnidirectional-twin-stick + detached-reticle scheme was replaced. Steps 1.1/1.2 are being REVISED to the above, not rebuilt from scratch.
 
 ## Tuning values
 - ALL gameplay numbers live in one autoload (`Tuning.gd`), sourced from NUMBERS.md. **Never hard-code** in gameplay scripts. New tunable → add to `Tuning` AND NUMBERS.md.

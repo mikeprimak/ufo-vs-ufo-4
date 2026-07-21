@@ -5,6 +5,7 @@ extends Node3D
 
 
 func _ready() -> void:
-	print("[aim_test] ready — WASD/left stick to fly, mouse/right stick to aim. ",
-			"Check: aim fully independent of movement; reticle eases, no overshoot; ",
-			"bracket locks on dummies (incl. the far one) and tracking assist follows.")
+	print("[aim_test] ready — WASD/left stick: move, mouse/right stick: look/aim ",
+			"(center crosshair, facing = aim). Check: turning sweeps the crosshair; ",
+			"pitch down reaches ground, up reaches height; bracket acquires dummies ",
+			"(incl. the far one) when the crosshair nears them.")

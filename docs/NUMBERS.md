@@ -2,27 +2,43 @@
 
 > **Placeholder starting values.** All live in `Tuning.gd`. Never hard-code. Many are LIFTED from the racer build's Tuning — reuse those proven feel numbers as starting points and re-tune for the arena.
 
-## Movement (omnidirectional, fixed height)
+## Movement (dual-stick shooter scheme, fixed height — REVISED from omnidirectional)
 | Value | Start | Notes |
 |---|---|---|
-| Max move speed | 30 units/s | full stick |
+| Max move speed | 30 units/s | full stick; left stick = fwd/back + strafe relative to facing |
 | Creep threshold | stick < 0.4 | below this = slow precise creep for grabbing |
 | Acceleration | 80 units/s² | responsive but not instant |
-| Stop damping | high (hover in place) | zero input = stop, no drift |
+| Stop damping | 12/s (hover in place) | zero input = stop, no drift |
 | Fixed hover height | 6 units above terrain | consistent for auto-beam |
 | Terrain-follow lerp | 5.0/s | smooth rise/fall over hills |
-| Cosmetic tilt | up to 15° into travel | visual only, no functional facing |
+| Cosmetic tilt | up to 15° into travel | visual only; facing comes from look, not travel |
 
-## Camera (fixed orientation, angle lifted from racer)
+## Look (right stick / mouse — turns saucer + camera together; facing = aim)
 | Value | Start | Notes |
 |---|---|---|
-| Distance / height / tilt | = racer values | same familiar angle |
-| Orientation | FIXED (no rotation) | push-left = go-left always |
+| Yaw speed | 160°/s | full stick |
+| Pitch speed | 100°/s | camera/aim pitch; the disc stays level |
+| Pitch range | −45° … +30° | down for ground targets, up for planes at height |
+| Stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
+| Mouse sensitivity | 0.12°/px | × aim sensitivity (settings, 0.4–2.0) |
+
+## Camera (follow-behind chase cam, LIFTED from racer)
+| Value | Start | Notes |
+|---|---|---|
+| Distance / height / FOV | 9 / 2.5 / 75° | racer values, same familiar angle |
+| Positional lag | 0.15 s | the swing-behind on turns |
+| Bank / turn catchup | 15° / 0.2 s | camera's own life (donor values) |
+| Pitch clamp / clip margin | 55° / 0.4u (min 2u) | gimbal safety; geometry never blocks the shot |
 | Combat zoom-out | up to +15% | subtle, when threats/action dense |
 
-## Aim / reticle (LIFTED — simplify for plane)
-| Reticle speed, smoothing, response curve, sensitivity | = racer values | lift; trim twin-reticle depth to arena needs |
-| Aim independent of movement | yes | |
+## Aim (center crosshair, nose-aim; lock detection LIFTED — feeds lock-on)
+| Value | Start | Notes |
+|---|---|---|
+| Aim line length | 120 units | gun/aim reach, from the saucer through the crosshair |
+| Lock range / radius | 300 units / 55 px | generous screen-space acquisition, far past gun reach |
+| Lock segment | 0.33–1.0 of aim line | scans a segment, not a point |
+| Bracket tighten | 0.15 s | |
+| Gun stickiness bias | 0.15 | aim-assist lean toward the bracketed target |
 
 ## Machine gun (cone-spread, LIFTED)
 | Damage/beam 2 · fire rate 18/s · cone half-angle 2.5° · proj 220 u/s · range 120 · ammo 300/refill+200/cap900 | lift + retune |

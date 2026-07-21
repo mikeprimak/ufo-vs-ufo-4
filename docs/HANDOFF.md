@@ -3,15 +3,19 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Current position
-- **Roadmap step:** 1.2 BUILT (detached reticle, LIFT) — **awaiting user playtest** before 1.3 (weapons, LIFT).
+- **Roadmap steps 1.1 + 1.2 REVISED to the new dual-stick scheme** (see DECISIONS.md pivot entry + CLAUDE.md load-bearing design) — **awaiting user playtest** before the NEW step 1.3 (lock-on, LB Z-target style).
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
+- **Docs debt:** GAME_SPEC.md §4/§5 + ROADMAP.md Phase 1 still describe the old scheme; CLAUDE.md is the authority on controls until synced.
 
-## Step 1.2 — how to playtest
-- Run the project (main scene is `tests/aim_test.tscn`): WASD/left stick to fly, mouse/right stick to aim. Esc frees the mouse; click recaptures.
-- Check: aim fully independent of movement (fly one way, aim another); reticle eases with no overshoot; lock bracket acquires the red dummies (incl. the far one at ~170u) and tightens; tracking assist nudges the reticle with a bracketed target.
-- Aim feel dials: `Tuning.reticle_speed_px` (most important number in the game), `aim_settle_lerp`, `mouse_aim_scale`, `aim_sensitivity`.
-- Aim lives in the player scene: `PlayerUFO/AimSystem` (+ `UI/AimHUD`), so every scene with the player gets the reticle. Twin near/far reticle kept as lifted — trim to single only if playtest says the depth cue is noise on a fixed-height plane.
-- Camera framing note from 1.1 still open: `cam_height`/`cam_distance` are racer values; retune when it bothers you.
+## Revised scheme — how to playtest
+- Run the project (main scene `tests/aim_test.tscn`; `tests/flight_test.tscn` for pure movement). WASD/left stick = move (fwd/back + strafe relative to facing); mouse/right stick = look (turns saucer + camera together). Esc frees the mouse; click recaptures.
+- Check: camera swings smoothly behind on turns (positional lag, donor feel); center crosshair sweeps with the turn; pitch down reaches ground, pitch up reaches your height; lock bracket acquires red dummies near the crosshair (incl. the far one); hover/creep/terrain-follow unchanged from 1.1; orange nose marker shows facing.
+- Feel dials: `Tuning.look_yaw_speed_deg` / `look_pitch_speed_deg` / `mouse_look_deg_per_px` (look feel), `cam_lag` (swing-behind), `look_pitch_min/max_deg` (pitch reach).
+- Kept for next step (lock-on): `aim_system.gd` lock scan (`lock_range`, `lock_radius_px`, `lock_segment_*`), bracket HUD, `gun_stickiness_bias` for aim assist.
+
+## Notes for new step 1.3 (lock-on)
+- LB (Zelda Z-target): locked → camera frames both, auto-face target, left stick target-relative (fwd/back = distance, left/right = orbit), right stick = switch targets, LB again = release. Needs a `lock_on` input action (LB / keyboard key) added to the Input Map.
+- Acquisition stays generous; layer aim assist on top for lots of kills.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

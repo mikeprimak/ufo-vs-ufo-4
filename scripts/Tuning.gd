@@ -16,33 +16,35 @@ var cosmetic_tilt_max_deg := 15.0        # visual lean into travel; NO functiona
 var hover_bob_amplitude := 0.3           # gentle idle bob, units (cosmetic; contact SFX
 var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
 
-# ---- Camera (FIXED orientation — never rotates; angle lifted from racer) ----
+# ---- Camera (follow-behind chase cam, LIFTED — swings behind on turns) ----
 var cam_distance := 9.0                  # donor's proven framing distance
 var cam_height := 2.5
-var cam_lag := 0.15                      # s of positional follow lag (donor value)
+var cam_lag := 0.15                      # s of positional follow lag (the swing-behind)
+var cam_turn_catchup := 0.2              # s; bank smoothing on turns
+var cam_bank_max_deg := 15.0             # camera's own life
+var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
 var cam_fov := 75.0
+var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry
+var cam_clip_min_dist := 2.0             # never pulled closer to the saucer than this
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
 
-# ---- Aim / reticle (LIFTED — the core feel dials, donor values) ----
-var reticle_speed_px := 900.0            # most important number in the game; start LOW
-var aim_settle_lerp := 12.0              # reticle velocity smoothing/s (kills overshoot)
-var aim_response_exponent := 2.0         # stick curve: small tilt = fine aim
-var mouse_aim_scale := 1.0               # reticle px per mouse px (before sensitivity)
-var reticle_margin_px := 40.0            # reticle can't enter this screen-edge band
-var aim_deadzone := 0.15                 # radial, on the stick vector
+# ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
+var look_yaw_speed_deg := 160.0          # full-stick turn rate
+var look_pitch_speed_deg := 100.0
+var look_response_exponent := 2.0        # stick curve: small tilt = fine aim
+var mouse_look_deg_per_px := 0.12        # mouse sensitivity (before aim_sensitivity)
+var look_pitch_min_deg := -45.0          # down — ground targets live below you
+var look_pitch_max_deg := 30.0           # up — planes rise to your height
 var aim_sensitivity := 1.0               # player-facing multiplier (settings)
 var aim_sensitivity_min := 0.4
 var aim_sensitivity_max := 2.0
-var near_reticle_t := 0.33               # fraction along aim line (trim to arena needs in 1.2)
-var far_reticle_t := 1.0
-var far_reticle_size_scale := 0.7
-var far_reticle_opacity := 0.6
 var aim_line_length := 120.0             # units; shot/aim reach (gun range)
 var lock_range := 300.0                  # bracket/missile-lock acquisition — far past gun reach
-var lock_radius_px := 55.0               # screen-space bracket trigger
+var lock_radius_px := 55.0               # screen-space bracket trigger (generous acquisition)
+var lock_segment_near_t := 0.33          # lock scans a segment of the aim line, not a point
+var lock_segment_far_t := 1.0
 var bracket_tighten_time := 0.15
-var tracking_assist := 0.4               # reticle follows fraction of bracketed target motion
-var gun_stickiness_bias := 0.15          # assist lean toward bracketed target
+var gun_stickiness_bias := 0.15          # aim-assist lean toward the bracketed target
 
 # ---- Machine gun (LIFTED; NUMBERS.md values) ----
 var gun_damage := 2.0                    # low — reward sustained tracking

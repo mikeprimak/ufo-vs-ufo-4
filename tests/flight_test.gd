@@ -4,6 +4,7 @@ extends Node3D
 
 
 func _ready() -> void:
-	print("[flight_test] ready — WASD/left stick to fly, F3 for FPS. ",
-			"Check: push-a-direction = go-that-direction on screen, always; ",
-			"small stick = creep; zero input = hover; height follows the mounds.")
+	print("[flight_test] ready — WASD/left stick: move (fwd/back + strafe), ",
+			"mouse/right stick: look (turns saucer + camera together). F3 for FPS. ",
+			"Check: camera swings behind on turns; small stick = creep; ",
+			"zero input = hover; height follows the mounds.")

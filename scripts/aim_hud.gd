@@ -1,12 +1,13 @@
 extends Control
-## Draws the twin reticles + lock bracket from AimSystem state. Pure 2D
+## Draws the center crosshair + lock bracket from AimSystem state. Pure 2D
 ## immediate drawing, redrawn per frame — costs the GPU nothing meaningful.
-## LIFTED verbatim from the racer. Lives at AimSystem/UI/AimHUD.
+## Bracket code LIFTED verbatim from the racer. Lives at AimSystem/UI/AimHUD.
 
 # HUD cosmetics (visual only — gameplay dials live in Tuning)
-const NEAR_RADIUS := 14.0
+const CROSSHAIR_RADIUS := 10.0
+const CROSSHAIR_GAP := 4.0    # tick starts this far outside the ring
+const CROSSHAIR_ARM := 7.0    # tick length
 const RETICLE_COLOR := Color(0.7, 1.0, 1.0, 0.95)
-const AIM_LINE_ALPHA := 0.12
 const BRACKET_COLOR := Color(1.0, 0.25, 0.25, 0.95)
 const BRACKET_LOOSE := 46.0   # half-size when lock starts
 const BRACKET_TIGHT := 26.0   # half-size fully tightened
@@ -20,15 +21,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	# faint aim line between the markers sells the depth angle
-	draw_line(aim.near_screen, aim.far_screen,
-		Color(RETICLE_COLOR, AIM_LINE_ALPHA), 1.0)
-
-	# near reticle: where the gun points
-	draw_arc(aim.near_screen, NEAR_RADIUS, 0, TAU, 24, RETICLE_COLOR, 2.0)
-	# far reticle: where the shot heads — smaller, dimmer
-	draw_arc(aim.far_screen, NEAR_RADIUS * Tuning.far_reticle_size_scale, 0, TAU, 24,
-		Color(RETICLE_COLOR, RETICLE_COLOR.a * Tuning.far_reticle_opacity), 1.5)
+	# center crosshair: ring + four ticks (nose-aim — facing = aim)
+	var c: Vector2 = aim.reticle_pos
+	draw_arc(c, CROSSHAIR_RADIUS, 0, TAU, 24, RETICLE_COLOR, 2.0)
+	var inner := CROSSHAIR_RADIUS + CROSSHAIR_GAP
+	for dir in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		draw_line(c + dir * inner, c + dir * (inner + CROSSHAIR_ARM), RETICLE_COLOR, 2.0)
 
 	if is_instance_valid(aim.locked_target):
 		var t: float = clampf(aim.lock_time / Tuning.bracket_tighten_time, 0.0, 1.0)
