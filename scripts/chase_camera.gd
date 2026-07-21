@@ -12,6 +12,7 @@ var player: CharacterBody3D
 var boost: Node
 
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
+var _breath_t := 0.0  # slow idle FOV breathing clock
 
 
 ## The exponential ease alone has a sharp onset (you can SEE the pull-out
@@ -33,16 +34,23 @@ func _physics_process(delta: float) -> void:
 	# boost sell: the camera, not the saucer, is what makes boost FEEL fast
 	var target_sell: float = boost.cam_sell() if boost else 0.0
 	_sell = lerpf(_sell, target_sell, 1.0 - exp(-Tuning.boost_cam_ease * delta))
-	fov = Tuning.cam_fov + Tuning.boost_fov_add_deg * _sell_shaped()
+
+	var speed_frac: float = clampf(
+		Vector2(player.velocity.x, player.velocity.z).length() / Tuning.max_move_speed,
+		0.0, 1.0)
+	var turn_frac: float = clampf(player.look_rate / Tuning.look_yaw_speed_deg, 0.0, 1.0)
+
+	# idle breathing: a barely-there slow FOV sway when calm, gone in action
+	_breath_t += delta
+	var breath: float = Tuning.cam_breath_fov_deg \
+			* sin(TAU * Tuning.cam_breath_hz * _breath_t) \
+			* (1.0 - maxf(speed_frac, turn_frac))
+	fov = Tuning.cam_fov + Tuning.boost_fov_add_deg * _sell_shaped() + breath
 
 	# positional lag is what swings the camera behind on turns — but it
 	# TIGHTENS as the saucer slows/stops turning, so camera and crosshair
 	# settle together with the ship instead of stopping a beat later (no
 	# double-stop snap, user call)
-	var speed_frac: float = clampf(
-		Vector2(player.velocity.x, player.velocity.z).length() / Tuning.max_move_speed,
-		0.0, 1.0)
-	var turn_frac: float = clampf(player.look_rate / Tuning.look_yaw_speed_deg, 0.0, 1.0)
 	var lag: float = lerpf(Tuning.cam_lag_rest, Tuning.cam_lag, maxf(speed_frac, turn_frac))
 	var k := 1.0 - exp(-delta / maxf(lag, 0.001))
 	global_position = global_position.lerp(_desired_position(), k)

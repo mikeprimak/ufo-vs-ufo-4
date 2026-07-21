@@ -1,8 +1,9 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
 [ext_resource type="Script" path="res://scripts/aim_hud.gd" id="3_hud"]
+[ext_resource type="AudioStream" path="res://audio/hover_loop.wav" id="4_hum"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -31,6 +32,26 @@ albedo_color = Color(0.75, 0.8, 0.9, 1)
 metallic = 0.4
 roughness = 0.35
 
+[sub_resource type="SphereMesh" id="light_mesh"]
+radius = 0.12
+height = 0.24
+
+[sub_resource type="StandardMaterial3D" id="light_mat"]
+albedo_color = Color(0.1, 0.2, 0.2, 1)
+emission_enabled = true
+emission = Color(0.35, 1, 0.85, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="CylinderMesh" id="shadow_mesh"]
+top_radius = 1.6
+bottom_radius = 1.6
+height = 0.04
+
+[sub_resource type="StandardMaterial3D" id="shadow_mat"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0, 0, 0.32)
+
 [node name="PlayerUFO" type="CharacterBody3D" groups=["player"]]
 script = ExtResource("1_player")
 
@@ -52,6 +73,36 @@ surface_material_override/0 = SubResource("saucer_mat")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -1.2)
 mesh = SubResource("nose_mesh")
 surface_material_override/0 = SubResource("nose_mat")
+
+[node name="Lights" type="Node3D" parent="Visual"]
+
+[node name="Light1" type="MeshInstance3D" parent="Visual/Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 0.12, 0)
+mesh = SubResource("light_mesh")
+surface_material_override/0 = SubResource("light_mat")
+
+[node name="Light2" type="MeshInstance3D" parent="Visual/Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 0.12, 0)
+mesh = SubResource("light_mesh")
+surface_material_override/0 = SubResource("light_mat")
+
+[node name="Light3" type="MeshInstance3D" parent="Visual/Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 1.15)
+mesh = SubResource("light_mesh")
+surface_material_override/0 = SubResource("light_mat")
+
+[node name="Light4" type="MeshInstance3D" parent="Visual/Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -1.15)
+mesh = SubResource("light_mesh")
+surface_material_override/0 = SubResource("light_mat")
+
+[node name="Shadow" type="MeshInstance3D" parent="."]
+top_level = true
+mesh = SubResource("shadow_mesh")
+surface_material_override/0 = SubResource("shadow_mat")
+
+[node name="HumSFX" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_hum")
 
 [node name="AimSystem" type="Node" parent="."]
 script = ExtResource("2_aim")

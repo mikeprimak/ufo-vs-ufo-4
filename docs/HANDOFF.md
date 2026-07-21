@@ -17,6 +17,9 @@
 - LB (Zelda Z-target): locked → camera frames both, auto-face target, left stick target-relative (fwd/back = distance, left/right = orbit), right stick = switch targets, LB again = release. Needs a `lock_on` input action (LB / keyboard key) added to the Input Map.
 - Acquisition stays generous; layer aim assist on top for lots of kills.
 
+## Known benign noise
+- Headless smoke test prints `2 ObjectDB instances were leaked at exit` — it's the hover-hum AudioStreamWAV caught mid-playback by `--quit-after`. Exit code stays 0; not a real leak. Don't chase it.
+
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).
 - Headless smoke test (exit 0 = clean; run `--import` first when assets were added):

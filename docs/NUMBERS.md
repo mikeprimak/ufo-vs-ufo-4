@@ -8,7 +8,7 @@
 | Max move speed | 20 units/s | left stick full (retuned from 30 — slower, user call) |
 | Strafe speed | 16 units/s | slightly under forward |
 | Creep threshold | stick < 0.4 | slow precise creep for grabbing |
-| Acceleration | 80 units/s² | responsive, not instant |
+| Acceleration | 50 units/s² | floaty drift-away starts (user call, was 80) |
 | Look/turn rate (right stick) | 90°/s | turns camera + UFO together (retuned from 120 — slower, user call) |
 | Look pitch rate / range | 60°/s, −45°…+30° | down = ground targets, up = planes at height; disc stays level |
 | Look settle smoothing | 8/s | turn rate eases in/out — smooth, no snap (donor settle-lerp) |
@@ -17,10 +17,14 @@
 | Look sensitivity slider | 0.4×–2.0× | player-facing |
 | Stop decel | 50 u/s² linear | smooth ease to rest, no crawl-then-snap (user call) |
 | Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
-| Terrain-follow lerp | 5.0/s | smooth over hills |
+| Terrain-follow lerp | 3.0/s | gentle swell over hills (user call, was 5) |
 | Cosmetic tilt | none — saucer stays flat | user call; feel lives in bob + wobble below |
 | Hover bob | 0.45u @ 0.6 Hz | slow, lazy float (user call); fades with speed |
 | Idle wobble | 4° @ 1.1 Hz, decay 1.4/s | occasional (every 4–9 s), random axis, settles flat (user call) |
+| Blob shadow | r 1.6u, 32% black, unshaded | pinned to ground under saucer — grounds the hover |
+| Rim lights | 4 emissive, 35°/s lazy spin | idle personality |
+| Hover hum | −16 dB, pitch 0.9→1.25 with speed | placeholder loop (donor boost_loop.wav) |
+| Camera breathing | ±0.6° FOV @ 0.06 Hz | idle only, fades out in action |
 
 ## Lock-on (Zelda-style — combat core)
 | Value | Start | Notes |
