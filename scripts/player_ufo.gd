@@ -16,6 +16,9 @@ var _look_stick := Vector2.ZERO
 var _look_vel := Vector2.ZERO            # smoothed stick look rate (deg/s) — eases in/out
 var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion
 var _bob_time := 0.0
+var _wobble_timer := 0.0                 # counts down to the next wobble
+var _wobble_t := 0.0                     # time inside the current wobble
+var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 
 @onready var _visual: Node3D = $Visual
 
@@ -104,10 +107,22 @@ func _probe_ground_y() -> float:
 
 
 func _update_visual(delta: float, flat_vel: Vector3) -> void:
-	# The saucer stays FLAT — no travel lean, no bank (user call). Only the
-	# idle hover bob remains, fading out with speed so travel stays clean.
+	# The saucer stays FLAT in travel — no lean, no bank (user call). Feel
+	# lives in the hover bob + an occasional gentle wobble (also user calls).
 	_bob_time += delta
 	var speed_frac: float = clampf(flat_vel.length() / Tuning.max_move_speed, 0.0, 1.0)
 	var bob_scale: float = 1.0 - 0.7 * speed_frac
 	_visual.position.y = Tuning.hover_bob_amplitude * bob_scale \
 			* sin(TAU * Tuning.hover_bob_hz * _bob_time)
+
+	# occasional wobble: a damped tilt around a random horizontal axis —
+	# a little idle personality, settling flat on its own
+	_wobble_timer -= delta
+	if _wobble_timer <= 0.0:
+		_wobble_timer = randf_range(Tuning.wobble_interval_min, Tuning.wobble_interval_max)
+		_wobble_t = 0.0
+		_wobble_axis = randf() * TAU
+	_wobble_t += delta
+	var wob := deg_to_rad(Tuning.wobble_amp_deg) \
+			* sin(TAU * Tuning.wobble_hz * _wobble_t) * exp(-Tuning.wobble_decay * _wobble_t)
+	_visual.rotation = Vector3(wob * cos(_wobble_axis), 0.0, wob * sin(_wobble_axis))

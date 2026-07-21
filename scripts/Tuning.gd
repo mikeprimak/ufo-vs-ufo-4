@@ -13,9 +13,15 @@ var move_accel := 80.0                   # units/s² — responsive but not inst
 var stop_damping := 12.0                 # /s velocity decay at zero input — hover, no drift
 var hover_height := 9.0                  # units above terrain (user retune: +50%) — consistent for auto-beam
 var terrain_follow_lerp := 5.0           # /s smooth rise/fall over hills
-var hover_bob_amplitude := 0.3           # gentle idle bob, units (cosmetic; contact SFX
+var hover_bob_amplitude := 0.6           # idle bob, units (user retune: doubled; contact SFX
 var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
-# NOTE: no travel tilt/bank — the saucer stays FLAT (user call, DECISIONS.md)
+# NOTE: no travel tilt/bank — the saucer stays FLAT (user call, DECISIONS.md).
+# The occasional wobble below is the one sanctioned exception (also user call).
+var wobble_interval_min := 4.0           # s between wobbles (random in range)
+var wobble_interval_max := 9.0
+var wobble_amp_deg := 4.0                # peak tilt of a wobble — slight, gentle
+var wobble_hz := 1.1                     # wobble oscillation speed
+var wobble_decay := 1.4                  # /s exponential settle back to flat
 
 # ---- Camera (follow-behind chase cam, LIFTED — swings behind on turns) ----
 var cam_distance := 9.0                  # donor's proven framing distance

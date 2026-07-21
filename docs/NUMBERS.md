@@ -18,7 +18,9 @@
 | Stop damping | 12/s (hover) | zero input = stop, no drift |
 | Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
 | Terrain-follow lerp | 5.0/s | smooth over hills |
-| Cosmetic tilt | none — saucer stays flat | user call; only the idle hover bob remains |
+| Cosmetic tilt | none — saucer stays flat | user call; feel lives in bob + wobble below |
+| Hover bob | 0.6u @ 0.9 Hz | doubled amplitude (user call); fades with speed |
+| Idle wobble | 4° @ 1.1 Hz, decay 1.4/s | occasional (every 4–9 s), random axis, settles flat (user call) |
 
 ## Lock-on (Zelda-style — combat core)
 | Value | Start | Notes |
