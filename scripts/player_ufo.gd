@@ -24,6 +24,7 @@ var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
 @onready var _shadow: MeshInstance3D = $Shadow
+@onready var _aim: Node = $AimSystem
 
 
 func _ready() -> void:
@@ -49,12 +50,30 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_apply_look(delta)
-
-	# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
-	var flat_basis := Basis(Vector3.UP, rotation.y)
-	var desired := flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
-			0.0, _move_input.y * Tuning.max_move_speed)
+	var locked: Node3D = _aim.locked_target
+	var desired := Vector3.ZERO
+	if is_instance_valid(locked):
+		# Z-target mode (GAME_SPEC §6a): auto-face the target; left stick is
+		# TARGET-relative — fwd/back = close/retreat, left/right = orbit
+		_apply_locked_look(locked, delta)
+		var to_t := locked.global_position - global_position
+		to_t.y = 0.0
+		var dist := to_t.length()
+		if dist > 0.01:
+			var fwd := to_t / dist
+			var tangent := fwd.cross(Vector3.UP)  # facing the target, this is "my right"
+			# orbit is an angular rate around the target; cap the linear speed
+			# so far targets don't turn the orbit into a slingshot
+			var tangential := minf(deg_to_rad(Tuning.lock_orbit_speed_deg) * dist,
+					Tuning.strafe_speed)
+			desired = fwd * -_move_input.y * Tuning.max_move_speed \
+					+ tangent * _move_input.x * tangential
+	else:
+		_apply_look(delta)
+		# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
+		var flat_basis := Basis(Vector3.UP, rotation.y)
+		desired = flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
+				0.0, _move_input.y * Tuning.max_move_speed)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if _move_input.length_squared() < 0.001:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
@@ -108,6 +127,28 @@ func _apply_look(delta: float) -> void:
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
 	look_pitch = clampf(look_pitch + pitch_delta,
 			deg_to_rad(Tuning.look_pitch_min_deg), deg_to_rad(Tuning.look_pitch_max_deg))
+
+
+## Locked: the saucer turns itself to face the target (yaw + aim pitch) at a
+## snappy-but-not-instant rate. The right stick is the target switcher while
+## locked (AimSystem reads it), so free-look input is paused here.
+func _apply_locked_look(locked: Node3D, delta: float) -> void:
+	var to_t := locked.global_position - global_position
+	var target_yaw := atan2(-to_t.x, -to_t.z)  # facing is -Z
+	var max_step := deg_to_rad(Tuning.lock_auto_face_deg) * delta
+	var prev_yaw := rotation.y
+	rotation.y = rotate_toward(rotation.y, target_yaw, max_step)
+	# camera lag keys off look_rate — feed it the real auto-face turn rate so
+	# the swing-behind still breathes during hard orbits
+	look_rate = rad_to_deg(absf(angle_difference(prev_yaw, rotation.y))) / maxf(delta, 0.001)
+
+	var flat_d := Vector2(to_t.x, to_t.z).length()
+	var target_pitch := clampf(atan2(to_t.y, maxf(flat_d, 0.01)),
+			deg_to_rad(Tuning.look_pitch_min_deg), deg_to_rad(Tuning.look_pitch_max_deg))
+	look_pitch = move_toward(look_pitch, target_pitch, max_step)
+
+	_mouse_delta = Vector2.ZERO  # free-look paused while locked
+	_look_vel = Vector2.ZERO
 
 
 func _probe_ground_y() -> float:

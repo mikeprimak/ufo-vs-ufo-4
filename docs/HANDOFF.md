@@ -3,9 +3,15 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Current position
-- **Steps 1.1-move-v2 + 1.2-aim-v2 DONE** (dual-stick revision, reconciled to the updated specs) — **awaiting user playtest** before step 1.3 (lock-on, the combat core).
+- **Step 1.3 (lock-on) BUILT** — **awaiting user playtest** before 1.4 (weapons, LIFT). 1.1/1.2 playtested and feel-tuned (see DECISIONS).
 - Specs in /docs are current (user's updated GAME_SPEC §4/§5/§6a + ROADMAP + NUMBERS adopted).
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
+
+## Step 1.3 — how to playtest (main scene tests/lockon_test.tscn)
+- Aim near a dummy → red bracket (lockable). **LB / Q** → gold bracket = LOCKED; saucer auto-faces, crosshair rides the target, camera pulls back a touch and frames both.
+- Locked: left stick fwd/back = close/retreat, left/right = orbit (patrolling dummy proves tracking); right-stick flick = switch targets; LB/Q again = release; flying past 140u auto-releases.
+- Dials: `lock_orbit_speed_deg`, `lock_auto_face_deg`, `lock_break_range`, `lock_switch_*`, `cam_lock_focus_bias`, `combat_zoom_out`.
+- Known gap: keyboard/mouse has no target-switch gesture yet (flick is stick-only) — decide in 1.4 if wanted (e.g. mouse wheel).
 
 ## Revised scheme — how to playtest
 - Run the project (main scene `tests/aim_test.tscn`; `tests/flight_test.tscn` for pure movement). WASD/left stick = move (fwd/back + strafe relative to facing); mouse/right stick = look (turns saucer + camera together). Esc frees the mouse; click recaptures.

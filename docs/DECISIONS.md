@@ -2,6 +2,8 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (1.3)** Lock-on: LB with nothing highlighted locks the nearest target in highlight range (generous). Orbit is angular (60°/s) with linear speed capped at strafe speed so distant targets don't slingshot. Locked camera = existing behind-facing cam + combat zoom-out + focus biased 30% toward target (auto-face does the framing work). Locked bracket = gold; highlight stays red. Target-switch is right-stick flick only for now — keyboard/mouse switch method TBD (Q re-lock releases; add wheel-cycle later if wanted).
+
 - **2026-07-20 (playtest feel pass)** Camera NEVER goes below the saucer: look-up tilts the view only (position holds behind-and-above); look-down orbits the camera up and over. No camera roll/bank — horizon stays flat (donor bank removed, `cam_turn_catchup`/`cam_bank_max_deg` dropped). Saucer visual stays FLAT — travel tilt removed, only hover bob remains. Crosshair is drawn at the aim point projected out in front of the nose (aim_dir now derives from facing+pitch, not the camera ray). All user playtest calls.
 
 - **2026-07-20 (1.1r/1.2r)** CONTROL SCHEME PIVOT (user call): omnidirectional-twin-stick + detached reticle REPLACED by standard dual-stick 3D shooter — left stick = move relative to facing, right stick/mouse = look (turns saucer + camera together, facing = aim), follow-behind chase cam (donor lift), center crosshair. Steps 1.1/1.2 revised in place, not rebuilt: hover/terrain-follow/creep/stop-damping and the screen-space lock-detection code all kept.

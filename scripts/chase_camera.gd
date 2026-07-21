@@ -10,9 +10,11 @@ extends Camera3D
 
 var player: CharacterBody3D
 var boost: Node
+var aim: Node
 
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
 var _breath_t := 0.0  # slow idle FOV breathing clock
+var _lock_blend := 0.0  # 0..1 eased lock-on framing (zoom out + focus toward target)
 
 
 ## The exponential ease alone has a sharp onset (you can SEE the pull-out
@@ -25,6 +27,7 @@ func _sell_shaped() -> float:
 func _ready() -> void:
 	player = get_node(target_path)
 	boost = player.get_node_or_null("HeatBoost")
+	aim = player.get_node_or_null("AimSystem")
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
 	_orient()
@@ -34,6 +37,12 @@ func _physics_process(delta: float) -> void:
 	# boost sell: the camera, not the saucer, is what makes boost FEEL fast
 	var target_sell: float = boost.cam_sell() if boost else 0.0
 	_sell = lerpf(_sell, target_sell, 1.0 - exp(-Tuning.boost_cam_ease * delta))
+
+	# lock-on framing (§6a): ease toward a slightly pulled-back view whose
+	# focus leans toward the target, so player + target stay readable together
+	var locked_now := aim != null and is_instance_valid(aim.locked_target)
+	_lock_blend = move_toward(_lock_blend, 1.0 if locked_now else 0.0,
+			Tuning.cam_lock_blend * delta)
 
 	var speed_frac: float = clampf(
 		Vector2(player.velocity.x, player.velocity.z).length() / Tuning.max_move_speed,
@@ -70,7 +79,11 @@ func _orient() -> void:
 
 
 func _focus() -> Vector3:
-	return player.global_position + Vector3.UP * 0.5
+	var focus := player.global_position + Vector3.UP * 0.5
+	if _lock_blend > 0.0 and aim != null and is_instance_valid(aim.locked_target):
+		focus = focus.lerp(aim.locked_target.global_position,
+				Tuning.cam_lock_focus_bias * _lock_blend)
+	return focus
 
 
 ## Terrain must never sit between camera and saucer — pull in to just in front
@@ -109,7 +122,8 @@ func _desired_position() -> Vector3:
 	var right: Vector3 = player.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
-	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped())
+	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped()) \
+			* (1.0 + Tuning.combat_zoom_out * _lock_blend)
 	var offset: Vector3 = back * dist + Vector3.UP * Tuning.cam_height
 	var orbit_pitch: float = minf(player.look_pitch, 0.0)
 	return player.global_position + offset.rotated(right, orbit_pitch)

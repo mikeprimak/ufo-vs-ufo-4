@@ -54,9 +54,14 @@ var aim_line_length := 120.0             # units; shot/aim reach (gun range)
 var highlight_range := 80.0              # targetable goes red near the crosshair inside this
 var highlight_cone_deg := 35.0           # how "near the crosshair" counts, off facing
 var bracket_tighten_time := 0.15         # highlight bracket animation
-var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate (1.3)
-var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked (1.3)
-var lock_break_range := 140.0            # target too far -> auto-release (1.3)
+var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate
+var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked
+var lock_break_range := 140.0            # target too far -> auto-release
+var lock_switch_flick := 0.6             # stick magnitude that counts as a switch flick
+var lock_switch_rearm := 0.35            # stick must settle below this before the next flick
+var lock_switch_dir_dot := 0.5           # candidate must sit roughly in the flick direction
+var cam_lock_focus_bias := 0.3           # locked camera looks this far toward the target
+var cam_lock_blend := 4.0                # /s ease in/out of the locked framing
 
 # ---- Aim assist (layered so free-fire AND locked-fire feel deadly) ----
 var aim_assist_magnetism := 0.25         # look slows over targets (1.4)

@@ -34,9 +34,11 @@
 | Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
 | Lock acquire | instant on LB | generous — key dial for "lots of kills" |
 | Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
-| Target-switch (right stick flick) | nearest in flick direction | |
-| Auto-face rate when locked | 180°/s | snappy but not instant |
-| Lock break range | 140 units | target too far → auto-release |
+| Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
+| Auto-face rate when locked | 180°/s | snappy but not instant; includes aim pitch |
+| Lock break range | 140 units | target too far → auto-release (also on target death) |
+| Orbit linear cap | = strafe speed (16 u/s) | far targets orbit slower — no slingshot |
+| Locked camera | +15% pullback (combat zoom-out), focus 30% toward target, blend 4/s | frames both, Zelda-style |
 
 ## Camera (follow-behind, right-stick turned)
 | Value | Start | Notes |
