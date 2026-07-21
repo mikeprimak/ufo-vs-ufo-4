@@ -10,11 +10,11 @@ var max_move_speed := 20.0               # units/s at full stick, forward/back (
 var strafe_speed := 16.0                 # slightly under forward
 var creep_threshold := 0.4               # stick magnitude below this = precise creep
 var move_accel := 80.0                   # units/s² — responsive but not instant
-var stop_damping := 12.0                 # /s velocity decay at zero input — hover, no drift
+var stop_decel := 50.0                   # units/s² linear ease to rest — smooth, no snap
 var hover_height := 9.0                  # units above terrain (user retune: +50%) — consistent for auto-beam
 var terrain_follow_lerp := 5.0           # /s smooth rise/fall over hills
-var hover_bob_amplitude := 0.6           # idle bob, units (user retune: doubled; contact SFX
-var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
+var hover_bob_amplitude := 0.45          # idle bob, units (user retune; contact SFX
+var hover_bob_hz := 0.6                  # tempo also rides this — donor call)
 # NOTE: no travel tilt/bank — the saucer stays FLAT (user call, DECISIONS.md).
 # The occasional wobble below is the one sanctioned exception (also user call).
 var wobble_interval_min := 4.0           # s between wobbles (random in range)
@@ -27,6 +27,7 @@ var wobble_decay := 1.4                  # /s exponential settle back to flat
 var cam_distance := 9.0                  # donor's proven framing distance
 var cam_height := 2.5
 var cam_lag := 0.12                      # s of positional follow lag (the swing-behind)
+var cam_lag_rest := 0.05                 # lag when slow/still — settles WITH the saucer
 var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
 var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry

@@ -10,6 +10,7 @@ const RAY_UP := 60.0                     # terrain probe span above/below the sa
 const RAY_DOWN := 120.0
 
 var look_pitch := 0.0                    # rad; camera/aim pitch (the disc stays level)
+var look_rate := 0.0                     # abs smoothed yaw rate, deg/s — camera reads it
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
 var _look_stick := Vector2.ZERO
@@ -54,7 +55,8 @@ func _physics_process(delta: float) -> void:
 			0.0, _move_input.y * Tuning.max_move_speed)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if _move_input.length_squared() < 0.001:
-		flat *= exp(-Tuning.stop_damping * delta)  # crisp stop — hover, no drift
+		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
+		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
 		flat = flat.move_toward(desired, Tuning.move_accel * delta)
 
@@ -82,6 +84,7 @@ func _apply_look(delta: float) -> void:
 	var desired := Vector2(curved.x * Tuning.look_yaw_speed_deg,
 			curved.y * Tuning.look_pitch_speed_deg) * Tuning.aim_sensitivity
 	_look_vel = _look_vel.lerp(desired, 1.0 - exp(-Tuning.look_settle_lerp * delta))
+	look_rate = absf(_look_vel.x)
 	var yaw_delta := -deg_to_rad(_look_vel.x) * delta
 	var pitch_delta := -deg_to_rad(_look_vel.y) * delta
 	# mouse: applied raw — mouse users supply their own smoothing
