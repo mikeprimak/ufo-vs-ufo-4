@@ -63,6 +63,8 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	if player.is_wrecked():
+		return
 	if _firing and ammo > 0 and _cooldown == 0.0:
 		_fire()
 		_cooldown = 1.0 / Tuning.gun_fire_rate

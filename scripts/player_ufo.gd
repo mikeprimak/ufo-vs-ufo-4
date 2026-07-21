@@ -20,15 +20,42 @@ var _bob_time := 0.0
 var _wobble_timer := 0.0                 # counts down to the next wobble
 var _wobble_t := 0.0                     # time inside the current wobble
 var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
+var _speed_ramp := 1.0                   # rolling re-start after regen/relocate — never a dead stop
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
 @onready var _shadow: MeshInstance3D = $Shadow
 @onready var _aim: Node = $AimSystem
+@onready var _health: Node = $Health
+@onready var _col: CollisionShape3D = $CollisionShape3D
+@onready var _hp_label: Label = $AimSystem/UI/HealthLabel
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_health.died.connect(_on_died)
+	_health.regenerated.connect(_on_regenerated)
+	_health.health_changed.connect(_on_health_changed)
+	_on_health_changed(Tuning.max_health)
+
+
+## Body-level damage entry (§5b pattern: weapons talk to the body, the body
+## forwards to its components — they never probe for a Health node).
+func take_hit(damage: float) -> void:
+	_health.take_hit(damage)
+
+
+func is_wrecked() -> bool:
+	return _health.wrecked
+
+
+## Universal fallback teleport (LIFTED shape, §3e): control stays live, speed
+## ramps back up rather than dead-stopping. Donor's yaw arg dropped — facing
+## is aim here, so we keep whatever way the player was looking.
+func relocate_to(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	_speed_ramp = Tuning.relocate_start_speed_scale
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -50,6 +77,15 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _health.wrecked:  # exploding — the world keeps running, we sit out the downtime
+		velocity = Vector3.ZERO
+		look_rate = 0.0
+		return
+	if _speed_ramp < 1.0:  # rolling re-start over relocate_time_cost (donor shape)
+		_speed_ramp = move_toward(_speed_ramp, 1.0,
+				delta * (1.0 - Tuning.relocate_start_speed_scale)
+				/ maxf(Tuning.relocate_time_cost, 0.001))
+
 	var locked: Node3D = _aim.locked_target
 	var desired := Vector3.ZERO
 	if is_instance_valid(locked):
@@ -79,7 +115,7 @@ func _physics_process(delta: float) -> void:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
-		flat = flat.move_toward(desired, Tuning.move_accel * delta)
+		flat = flat.move_toward(desired * _speed_ramp, Tuning.move_accel * delta)
 
 	# --- Vertical: hold hover_height above whatever terrain is below (contour-follow).
 	var ground_y := _probe_ground_y()
@@ -154,6 +190,25 @@ func _apply_locked_look(locked: Node3D, delta: float) -> void:
 
 	_mouse_delta = Vector2.ZERO  # free-look paused while locked
 	_look_vel = Vector2.ZERO
+
+
+## Wreck: the saucer vanishes into the burst (Health plays it) — collision off
+## so nothing bumps an invisible ghost during the downtime. No fade-to-black.
+func _on_died() -> void:
+	_visual.visible = false
+	_shadow.visible = false
+	_col.set_deferred("disabled", true)
+
+
+func _on_regenerated() -> void:
+	_visual.visible = true
+	_shadow.visible = true
+	_col.set_deferred("disabled", false)
+	_speed_ramp = Tuning.relocate_start_speed_scale  # rolling re-start, never a dead stop
+
+
+func _on_health_changed(health: float) -> void:
+	_hp_label.text = "HP %d" % maxi(int(ceilf(health)), 0)
 
 
 func _probe_ground_y() -> float:

@@ -2,33 +2,29 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## Last session (2026-07-21, third sitting) — summary
-- **Step 1.5 abduction BUILT** (`step-1.5-abduct`): auto tractor beam — NEW code, no donor lift. `scripts/tractor_beam.gd` (TractorBeam node in `player_ufo.tscn`) + `scripts/human.gd` / `scenes/ground/human.tscn`.
-- Beam is AUTOMATIC (no button): nearest human inside `beam_radius` (2.5u) below the saucer builds a dwell charge (0.6s); the staged cone fades in/widens with charge; at full, the human rises on an accelerating pull (spin + shrink-to-nothing voomp, beam flash), CARRIED counter (top-left label) ticks. Silent until 4.2.
-- Forgiveness model: slipping off a human DECAYS charge (2.0/s) instead of resetting; switching humans resets. Next dwell starts while the last human is still rising → creep chains grabs.
-- Humans: collision-free Node3Ds in group "humans" (never "targets" — can't be locked or shot; §4a layering). Idle sway, shiver while beamed, queue_free on abduct.
-- Auto-heal dials staged in Tuning + NUMBERS (`heal_delay` 3.0s, `heal_rate` 15 hp/s) — system built at 1.6.
+## Last session (2026-07-21, fourth sitting) — summary
+- **1.3 + 1.4 + 1.5 PLAYTESTED AND APPROVED by user** (no retunes requested).
+- **Step 1.6 wreck/regen BUILT** (`step-1.6-wreck`): `scripts/health.gd` — reusable component (rivals reuse at 1.8) lifted per LIFT_MAP §3c: take_hit → explode (code-built burst) → world keeps running → regen 1.5s in place, full health. Owns the §5a "targets" contract for its parent; **player now joins "targets"** (symmetry for 1.8 — missile retarget already skips its shooter).
+- NEW auto-heal: `heal_delay` 3.0s after last hit, then `heal_rate` 15 hp/s. HP label bottom-left.
+- **Drop-on-wreck** (GAME_SPEC §7): wreck spills floor(carried × `drop_on_wreck_fraction` 0.5) humans in a 3–7u terrain-snapped ring — grabbable again.
+- While wrecked: visual/shadow hidden, collision disabled, lock released, gun/missile/beam gated. Regen + `relocate_to(pos)` (ported fallback utility) both restart on the donor's rolling speed ramp.
+- Donor's weapon-hit speed penalty NOT ported (LIFT_MAP §1 caveat) — hit weight comes via stagger/shove at 1.7.
 
 ## Current position
-- **Steps 1.3 (lock-on), 1.4 (weapons), 1.5 (abduction) BUILT but UNPLAYTESTED.** 1.3/1.4 via `tests/weapons_test.tscn`; 1.5 via `tests/abduct_test.tscn` (now the main scene). Playtest all three before building 1.6.
-- 1.1/1.2 playtested and feel-tuned (see DECISIONS). Specs in /docs current.
+- **Step 1.6 BUILT but UNPLAYTESTED** — `tests/wreck_test.tscn` is the main scene. 1.1–1.5 all playtested + approved. Specs in /docs current.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
+- Earlier test scenes still runnable: `tests/weapons_test.tscn` (1.3/1.4), `tests/abduct_test.tscn` (1.5).
 
-## Step 1.5 — how to playtest (main scene tests/abduct_test.tscn)
-- **Creep-and-grab:** fly over the sidewalk row, then creep (small stick / WASD taps) along it — beam cone fades in over each human, ~0.6s dwell, then the figure spins up into the hull. A steady creep should chain grabs voomp-voomp without stopping.
-- **Checks:** cluster (−28, −30) tests bunches (nearest wins, one at a time); mound humans test slope grabs (shorter beam); drifting half-off a human then back should NOT restart the dwell from zero (decay, not reset); humans never show a red bracket and bullets pass through them; CARRIED counts top-left.
-- **1.3/1.4 regression:** the two dummies still highlight/lock/shred as before (`tests/weapons_test.tscn` has the fuller weapons layout).
-- Dials: `beam_dwell`, `beam_radius`, `beam_dwell_decay`, `beam_rise_time`.
-
-## Step 1.3 + 1.4 — how to playtest (tests/weapons_test.tscn)
-- **Lock-on (1.3):** aim near a dummy → red bracket. **LB / Q** → gold bracket = LOCKED; saucer auto-faces, camera frames both. Locked: left stick fwd/back = close/retreat, left/right = orbit; right-stick flick OR mouse wheel = switch; LB/Q = release; past 140u auto-releases.
-- **Weapons (1.4):** **LMB / RT** = machine gun (hold — tracer stream, sparks on hit, dummies flash); **RMB / LT** = missile (locked = it chases, watch it; unlocked = dumbfire). Shred a dummy to zero → it vanishes 2s (missiles in flight go straight — that's correct §5a behavior, not a bug) and pops back.
-- Checks: free-fire near a red bracket should feel sticky (magnetism); locked stream should bend onto the mark; far dummy (~110u) tests gun range 120 / lock-break 140; patroller tests tracking + leading.
-- Dials: `gun_*`, `missile_*`, `bullet_magnetism`, `aim_assist_magnetism`; lock feel `lock_orbit_speed_deg`, `lock_auto_face_deg`, `lock_switch_*`, `cam_lock_focus_bias`, `combat_zoom_out`.
+## Step 1.6 — how to playtest (main scene tests/wreck_test.tscn)
+- Nothing shoots the player yet, so damage is on a debug key: **K = take 40** (test scaffolding only), **R = relocate to spawn**.
+- **Wreck loop:** grab 4+ humans from the row, K ×3 → burst, saucer vanishes ~1.5s (world keeps running, no fade), regen at full HP with a rolling speed ramp, and HALF the carried humans scatter around the wreck — grab them back.
+- **Auto-heal:** one K, hold fire 3s → HP climbs 15/s to 100.
+- **Checks:** wrecking mid-beam kills the cone; wrecking while locked releases the lock; weapons dead during downtime; a human already rising when you wreck still arrives (counted).
+- Dials: `heal_delay`, `heal_rate`, `regen_downtime`, `crash_anim_time`, `drop_on_wreck_fraction`, `relocate_time_cost`, `relocate_start_speed_scale`.
 
 ## Next session
-1. **Playtest 1.3 + 1.4 + 1.5** (instructions above), retune dials to taste — the abduction feel is make-or-break (GAME_SPEC §3), so spend real time on the creep-grab pace.
-2. Then **step 1.6 — damage / wreck / regen (LIFT) + drop-on-wreck**: port explode → regen-1.5s → keep going from `_lift/` per LIFT_MAP, wire auto-heal (dials already in Tuning), wrecked UFO drops carried humans (grabbable again), relocate/fallback. Player + dummies get the real health model.
+1. **Playtest 1.6** (instructions above).
+2. Then **step 1.7 — collision feels + ramming (LIFT)**: harvest the three-feel system (graze/thud/shove) per LIFT_MAP §3a with the §3b seam cut (no orientation writes — velocity deflection only), `apply_shove` knockback (§3d), ram-as-weapon vs dummies. Re-tune tier angles for omnidirectional approach. Decide the 1.7 penalty semantics (speed-tax caveat, LIFT_MAP §1).
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

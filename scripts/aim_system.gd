@@ -40,6 +40,12 @@ func _process(delta: float) -> void:
 		if camera == null:
 			return
 
+	if player.is_wrecked():  # aim sleeps through the wreck downtime
+		if is_instance_valid(locked_target):
+			_release()
+		highlighted_target = null
+		return
+
 	if Input.is_action_just_pressed("lock_on"):
 		if is_instance_valid(locked_target):
 			_release()

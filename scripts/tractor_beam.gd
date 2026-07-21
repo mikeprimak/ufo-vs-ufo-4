@@ -9,8 +9,11 @@ extends Node3D
 
 signal human_carried(total: int)
 
+const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_DOWN := 120.0       # ground probe for beam length (same span as the player's)
 const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of beam_radius
+const DROP_RING_MIN := 3.0    # dropped humans scatter this far around the wreck...
+const DROP_RING_MAX := 7.0    # ...to this far — spread out, grabbable again
 
 var carried := 0
 
@@ -44,9 +47,15 @@ func _ready() -> void:
 	_cone.visible = false
 	add_child(_cone)
 	_update_label()
+	get_node("../Health").died.connect(_on_died)
 
 
 func _physics_process(delta: float) -> void:
+	if player.is_wrecked():  # beam is dead too; risers already in flight finish on their own
+		_charge = 0.0
+		_charge_target = null
+		_cone.visible = false
+		return
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)
 	if _charge_target != null and not is_instance_valid(_charge_target):
 		_charge_target = null
@@ -83,6 +92,34 @@ func _on_human_abducted() -> void:
 	_pulse = 1.0
 	_update_label()
 	human_carried.emit(carried)
+
+
+## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a wrecked
+## saucer spills a fraction of its catch back onto the battlefield, grabbable
+## again. Symmetric by design — rivals get the same treatment at 1.8.
+func _on_died() -> void:
+	var dropped := int(floorf(carried * Tuning.drop_on_wreck_fraction))
+	if dropped <= 0:
+		return
+	carried -= dropped
+	_update_label()
+	for i in dropped:
+		var human: Node3D = HUMAN_SCENE.instantiate()
+		get_tree().current_scene.add_child(human)
+		var angle := randf() * TAU
+		var ring := randf_range(DROP_RING_MIN, DROP_RING_MAX)
+		var pos := player.global_position \
+				+ Vector3(cos(angle) * ring, 0.0, sin(angle) * ring)
+		human.global_position = _snap_to_ground(pos)
+
+
+## Dropped humans land ON the terrain wherever the scatter ring put them.
+func _snap_to_ground(pos: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(
+			pos + Vector3.UP * 10.0, pos + Vector3.DOWN * RAY_DOWN)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return Vector3(pos.x, hit.position.y + 0.02, pos.z) if hit else pos
 
 
 ## Nearest idle human inside the horizontal catch radius, below the saucer.

@@ -2,6 +2,12 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (playtest)** Steps 1.3 (lock-on), 1.4 (weapons), 1.5 (abduction) **playtested and approved by user** — feel signed off, no retunes requested.
+- **2026-07-21 (1.6)** Health is a reusable COMPONENT (`scripts/health.gd`), not inlined like the donor — rivals reuse it at 1.8. It owns the §5a "targets"-group contract for its parent (in while alive, out while wrecked). The player now JOINS "targets" (donor symmetry: enemy missiles will home on the player through the same code path; missile retarget already skips its shooter).
+- **2026-07-21 (1.6)** Donor's weapon-hit SPEED PENALTY not ported (LIFT_MAP §1 caveat: a speed dip on a dual-stick reads as sluggish, not as a penalty) — damage costs health only. Hit weight arrives with missile stagger + shove at 1.7; `weapon_hit_speed_penalty` dials stay in Tuning pending that decision.
+- **2026-07-21 (1.6)** Regen happens IN PLACE (the donor repositioned onto the racing path — racer artifact). `relocate_to(pos)` ported as the universal-fallback utility (yaw arg dropped: facing = aim here), on a test key until boundaries arrive at 2.2. Both regen and relocate restart with the donor's rolling speed ramp — never a dead stop.
+- **2026-07-21 (1.6)** While wrecked: visual + shadow hidden, collision DISABLED (nothing bumps an invisible ghost), lock released, gun/missile/beam gated off; world keeps running. Drop-on-wreck spills floor(carried × 0.5) humans in a 3–7u ring snapped to terrain, grabbable again.
+
 - **2026-07-21 (1.5)** Humans are collision-FREE Node3Ds in a "humans" group — never in "targets", never block bullets or the saucer: grab-targets and shoot-targets stay unmistakable (§4a). Shootable armed humans are the 1.9 shotgunner archetype, not these.
 - **2026-07-21 (1.5)** Dwell model: charge builds on the nearest human inside beam_radius; switching humans hard-resets it, but *slipping off* only decays it (beam_dwell_decay 2.0 charge-s/s) — a wobbly creep line stays forgiving. Next dwell can start while the previous human is still rising, so a creep chains grabs without waiting.
 - **2026-07-21 (1.5)** The voomp is visual-only for now (accelerating 4→30 u/s pull + spin + shrink-to-nothing at the hull, beam flash on completion) — abduction audio waits for 4.2 like everything else. Abducted humans queue_free (no pooling; pool/respawn is 2.3's problem).

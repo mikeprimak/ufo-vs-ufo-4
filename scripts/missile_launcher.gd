@@ -65,6 +65,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if _want_fire:
 		_want_fire = false
+		if player.is_wrecked():
+			return
 		if missiles > 0 and _cooldown == 0.0:
 			_fire()
 			_cooldown = Tuning.missile_cooldown
