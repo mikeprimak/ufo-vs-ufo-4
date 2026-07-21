@@ -5,8 +5,8 @@
 ## Movement (dual-stick 3D, fixed height)
 | Value | Start | Notes |
 |---|---|---|
-| Max move speed | 30 units/s | left stick full |
-| Strafe speed | 24 units/s | slightly under forward |
+| Max move speed | 20 units/s | left stick full (retuned from 30 — slower, user call) |
+| Strafe speed | 16 units/s | slightly under forward |
 | Creep threshold | stick < 0.4 | slow precise creep for grabbing |
 | Acceleration | 80 units/s² | responsive, not instant |
 | Look/turn rate (right stick) | 90°/s | turns camera + UFO together (retuned from 120 — slower, user call) |
@@ -16,7 +16,7 @@
 | Mouse look sensitivity | 0.12°/px | × sensitivity slider |
 | Look sensitivity slider | 0.4×–2.0× | player-facing |
 | Stop damping | 12/s (hover) | zero input = stop, no drift |
-| Fixed hover height | 6 units above terrain | consistent for auto-beam |
+| Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
 | Terrain-follow lerp | 5.0/s | smooth over hills |
 | Cosmetic tilt | none — saucer stays flat | user call; only the idle hover bob remains |
 

@@ -6,12 +6,12 @@ extends Node
 ## NUMBERS.md overrides them (NUMBERS.md wins).
 
 # ---- Movement (omnidirectional twin-stick, fixed height, NO facing) ----
-var max_move_speed := 30.0               # units/s at full stick, forward/back
-var strafe_speed := 24.0                 # slightly under forward (NUMBERS.md)
+var max_move_speed := 20.0               # units/s at full stick, forward/back (user retune: slower)
+var strafe_speed := 16.0                 # slightly under forward
 var creep_threshold := 0.4               # stick magnitude below this = precise creep
 var move_accel := 80.0                   # units/s² — responsive but not instant
 var stop_damping := 12.0                 # /s velocity decay at zero input — hover, no drift
-var hover_height := 6.0                  # units above terrain — consistent for auto-beam
+var hover_height := 9.0                  # units above terrain (user retune: +50%) — consistent for auto-beam
 var terrain_follow_lerp := 5.0           # /s smooth rise/fall over hills
 var hover_bob_amplitude := 0.3           # gentle idle bob, units (cosmetic; contact SFX
 var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
