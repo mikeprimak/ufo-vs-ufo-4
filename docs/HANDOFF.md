@@ -2,6 +2,25 @@
 
 > Read me first each session. Update at the end of every change set.
 
+## ⚑ CURRENT STATE (2026-07-21, close-out) — ROLLED BACK to `a38d015`
+**The branch was deliberately reset to commit `a38d015` (this "STEP 2.2 BUILT" state below). Two later sessions were reverted and are NOT in the tree:**
+- `bc12437` **Soft lock** (buttonless targeting + "lock no longer changes movement") — this introduced the **big center reticle circle**. The user disliked it and asked for the state *before* it.
+- An **eighth-sitting combat build** (weapon data-packages, giant lasers, full soft-lock assist stack) built entirely in an assistant session — never committed; reverted with the above.
+
+**So, intentionally, right now:**
+- The reticle is the **small center crosshair only** (no big soft-lock circle). Do not "restore" the circle unless the user asks.
+- **Lock-on (RB) still changes movement** (Zelda orbit-mode: locked → left stick = distance/orbit). This is the pre-soft-lock behavior and is the intended current state.
+- No `WeaponSystem`/`weapon_package`/`laser_beam`/`hit_stop`; the gun is `machine_gun.gd` (pooled tracers), missiles `missile_launcher.gd`. Main scene `tests/pickup_test.tscn`.
+
+**Recovery (nothing was lost):**
+- `git tag pre-reticle-rollback` → the old tip `4200514` (has the soft-lock circle work). `git stash@{0}` → the eighth-sitting combat build. Either can be restored if the user changes their mind.
+
+**If Godot looks stale:** reopen the project / clear `.godot/` so it reloads from disk.
+
+Everything below documents this `a38d015` state (still accurate) and prior sessions.
+
+---
+
 ## This session (2026-07-21, seventh sitting) — control retune, then STEP 2.2 BUILT
 
 ### Step 2.2 — weapon crates + arena boundaries — BUILT + PLAYTESTED + APPROVED (`step-2.2-pickups`)
