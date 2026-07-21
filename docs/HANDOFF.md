@@ -2,7 +2,17 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## This session (2026-07-21, seventh sitting) — CONTROL + WEAPON MODEL RETUNE (user call)
+## This session (2026-07-21, seventh sitting) — control retune, then STEP 2.2 BUILT
+
+### Step 2.2 — weapon crates + arena boundaries (BUILT, awaiting playtest)
+- **`weapon_pickup.gd`** (donor `ammo_pickup.gd`, renamed — the gun has no ammo now, so a crate is a WEAPON): orange spinning/bobbing pillar, 5u grab sphere, +2 missiles, blinks out and returns after 6s. Player-only. Silent (audio 4.2).
+- **`pickup_field.gd`** places crates from an exported `Array[Vector2]` of XZ points, raycast down so they float 6u above whatever ground is under them — data-driven, never hand-placed; the same point list feeds the 3.1 arena builder.
+- **`arena_bounds.gd`** — donor's dwell-then-relocate PATTERN on new geometry: a flat XZ circle (`arena_radius` 220; test scenes override). Out of bounds 0.5s → flashing TURN BACK → set back on the rim you left from (12u inset), facing untouched, rolling at 25% speed. No visible wall, no ceiling.
+- **`missile_start_count` 3 → 0** — you spawn with the gun and nothing else, so the first crate is a real event. This completes the one-shoot-button model below.
+- Crates + bounds also added to `tests/ground_test.tscn` (the full MVP mix). New `tests/pickup_test.tscn` is now the main scene.
+- Verified in headless with a throwaway harness (deleted): 0→2 missiles on pickup, crate returns at 6s, out-of-bounds relocated to 98u inside a 110u test arena. Smoke test exit 0 on pickup_test, ground_test, boost_test.
+
+### Control + weapon model retune (user call, applied first)
 Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **One shoot button (RT).** Machine gun = permanent default, **unlimited ammo** — it drains the shared boost/shield gauge instead (`gun_heat_per_shot` 1.2 ≈ 22/s hosing vs 25/s cooling → ~7s of unbroken fire from cold). Every other weapon is a crate pickup with real ammo, also fired on RT; a loaded pickup owns the trigger and hands it back to the gun the moment it empties. **No weapon-select button.** Missiles are now that pickup — `fire_missile` action DELETED, launcher reads `fire_gun` held.
 - **Overheat locks the gun too** (not just boost + shield). One meter, one penalty. Flip by deleting the `boost.overheat_left` guard in `machine_gun._physics_process` if the 1.5s helpless window plays badly.
@@ -28,9 +38,14 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **The tension (the real question this sitting):** boost to a cluster, hose the tank, shield through the crossfire — three things, one gauge. Does budgeting it feel like a decision or like a nag? Is 150 capacity enough, and is the gun's 1.2/shot too cheap or too dear?
 - Dials: `boost_*`/`heat_*`/`overheat_*`/`shield_*` block in Tuning + NUMBERS.md "Boost + shield".
 
+## Step 2.2 — how to playtest (main scene tests/pickup_test.tscn)
+- **You start with the gun only** — top-left reads GUN ∞. Fly through an orange pillar: it flips to MSL 2, RT throws missiles until they're gone, then hands the trigger back to the gun. No button, no menu. The spent crate blinks out and returns 6s later.
+- **The boundary:** fly ~110u out in any direction (small test arena). TURN BACK flashes for half a second, then you're set back inside the rim — same facing, still moving. Does the nudge read as "the arena ends here" or as being yanked?
+- **The question worth answering:** with missiles scarce, does the gun-plus-crate rhythm hold up against a tank in `tests/ground_test.tscn` (crates are in there too)? Dial `missile_crate_refill` (2) / `pickup_respawn_s` (6) / `missile_cap` (6).
+
 ## Next session
-1. **Playtest 2.1** (verdict + retunes), tag `step-2.1-boost` on approval.
-2. **Step 2.2 — ammo pickups + boundaries (LIFT):** `ammo_pickup.gd` is a clean lift, placement becomes fixed arena points (racer spline placement dropped); boundaries = donor dwell-timer/relocate PATTERN with new arena geometry (LIFT_MAP §7b). Re-decide rival infinite ammo (donor call kept at 1.8). Turn OFF the test scenes' `infinite_ammo` scaffolding once crates exist.
+1. **Playtest 2.1 + 2.2 together** (the retuned control scheme is the bigger unknown). Tag `step-2.1-boost` and `step-2.2-pickups` on approval.
+2. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
 
 ## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
@@ -42,7 +57,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **Phase 2, step 2.1 (boost + shield) BUILT — awaiting playtest.** `tests/boost_test.tscn` is the main scene. Tag `step-2.1-boost` on approval.
+- **Phase 2, steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT — both awaiting playtest**, under the retuned one-shoot-button control scheme. `tests/pickup_test.tscn` is the main scene. Tag `step-2.1-boost` / `step-2.2-pickups` on approval.
 - **✅ PHASE 1 COMPLETE — MVP MILESTONE. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (tagged through `step-1.9-ground`). `tests/ground_test.tscn` = the full MVP mix. Headless smoke test exit 0.
 - 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.

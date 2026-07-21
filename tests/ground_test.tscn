@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://tests/ground_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ground/tank.tscn" id="6_tank"]
 [ext_resource type="PackedScene" path="res://scenes/ground/shotgunner.tscn" id="7_shotgunner"]
 [ext_resource type="PackedScene" path="res://scenes/ground/plane.tscn" id="8_plane"]
+[ext_resource type="Script" path="res://scripts/pickup_field.gd" id="9_field"]
+[ext_resource type="Script" path="res://scripts/arena_bounds.gd" id="10_bounds"]
 
 [sub_resource type="BoxShape3D" id="ground_shape"]
 size = Vector3(400, 1, 400)
@@ -151,3 +153,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 30)
 [node name="Camera3D" type="Camera3D" parent="."]
 script = ExtResource("3_cam")
 target_path = NodePath("../PlayerUFO")
+
+[node name="MissileCrates" type="Node3D" parent="."]
+script = ExtResource("9_field")
+points = Array[Vector2]([Vector2(0, -40), Vector2(55, 15), Vector2(-55, 10), Vector2(20, -85)])
+kind = "missile"
+
+[node name="ArenaBounds" type="Node" parent="."]
+script = ExtResource("10_bounds")
+player_path = NodePath("../PlayerUFO")

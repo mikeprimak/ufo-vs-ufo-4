@@ -81,7 +81,7 @@ var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 5.0
-var missile_start_count := 3             # TEMP until 2.2 crates exist — pickup weapons should start at 0
+var missile_start_count := 0             # pickup weapon: you start with the gun and nothing else
 var missile_crate_refill := 2
 var missile_cap := 6
 var missile_cooldown := 0.6
@@ -205,6 +205,8 @@ var pickup_respawn_s := 6.0
 var pickup_trigger_radius := 5.0         # generous grab sphere, units
 
 # ---- Boundaries (pattern LIFTED; arena geometry is new) ----
+var arena_radius := 220.0                # playable circle, units — invisible, no ceiling needed
+var relocate_inset := 12.0               # put you back this far INSIDE the rim, not on it
 var oob_grace := 0.5                     # s out of bounds before relocate (NUMBERS.md)
 var relocate_time_cost := 1.0            # s to ramp back to full speed after relocate
 var relocate_start_speed_scale := 0.25   # rolling start — never a dead stop

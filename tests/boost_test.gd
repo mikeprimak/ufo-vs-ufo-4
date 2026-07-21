@@ -19,8 +19,7 @@ func _ready() -> void:
 			"shield holds it from cooling: guard too long and you stall. ",
 			"RT/LMB = FIRE (the only shoot button): the gun never runs out ",
 			"but every shot eats the same gauge — hose ~7s and you stall. ",
-			"Start with 3 missiles: RT fires those first, then hands the ",
-			"trigger back to the gun when they run dry. RB/Q = lock on. ",
+			"RB/Q = lock on. Missiles are crate pickups now — see pickup_test. ",
 			"Boost into the east wall to feel the crash tax at speed. ",
 			"R = relocate to spawn.")
 

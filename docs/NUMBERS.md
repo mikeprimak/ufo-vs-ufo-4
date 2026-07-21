@@ -102,6 +102,11 @@
 | Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 150 (user retune: was 100 — gauge feeds the gun too) → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
 | Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 75% snap back at shooter in a 6° cone (user retune, was 25%) · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
 
+## Pickups + boundaries (built at 2.2)
+| Missile crate: +2 toward cap 6 · trigger sphere 5u · respawn 6s · spins 60°/s, bobs 0.5u @ 0.6 Hz · placed from a Vector2 point list, 6u above the ground under each point | lift; placement is new |
+| Arena: circle radius 220 (test scenes override) · out-of-bounds grace 0.5s → relocate to the rim, 12u inset · rolling restart at 25% speed over 1.0s | pattern lift, geometry new |
+| Player starts with 0 missiles — the machine gun is the only thing you always have | new (one-shoot-button model) |
+
 ## Collision / ram (LIFTED)
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
 
