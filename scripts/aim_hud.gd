@@ -1,7 +1,7 @@
 extends Control
-## Draws the center crosshair + lock bracket from AimSystem state. Pure 2D
-## immediate drawing, redrawn per frame — costs the GPU nothing meaningful.
-## Bracket code LIFTED verbatim from the racer. Lives at AimSystem/UI/AimHUD.
+## Draws the center crosshair + the red "lockable" highlight bracket from
+## AimSystem state (GAME_SPEC §6a). Pure 2D immediate drawing, redrawn per
+## frame. Bracket code LIFTED verbatim from the racer. Lives at AimSystem/UI/AimHUD.
 
 # HUD cosmetics (visual only — gameplay dials live in Tuning)
 const CROSSHAIR_RADIUS := 10.0
@@ -28,8 +28,8 @@ func _draw() -> void:
 	for dir in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
 		draw_line(c + dir * inner, c + dir * (inner + CROSSHAIR_ARM), RETICLE_COLOR, 2.0)
 
-	if is_instance_valid(aim.locked_target):
-		var t: float = clampf(aim.lock_time / Tuning.bracket_tighten_time, 0.0, 1.0)
+	if is_instance_valid(aim.highlighted_target):
+		var t: float = clampf(aim.highlight_time / Tuning.bracket_tighten_time, 0.0, 1.0)
 		var half := lerpf(BRACKET_LOOSE, BRACKET_TIGHT, t)
 		if t >= 1.0:  # subtle pulse once tightened
 			half += 2.0 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 2.0)

@@ -11,37 +11,40 @@
 
 ## PHASE 1 — Core feel (prove the brawl-and-abduct loop with primitives)
 > Make-or-break. If flying + grabbing + fighting doesn't feel great with primitives, nothing else matters.
+> **NOTE:** Steps 1.1 and 1.2 were first built with an omnidirectional twin-stick + detached-reticle scheme that was replaced (see GAME_SPEC §4/§5/§6a). They are being REVISED to the standard dual-stick 3D shooter scheme, not built fresh — keep the salvageable parts (hover, fixed height, terrain-follow, lifted target-detection/lock-bracket code).
 
-**Step 1.1 — Omnidirectional flight + fixed camera** 🎮
-- Hovering disc, **no facing**, omnidirectional movement, analog throttle by stick magnitude, stops/hovers at zero input. Fixed height above terrain (contour-following). **Fixed-orientation camera** at the old build's angle/distance/height (does NOT rotate). Cosmetic tilt-in-travel-direction OK.
-- Test: fly around freely; "push a direction = go that direction on screen" always holds; creeping (small stick) works. Tag `step-1.1-flight`.
+**Step 1.1 — Movement + camera (dual-stick 3D)** 🎮 [REVISE]
+- Left stick = move (fwd/back + strafe, relative to facing); right stick = look/aim (turns camera + UFO together). Follow-behind chase camera (lift/adapt from `_lift/`). Fixed height + terrain-follow (keep). Center crosshair.
+- Test: move + look feel like a standard 3rd-person shooter; no disorientation. Tag `step-1.1-move-v2`.
 
-**Step 1.2 — Detached reticle aim (LIFT)** 🎮
-- Lift the racer's decoupled reticle + lock bracket. Adapt to fixed-height plane (trim depth/twin-reticle to what an arena needs). Aim fully independent of movement.
-- Test: move one way, aim another. Tag `step-1.2-reticle`.
+**Step 1.2 — Nose-aim + target highlight** 🎮 [REVISE]
+- Replace the detached reticle: aim is unified with facing (fire where you look). Targetable things highlight red near the crosshair. Keep the lifted target-detection/lock-bracket code — it feeds lock-on next.
+- Test: look around, targets highlight when in your sights. Tag `step-1.2-aim-v2`.
 
-**Step 1.3 — Weapons (LIFT)** 🎮
-- Lift machine gun (cone-spread, pooled tracers) and homing missile (slow, dodgeable, retarget). Wire to new inputs. Dummy targets incl. a distant one.
-- Test: shred a moving dummy; watch a missile chase. Tag `step-1.3-weapons`.
+**Step 1.3 — Lock-on (Zelda-style)** 🎮 [NEW — combat core]
+- LB locks the highlighted/nearest target. Locked: camera frames both, UFO auto-faces target, left stick becomes target-relative (fwd/back = distance, left/right = circle-strafe/orbit), right stick switches targets, LB again releases. Generous acquisition.
+- Test: lock a dummy, orbit it, switch targets, release. This is the combat centerpiece — make locking feel snappy and satisfying. Tag `step-1.3-lockon`.
 
-**Step 1.4 — Auto tractor beam + creep-and-grab** 🎮
-- Scatter grabbable humans (primitives). Auto-beam on dwell when hovering over one. Analog throttle → creep along a line grabbing them *voomp voomp*. Juicy feedback. Carried-humans counter. Dwell creates a vulnerable pause.
-- Test: hoover a row of humans by creeping; feel the dwell window. Tag `step-1.4-abduct`.
+**Step 1.4 — Weapons (LIFT)** 🎮
+- Lift machine gun (cone-spread, pooled tracers) + homing missile. Nose-aim/locked-fire at target. Aim assist (magnetism/bullet-magnetism) so hits are generous. Dummy targets incl. distant.
+- Test: lock + shred; watch a missile chase. Tag `step-1.4-weapons`.
 
-**Step 1.5 — Damage / wreck / regen (LIFT) + drop-on-wreck** 🎮
-- Lift explode → regen-in-1.5s → keep going (no death, no fade). Add: being wrecked **drops carried humans** back onto the field. Auto health regen when not hit. Relocate/fallback (lift).
-- Test: get wrecked, spill humans, regen, carry on. Tag `step-1.5-wreck`.
+**Step 1.5 — Auto tractor beam + creep-and-grab** 🎮
+- Scatter grabbable humans. Auto-beam on dwell. Analog movement → creep along a line grabbing them *voomp voomp*. Carried counter. Vulnerable dwell.
+- Test: hoover a row by creeping. Tag `step-1.5-abduct`.
 
-**Step 1.6 — Collision feels + ramming (LIFT)** 🎮
-- Lift graze/thud/shove. Saucer-vs-saucer shove as a weapon (mass matters); ram a dummy into a wall. Tag `step-1.6-collision`.
+**Step 1.6 — Damage / wreck / regen (LIFT) + drop-on-wreck** 🎮
+- Lift explode → regen-1.5s → keep going (no death/fade). Wrecked → drops carried humans. Auto-heal when not hit. Relocate/fallback (lift). Tag `step-1.6-wreck`.
 
-**Step 1.7 — One rival brawler** 🎮
-- One AI UFO that hunts humans AND fights (reuse racer combat-AI instincts, drop racing logic). Now abduction is contested and combat has a real target.
-- Test: race the rival for humans, wreck it, steal its drops. **If this is fun, the game works.** Tag `step-1.7-rival`.
+**Step 1.7 — Collision feels + ramming (LIFT)** 🎮
+- Lift graze/thud/shove. Ram as a weapon (mass matters); ram a dummy into a wall. Tag `step-1.7-collision`.
 
-**Step 1.8 — Ground forces (core MVP)** 🎮
-- Tanks (fire up at you), armed humans/shotgunners (grab OR shoot), planes (rise to your height, strafe). Below-you threats; wrecking you drops your humans.
-- Test: fight through ground forces while grabbing humans. Tag `step-1.8-ground`.
+**Step 1.8 — One rival brawler** 🎮
+- One AI UFO that hunts humans AND fights. Contest abduction; wreck it; steal its drops. **If this is fun, the game works.** Tag `step-1.8-rival`.
+
+**Step 1.9 — Ground forces (core MVP)** 🎮
+- Tanks (fire up), shotgunners (grab OR shoot), planes (rise + strafe). Below-you threats; wrecking you drops your humans.
+- Test: fight through ground forces while grabbing. Tag `step-1.9-ground`.
 
 > ✅ **MVP milestone.** Primitives, one arena's worth of systems: fly, grab, fight rivals + ground forces, wreck/steal. Confirm the loop is genuinely fun before Phase 2.
 

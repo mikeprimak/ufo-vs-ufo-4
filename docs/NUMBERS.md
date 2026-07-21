@@ -2,49 +2,53 @@
 
 > **Placeholder starting values.** All live in `Tuning.gd`. Never hard-code. Many are LIFTED from the racer build's Tuning — reuse those proven feel numbers as starting points and re-tune for the arena.
 
-## Movement (dual-stick shooter scheme, fixed height — REVISED from omnidirectional)
+## Movement (dual-stick 3D, fixed height)
 | Value | Start | Notes |
 |---|---|---|
-| Max move speed | 30 units/s | full stick; left stick = fwd/back + strafe relative to facing |
-| Creep threshold | stick < 0.4 | below this = slow precise creep for grabbing |
-| Acceleration | 80 units/s² | responsive but not instant |
-| Stop damping | 12/s (hover in place) | zero input = stop, no drift |
+| Max move speed | 30 units/s | left stick full |
+| Strafe speed | 24 units/s | slightly under forward |
+| Creep threshold | stick < 0.4 | slow precise creep for grabbing |
+| Acceleration | 80 units/s² | responsive, not instant |
+| Look/turn rate (right stick) | 120°/s | turns camera + UFO together |
+| Look pitch rate / range | 100°/s, −45°…+30° | down = ground targets, up = planes at height; disc stays level |
+| Look stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
+| Mouse look sensitivity | 0.12°/px | × sensitivity slider |
+| Look sensitivity slider | 0.4×–2.0× | player-facing |
+| Stop damping | 12/s (hover) | zero input = stop, no drift |
 | Fixed hover height | 6 units above terrain | consistent for auto-beam |
-| Terrain-follow lerp | 5.0/s | smooth rise/fall over hills |
-| Cosmetic tilt | up to 15° into travel | visual only; facing comes from look, not travel |
+| Terrain-follow lerp | 5.0/s | smooth over hills |
+| Cosmetic tilt | up to 15° into travel | visual lean only; facing comes from look |
 
-## Look (right stick / mouse — turns saucer + camera together; facing = aim)
+## Lock-on (Zelda-style — combat core)
 | Value | Start | Notes |
 |---|---|---|
-| Yaw speed | 160°/s | full stick |
-| Pitch speed | 100°/s | camera/aim pitch; the disc stays level |
-| Pitch range | −45° … +30° | down for ground targets, up for planes at height |
-| Stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
-| Mouse sensitivity | 0.12°/px | × aim sensitivity (settings, 0.4–2.0) |
+| Highlight range | 80 units | targetable goes red near crosshair when this close |
+| Highlight cone | 35° off facing | how "near the crosshair" to highlight |
+| Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
+| Lock acquire | instant on LB | generous — key dial for "lots of kills" |
+| Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
+| Target-switch (right stick flick) | nearest in flick direction | |
+| Auto-face rate when locked | 180°/s | snappy but not instant |
+| Lock break range | 140 units | target too far → auto-release |
 
-## Camera (follow-behind chase cam, LIFTED from racer)
+## Camera (follow-behind, right-stick turned)
 | Value | Start | Notes |
 |---|---|---|
-| Distance / height / FOV | 9 / 2.5 / 75° | racer values, same familiar angle |
-| Positional lag | 0.15 s | the swing-behind on turns |
+| Distance / height / FOV | 9 / 2.5 / 75° | racer chase-cam values (lift) — familiar angle |
+| Follow lag | 0.12 s | smooth; the swing-behind on turns |
 | Bank / turn catchup | 15° / 0.2 s | camera's own life (donor values) |
-| Pitch clamp / clip margin | 55° / 0.4u (min 2u) | gimbal safety; geometry never blocks the shot |
-| Combat zoom-out | up to +15% | subtle, when threats/action dense |
+| Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
+| Locked framing | frames player + target | Zelda-style |
+| Combat zoom-out | up to +15% | dense action |
 
-## Aim (center crosshair, nose-aim; lock detection LIFTED — feeds lock-on)
+## Aim / weapons — nose-aim + assist
 | Value | Start | Notes |
 |---|---|---|
-| Aim line length | 120 units | gun/aim reach, from the saucer through the crosshair |
-| Lock range / radius | 300 units / 55 px | generous screen-space acquisition, far past gun reach |
-| Lock segment | 0.33–1.0 of aim line | scans a segment, not a point |
-| Bracket tighten | 0.15 s | |
-| Gun stickiness bias | 0.15 | aim-assist lean toward the bracketed target |
-
-## Machine gun (cone-spread, LIFTED)
-| Damage/beam 2 · fire rate 18/s · cone half-angle 2.5° · proj 220 u/s · range 120 · ammo 300/refill+200/cap900 | lift + retune |
-
-## Homing missile (LIFTED)
-| Dmg 25 · travel 55 u/s · turn 90°/s · life 5s · start 3/refill+2/cap6 · cooldown 0.6s | lift |
+| Aim = facing | yes | fire where you look; center crosshair |
+| Aim assist magnetism | 0.25 | slows aim over targets |
+| Bullet magnetism | 0.15 | near-misses curve slightly to target |
+| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · ammo 300/+200/cap900 | lift + retune |
+| Homing missile (LIFT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
 
 ## Tractor beam / abduction
 | Value | Start | Notes |

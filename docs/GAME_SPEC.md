@@ -21,33 +21,46 @@ An open-arena UFO brawl: hover around a battlefield abducting humans with your t
 - **The steal:** wreck a rival who's loaded with abductees and watch them spill their catch for you to grab.
 - **Mayhem:** tanks firing up at you, planes strafing, a battlefield of chaos you hover through.
 
-## 4. Movement & controls (omnidirectional twin-stick, fixed height)
-The saucer is a hovering disc with **no facing / no front** — it moves any direction freely, like a classic twin-stick shooter. This eliminates any "flying blind behind me" problem: there is no behind.
-- **Left stick / WASD:** omnidirectional movement — push a direction, go that direction, regardless of orientation. **Throttle is analog via how far you push** (ease the stick for slow creep-and-grab; full for fast). At zero input the saucer **stops and hovers in place** (no drift). Keyboard: WASD moves; movement magnitude is full (a "walk"/creep modifier could be added later if needed).
-- **Right stick / mouse:** fully **detached aim reticle** — roams freely across the screen, independent of movement. (Lifted from the racer build.)
-- **Right trigger / left-click:** machine gun (cone-spread; hold to stream).
+## 4. Movement & controls (standard dual-stick 3D shooter, fixed height)
+This is the **universally-understood third-person/FPS control scheme** (Halo/CoD-style) applied to a hovering UFO. Chosen because it's already in everyone's muscle memory → maximum "easy + quick to understand," and it unifies aim/facing/camera so there's no reticle-vs-facing tension. The saucer HAS a facing (where it looks/aims), turned by the right stick.
+- **Left stick / WASD:** MOVE — forward/back = advance/retreat, left/right = strafe. Relative to current facing when free; relative to the target when locked (§6a). Analog magnitude → ease for slow creep-and-grab, full for fast. Zero input = stop/hover (no drift).
+- **Right stick / mouse:** AIM / LOOK — turns the **camera AND the UFO together** (facing = aim = where the nose points, unified). Where you look is where you shoot. This is the "facing" control.
+- **Right trigger / left-click:** machine gun (cone-spread; hold to stream). Fires where you're facing/aiming (nose-aim).
 - **Left trigger / right-click:** homing missile (tap).
-- **Boost** (face button / Shift): heat-managed dash to reposition/disengage.
-- **Shield** (face button / E): hold to deflect bullets/block missiles, drains the heat gauge (shared with boost). Lifted from racer.
-- **Tractor beam is AUTOMATIC** — no button. See §6.
+- **Left bumper LB:** lock on / off (§6a).
+- **Right bumper RB / face button:** boost (heat-managed dash). **Face button / E:** shield (hold to deflect; drains heat gauge; lifted).
+- **Tractor beam is AUTOMATIC** — no button. See §7-beam.
 - **Pause:** Start / Esc.
-- The saucer may **cosmetically tilt** in its travel direction for flavor, but there is NO functional facing and movement is fully omnidirectional. **Never add turn-to-face + throttle (tank controls)** — it reintroduces the blind-spot problem the disc shape avoids.
+- Nose-aim means you fire in the direction you're facing/looking; the cone-spread gun makes this forgiving. No free-floating detached reticle — aim and facing are one (this is what removes the earlier reticle confusion). A reticle/crosshair is drawn at screen-center to show where you're aiming.
 
 ## 4a. Height
 - The saucer hovers at a **fixed height above the terrain**, following ground contour automatically (rises/falls with hills, stays the same distance up). No manual altitude.
-- Consequence — a clean, readable layering: **rival UFOs are at your height** (you fight them); **humans + ground enemies are below you** (you abduct or blast them); **planes rise to your height** (they become fightable). You never confuse a shoot-target with a grab-target because they're at different heights.
-- No vertical axis to control → keeps the twin-stick scheme clean and pick-up-and-play.
+- Clean readable layering: **rival UFOs at your height** (fight them); **humans + ground enemies below** (abduct/blast them); **planes rise to your height** (fightable). You never confuse a shoot-target with a grab-target — different heights.
+- No vertical axis to control → keeps the scheme simple and pick-up-and-play.
 
-## 5. Camera (lifted angle from the racer, but FIXED orientation)
-- Same **distance / height / tilt** as the racer's chase cam (the familiar 3/4-ish behind-and-above angle).
-- BUT **fixed orientation** — it does NOT rotate to follow the craft (the craft has no facing to follow). "Push left = go left on screen" is always true. This is the twin-stick requirement; a rotating camera + omnidirectional movement = disorientation.
-- Pull back far enough to read the battlefield (Rare's lesson: more pullback = more room). Light dynamic sway/zoom OK; orientation stays locked.
-- Must keep the player + nearby threats + grabbable humans readable at once. Consider a subtle zoom-out in dense combat.
+## 5. Camera (follow-behind, turned by the right stick)
+- **Follow-behind chase camera** (can lift/adapt the racer's chase cam from `_lift/`) — sits behind and slightly above the UFO, looking where the UFO faces.
+- **Right stick turns the camera + UFO together** — standard 3rd-person look. "Forward on left stick = the way you're looking." Because move (left) and look (right) are separate sticks, this is the familiar, non-disorienting model everyone knows.
+- Pull back far enough to read the battlefield (Rare's lesson: more pullback = more room). Subtle zoom-out in dense combat OK.
+- **When locked (§6a):** camera auto-frames you + the target (Zelda-style), keeping both readable.
 
-## 6. Tractor beam & abducting humans (automatic — the signature verb)
-- **Automatic:** hover over a grabbable target for a short **dwell**, and the beam pulls it up. No button. (Frees a control and makes it feel effortless.)
-- **Creep-and-grab:** because throttle is analog, ease slowly over a line of humans to hoover them one by one. Dwell tuned short enough that creeping grabs at a satisfying pace; each grab is juicy (beam cone + *voomp* + figure rising).
-- **The dwell creates a vulnerable moment:** you linger over a human, briefly slow/committed — a rival can ram you or steal the human. This is where competition for humans lives. NOT instant.
+## 6a. Lock-on (Zelda Z-target style — the combat core)
+The centerpiece of combat. Solves the circling/lost-target/hard-tracking problems that dogged earlier versions, and makes the player feel lethal (goal: lots of successful locks + kills).
+- **Acquire:** a target near your facing/crosshair highlights (goes red = "lockable"). Press **LB** to lock the highlighted/nearest rival UFO (or ground target).
+- **When locked:**
+  - Camera auto-frames you + the target (keeps both on screen).
+  - The UFO **auto-faces the target**; your aim/fire is trained on it.
+  - **Left stick becomes target-relative:** forward/back = close/retreat distance; **left/right = circle-strafe (orbit) around the target.** This is the Zelda/Dark Souls duel feel — orbit and blast.
+  - **Right stick = switch targets** (flick to lock the next nearby target). It no longer needs to aim (the lock handles facing), so it's repurposed to target-cycling.
+  - Weapons (RT gun, LT missile) fire at the locked target; the cone-spread gun makes hits generous.
+- **Release:** press LB again (or the target dies/leaves range) → back to free look/aim.
+- **Design intent:** lock-on is a *focus tool for duels*, not required for all shooting. Unlocked, you drive/look/shoot freely and grab humans; lock when you want to commit to killing a specific rival. Keep acquisition **generous** (targets highlight and lock readily) — this is the key dial for "lots of kills."
+- Aim assist (magnetism, bullet-magnetism, target friction) layered on top so both free-fire and locked-fire connect easily and the player feels deadly.
+
+## 6-beam. Tractor beam & abducting humans (automatic — the signature verb)
+- **Automatic:** hover over a grabbable target for a short **dwell**, and the beam pulls it up. No button.
+- **Creep-and-grab:** analog left-stick movement lets you ease slowly over a line of humans to hoover them one by one. Dwell short enough that creeping grabs at a satisfying pace; each grab is juicy (beam cone + *voomp* + figure rising).
+- **The dwell creates a vulnerable moment:** you linger, briefly committed — a rival can ram you or steal the human. This is where competition for humans lives. NOT instant.
 - Humans you've abducted are *held* (carried); see §7 steal/drop.
 
 ## 7. Win condition & scoring (Option 1 + timer backstop)

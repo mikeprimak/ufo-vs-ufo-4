@@ -6,7 +6,8 @@ extends Node
 ## NUMBERS.md overrides them (NUMBERS.md wins).
 
 # ---- Movement (omnidirectional twin-stick, fixed height, NO facing) ----
-var max_move_speed := 30.0               # units/s at full stick
+var max_move_speed := 30.0               # units/s at full stick, forward/back
+var strafe_speed := 24.0                 # slightly under forward (NUMBERS.md)
 var creep_threshold := 0.4               # stick magnitude below this = precise creep
 var move_accel := 80.0                   # units/s² — responsive but not instant
 var stop_damping := 12.0                 # /s velocity decay at zero input — hover, no drift
@@ -19,7 +20,7 @@ var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
 # ---- Camera (follow-behind chase cam, LIFTED — swings behind on turns) ----
 var cam_distance := 9.0                  # donor's proven framing distance
 var cam_height := 2.5
-var cam_lag := 0.15                      # s of positional follow lag (the swing-behind)
+var cam_lag := 0.12                      # s of positional follow lag (the swing-behind)
 var cam_turn_catchup := 0.2              # s; bank smoothing on turns
 var cam_bank_max_deg := 15.0             # camera's own life
 var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
@@ -29,7 +30,7 @@ var cam_clip_min_dist := 2.0             # never pulled closer to the saucer tha
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
 
 # ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
-var look_yaw_speed_deg := 160.0          # full-stick turn rate
+var look_yaw_speed_deg := 120.0          # full-stick turn rate (NUMBERS.md)
 var look_pitch_speed_deg := 100.0
 var look_response_exponent := 2.0        # stick curve: small tilt = fine aim
 var mouse_look_deg_per_px := 0.12        # mouse sensitivity (before aim_sensitivity)
@@ -39,12 +40,18 @@ var aim_sensitivity := 1.0               # player-facing multiplier (settings)
 var aim_sensitivity_min := 0.4
 var aim_sensitivity_max := 2.0
 var aim_line_length := 120.0             # units; shot/aim reach (gun range)
-var lock_range := 300.0                  # bracket/missile-lock acquisition — far past gun reach
-var lock_radius_px := 55.0               # screen-space bracket trigger (generous acquisition)
-var lock_segment_near_t := 0.33          # lock scans a segment of the aim line, not a point
-var lock_segment_far_t := 1.0
-var bracket_tighten_time := 0.15
-var gun_stickiness_bias := 0.15          # aim-assist lean toward the bracketed target
+
+# ---- Target highlight + lock-on (Zelda-style — the combat core) ----
+var highlight_range := 80.0              # targetable goes red near the crosshair inside this
+var highlight_cone_deg := 35.0           # how "near the crosshair" counts, off facing
+var bracket_tighten_time := 0.15         # highlight bracket animation
+var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate (1.3)
+var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked (1.3)
+var lock_break_range := 140.0            # target too far -> auto-release (1.3)
+
+# ---- Aim assist (layered so free-fire AND locked-fire feel deadly) ----
+var aim_assist_magnetism := 0.25         # look slows over targets (1.4)
+var bullet_magnetism := 0.15             # near-misses curve slightly toward the target (1.4)
 
 # ---- Machine gun (LIFTED; NUMBERS.md values) ----
 var gun_damage := 2.0                    # low — reward sustained tracking

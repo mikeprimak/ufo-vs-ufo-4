@@ -6,6 +6,6 @@ extends Node3D
 
 func _ready() -> void:
 	print("[aim_test] ready — WASD/left stick: move, mouse/right stick: look/aim ",
-			"(center crosshair, facing = aim). Check: turning sweeps the crosshair; ",
-			"pitch down reaches ground, up reaches height; bracket acquires dummies ",
-			"(incl. the far one) when the crosshair nears them.")
+			"(center crosshair, facing = aim). Check: dummies highlight red when ",
+			"near your sights inside 80u (the far one only once you close in); ",
+			"pitch down reaches ground, up reaches height.")

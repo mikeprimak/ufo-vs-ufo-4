@@ -47,8 +47,8 @@ func _physics_process(delta: float) -> void:
 
 	# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
 	var flat_basis := Basis(Vector3.UP, rotation.y)
-	var desired := flat_basis * Vector3(_move_input.x, 0.0, _move_input.y) \
-			* Tuning.max_move_speed
+	var desired := flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
+			0.0, _move_input.y * Tuning.max_move_speed)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if _move_input.length_squared() < 0.001:
 		flat *= exp(-Tuning.stop_damping * delta)  # crisp stop — hover, no drift

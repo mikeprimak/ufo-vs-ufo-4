@@ -3,9 +3,9 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Current position
-- **Roadmap steps 1.1 + 1.2 REVISED to the new dual-stick scheme** (see DECISIONS.md pivot entry + CLAUDE.md load-bearing design) — **awaiting user playtest** before the NEW step 1.3 (lock-on, LB Z-target style).
+- **Steps 1.1-move-v2 + 1.2-aim-v2 DONE** (dual-stick revision, reconciled to the updated specs) — **awaiting user playtest** before step 1.3 (lock-on, the combat core).
+- Specs in /docs are current (user's updated GAME_SPEC §4/§5/§6a + ROADMAP + NUMBERS adopted).
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
-- **Docs debt:** GAME_SPEC.md §4/§5 + ROADMAP.md Phase 1 still describe the old scheme; CLAUDE.md is the authority on controls until synced.
 
 ## Revised scheme — how to playtest
 - Run the project (main scene `tests/aim_test.tscn`; `tests/flight_test.tscn` for pure movement). WASD/left stick = move (fwd/back + strafe relative to facing); mouse/right stick = look (turns saucer + camera together). Esc frees the mouse; click recaptures.

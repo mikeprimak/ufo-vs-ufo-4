@@ -76,7 +76,7 @@ mesh = SubResource("dummy_mesh")
 surface_material_override/0 = SubResource("dummy_mat")
 
 [node name="DummyFar" type="StaticBody3D" parent="." groups=["targets"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -170)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -75)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="DummyFar"]
 shape = SubResource("dummy_shape")
