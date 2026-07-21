@@ -50,6 +50,7 @@
 | Position | always above + behind, never below | look-up tilts the view; look-down orbits the camera up over |
 | Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
 | Locked framing | frames player + target | Zelda-style |
+| Beam dip | 22° orbit-up while beaming, blend 3/s | playtest call — the human under you was off the bottom of the frame |
 | Combat zoom-out | up to +15% | dense action |
 
 ## Aim / weapons — nose-aim + assist
@@ -99,6 +100,9 @@
 
 ## Collision / ram (LIFTED)
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
+
+## Rival brawler AI (1.8)
+| Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest, infinite ammo · ram charge every 7s for 1.2s · fight bouts 7s then back to hunting (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until ≥ 70 · wander ring 40u | new |
 
 ## Boundaries (LIFTED)
 | Invisible walls + ceiling · out-of-bounds grace 0.5s · relocate ~1.0s | lift |

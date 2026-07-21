@@ -36,6 +36,8 @@ var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry
 var cam_clip_min_dist := 2.0             # never pulled closer to the saucer than this
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
+var cam_beam_dip_deg := 22.0             # extra orbit-up while the beam is engaged, so the
+var cam_beam_blend := 3.0                # human under you stays in frame; /s ease in/out
 
 # ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
 var look_yaw_speed_deg := 90.0           # full-stick turn rate (user retune: slower)
@@ -105,6 +107,30 @@ var match_time := 180.0                  # s backstop; match usually ends on poo
 
 # ---- Combatants ----
 var rival_count := 5                     # 6 total with the player
+
+# ---- Rival brawler AI (1.8 — moderate skill, beatable, imperfect on purpose) ----
+var rival_speed_scale := 0.85            # of max_move_speed — the player can outrun them
+var rival_accel := 40.0                  # units/s² — a little softer than the player
+var rival_turn_deg := 140.0              # °/s facing turn (slower than player look)
+var rival_think_interval := 0.2          # s between brain ticks (perf: 5 Hz, not per-frame)
+var rival_engage_range := 45.0           # player inside this = FIGHT...
+var rival_disengage_range := 60.0        # ...outside this = back to hunting (hysteresis)
+var rival_orbit_dist := 14.0             # preferred dueling distance
+var rival_orbit_deg := 40.0              # °/s strafe around the player while dueling
+var rival_gun_range := 50.0
+var rival_fire_cone_deg := 12.0          # must roughly face you to shoot
+var rival_aim_error_deg := 6.0           # deliberate scatter — misses often (GAME_SPEC §14)
+var rival_gun_burst_s := 0.8             # fires in bursts, not a constant hose
+var rival_gun_rest_s := 1.2
+var rival_ram_interval := 7.0            # s between ram charges while fighting
+var rival_ram_charge_s := 1.2            # full-speed lunge duration
+var rival_fight_commit_s := 7.0          # fight bout length — then it remembers the score and hunts
+var rival_reengage_cd := 6.0             # s after breaking off before proximity alone re-engages
+var rival_orbit_jitter := 0.4            # ± fraction of orbit_dist rerolled on each weave
+var rival_orbit_flip_s := 3.5            # ~s between orbit reversals/weaves (randomized ±50%)
+var rival_flee_health := 30.0            # below this → run...
+var rival_recover_health := 70.0         # ...until auto-heal brings it back here
+var rival_wander_radius := 40.0          # loiter ring when no humans are left
 
 # ---- Boost (LIFTED, heat-managed) + shield share one heat gauge ----
 var boost_multiplier := 1.6

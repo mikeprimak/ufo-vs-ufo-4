@@ -11,10 +11,12 @@ extends Camera3D
 var player: CharacterBody3D
 var boost: Node
 var aim: Node
+var beam: Node
 
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
 var _breath_t := 0.0  # slow idle FOV breathing clock
 var _lock_blend := 0.0  # 0..1 eased lock-on framing (zoom out + focus toward target)
+var _beam_blend := 0.0  # 0..1 eased beam dip (orbit up-and-over so the grab stays in frame)
 
 
 ## The exponential ease alone has a sharp onset (you can SEE the pull-out
@@ -28,6 +30,7 @@ func _ready() -> void:
 	player = get_node(target_path)
 	boost = player.get_node_or_null("HeatBoost")
 	aim = player.get_node_or_null("AimSystem")
+	beam = player.get_node_or_null("TractorBeam")
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
 	_orient()
@@ -43,6 +46,12 @@ func _physics_process(delta: float) -> void:
 	var locked_now := aim != null and is_instance_valid(aim.locked_target)
 	_lock_blend = move_toward(_lock_blend, 1.0 if locked_now else 0.0,
 			Tuning.cam_lock_blend * delta)
+
+	# beam dip (playtest call): while dwelling/pulling, ease into an orbit-up
+	# so the human under the saucer is framed instead of lost off the bottom
+	var beaming_now: bool = beam != null and beam.is_engaged()
+	_beam_blend = move_toward(_beam_blend, 1.0 if beaming_now else 0.0,
+			Tuning.cam_beam_blend * delta)
 
 	var speed_frac: float = clampf(
 		Vector2(player.velocity.x, player.velocity.z).length() / Tuning.max_move_speed,
@@ -125,5 +134,6 @@ func _desired_position() -> Vector3:
 	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped()) \
 			* (1.0 + Tuning.combat_zoom_out * _lock_blend)
 	var offset: Vector3 = back * dist + Vector3.UP * Tuning.cam_height
-	var orbit_pitch: float = minf(player.look_pitch, 0.0)
+	var orbit_pitch: float = minf(player.look_pitch, 0.0) \
+			- deg_to_rad(Tuning.cam_beam_dip_deg) * _beam_blend
 	return player.global_position + offset.rotated(right, orbit_pitch)

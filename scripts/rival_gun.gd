@@ -1,0 +1,113 @@
+extends Node
+## Rival machine gun (1.8) — same pooled tracers and activate() contract as the
+## player's gun (LIFT_MAP §5d/§5e), driven by the brain instead of input: the
+## rival script hands it a target (or null = hold fire) and it fires in bursts
+## with deliberate aim error — moderate, misses often (GAME_SPEC §14). Rivals
+## have infinite ammo (donor call, kept for 1.8). Silent — audio waits for 4.2.
+
+const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
+const TRACER_POOL := 12
+const SPARK_POOL := 4
+const MUZZLE_OFFSET := 2.0
+
+var _target: Node3D = null
+var _cooldown := 0.0
+var _burst_left := 0.0   # s left in the current burst
+var _rest_left := 0.0    # s of trigger discipline between bursts
+
+var _tracers: Array[Node3D] = []
+var _sparks: Array[CPUParticles3D] = []
+
+@onready var body: CharacterBody3D = get_parent()
+
+
+func _ready() -> void:
+	for i in TRACER_POOL:
+		var t: Node3D = TRACER_SCENE.instantiate()
+		t.top_level = true
+		t.hit.connect(_on_tracer_hit)
+		add_child(t)
+		t.deactivate()
+		_tracers.append(t)
+
+	var spark_mesh := BoxMesh.new()
+	spark_mesh.size = Vector3(0.12, 0.12, 0.12)
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.albedo_color = Color(1.0, 0.95, 0.6)
+	spark_mesh.material = spark_mat
+	for i in SPARK_POOL:
+		var p := CPUParticles3D.new()
+		p.emitting = false
+		p.one_shot = true
+		p.explosiveness = 1.0
+		p.amount = 14
+		p.lifetime = 0.25
+		p.spread = 180.0
+		p.initial_velocity_min = 8.0
+		p.initial_velocity_max = 18.0
+		p.gravity = Vector3.ZERO
+		p.mesh = spark_mesh
+		p.top_level = true
+		add_child(p)
+		_sparks.append(p)
+
+
+## Brain interface: a valid target = shoot at it (burst pattern applies);
+## null = hold fire and reset the trigger.
+func set_target(target: Node3D) -> void:
+	if target == null and _target != null:
+		_burst_left = 0.0
+		_rest_left = 0.0
+	_target = target
+
+
+func _physics_process(delta: float) -> void:
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	if not is_instance_valid(_target):
+		return
+
+	if _burst_left > 0.0:
+		_burst_left -= delta
+		if _burst_left <= 0.0:
+			_rest_left = Tuning.rival_gun_rest_s
+		elif _cooldown == 0.0:
+			_fire()
+			_cooldown = 1.0 / Tuning.gun_fire_rate
+	else:
+		_rest_left -= delta
+		if _rest_left <= 0.0:
+			_burst_left = Tuning.rival_gun_burst_s
+
+
+func _fire() -> void:
+	var dir: Vector3 = (_target.global_position - body.global_position).normalized()
+	# deliberate scatter ON TOP of the gun's own spread — the rival's whole
+	# accuracy model; no target leading, so movers dodge naturally
+	var error := Tuning.rival_aim_error_deg + Tuning.gun_spread_deg
+	var perp := dir.cross(Vector3.UP)
+	if perp.length() < 0.01:
+		perp = dir.cross(Vector3.RIGHT)
+	perp = perp.normalized().rotated(dir, randf() * TAU)
+	dir = dir.rotated(perp, randf() * deg_to_rad(error)).normalized()
+
+	var tracer := _next_tracer()
+	tracer.activate(body.global_position + dir * MUZZLE_OFFSET, dir, body)
+
+
+func _next_tracer() -> Node3D:
+	for t in _tracers:
+		if not t.visible:
+			return t
+	return _tracers[0]
+
+
+func _on_tracer_hit(hit_position: Vector3, collider: Object) -> void:
+	for p in _sparks:
+		if not p.emitting:
+			p.global_position = hit_position
+			p.restart()
+			break
+	var node := collider as Node
+	if node and node.is_in_group("targets") and node.has_method("take_hit"):
+		node.take_hit(Tuning.gun_damage)

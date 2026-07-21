@@ -26,7 +26,8 @@ var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
 
 @onready var player: CharacterBody3D = get_parent()
-@onready var carried_label: Label = get_node("../AimSystem/UI/CarriedLabel")
+# null on rivals — the beam is shared by every saucer (1.8), only the player has a HUD
+@onready var carried_label: Label = get_node_or_null("../AimSystem/UI/CarriedLabel")
 
 
 func _ready() -> void:
@@ -106,11 +107,14 @@ func _on_died() -> void:
 	for i in dropped:
 		var human: Node3D = HUMAN_SCENE.instantiate()
 		get_tree().current_scene.add_child(human)
+		# spawn AT the wreck and tumble down to the ring — the spill must be
+		# SEEN to read as theft bait (playtest call)
+		human.global_position = player.global_position
 		var angle := randf() * TAU
 		var ring := randf_range(DROP_RING_MIN, DROP_RING_MAX)
 		var pos := player.global_position \
 				+ Vector3(cos(angle) * ring, 0.0, sin(angle) * ring)
-		human.global_position = _snap_to_ground(pos)
+		human.begin_drop(_snap_to_ground(pos))
 
 
 ## Dropped humans land ON the terrain wherever the scatter ring put them.
@@ -120,6 +124,12 @@ func _snap_to_ground(pos: Vector3) -> Vector3:
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return Vector3(pos.x, hit.position.y + 0.02, pos.z) if hit else pos
+
+
+## Camera hook (playtest call): dwelling/pulling = the camera dips to frame
+## the human below — otherwise the grab happens off the bottom of the screen.
+func is_engaged() -> bool:
+	return _charge_target != null or _rising > 0
 
 
 ## Nearest idle human inside the horizontal catch radius, below the saucer.
@@ -164,4 +174,5 @@ func _probe_ground_y() -> float:
 
 
 func _update_label() -> void:
-	carried_label.text = "CARRIED %d" % carried
+	if carried_label:
+		carried_label.text = "CARRIED %d" % carried
