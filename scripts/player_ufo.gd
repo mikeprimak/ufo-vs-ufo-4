@@ -36,6 +36,8 @@ var _speed_ramp := 1.0                   # rolling re-start after regen/relocate
 @onready var _health: Node = $Health
 @onready var _col: CollisionShape3D = $CollisionShape3D
 @onready var _hp_label: Label = $AimSystem/UI/HealthLabel
+@onready var _boost: Node = get_node_or_null("HeatBoost")
+@onready var _shield: Node = get_node_or_null("Shield")
 
 
 func _ready() -> void:
@@ -54,6 +56,17 @@ func take_hit(damage: float) -> void:
 
 func is_wrecked() -> bool:
 	return _health.wrecked
+
+
+## Shield contracts (§5b): weapons ask the BODY before connecting; the body
+## forwards to its shield component. Null-guarded so shieldless entities on
+## the same code path behave normally.
+func bullet_deflect(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
+	return _shield.deflect_dir(hit_pos, shooter_pos) if _shield else Vector3.ZERO
+
+
+func missile_blocked() -> bool:
+	return _shield.absorb_missile() if _shield else false
 
 
 ## Universal fallback teleport (LIFTED shape, §3e): control stays live, speed
@@ -124,11 +137,15 @@ func _physics_process(delta: float) -> void:
 	# fought by move_accel (would clip the donor's floaty push-around short)
 	var flat := Vector3(velocity.x, 0.0, velocity.z) \
 			- Vector3(_knockback.x, 0.0, _knockback.z)
+	# boost (2.1): the smoothed multiplier scales the whole desired-move vector
+	# (fwd/strafe/orbit alike — omnidirectional adaptation of the donor's
+	# forward-only boost); the overheat stall rides the same channel (×0.5)
+	var boost_mult: float = _boost.speed_multiplier() if _boost else 1.0
 	if _move_input.length_squared() < 0.001:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
-		flat = flat.move_toward(desired * _speed_ramp, Tuning.move_accel * delta)
+		flat = flat.move_toward(desired * _speed_ramp * boost_mult, Tuning.move_accel * delta)
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 	_scrape_cooldown = maxf(_scrape_cooldown - delta, 0.0)
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)

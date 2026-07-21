@@ -2,7 +2,25 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## Last session (2026-07-21, fifth sitting) — summary
+## This session (2026-07-21, sixth sitting) — summary
+- **Phase 2 begun: step 2.1 boost + shield BUILT (awaiting playtest).** `heat_boost.gd` + `shield.gd` + `heat_gauge.gd` ported together per LIFT_MAP §5c: shared 0-100 heat gauge, overheat = 1.5s stall at ×0.5 speed with both locked out; shield pauses cooling while held (via `add_heat()`'s built-in hold — no direct field write). Pad-surge + all SFX stripped (racer-only / audio 4.2).
+- Boost multiplier wired into the player's desired-move vector (whole vector, incl. locked orbit — omnidirectional call). §5b body contracts `bullet_deflect`/`missile_blocked` added to player_ufo, forwarding to Shield null-guarded; gun_tracer/missile_launcher stubs now live. Tank shells also ask `missile_blocked` (one-line 2.1 call — shell = missile weight class); shotgunner pellets deflect free (they reuse gun_tracer). Camera boost-sell (pullback + FOV) was pre-wired at 1.1 and lit up untouched.
+- Heat gauge HUD: bottom-center bar in `player_ufo.tscn` under AimSystem/UI (donor path preserved so heat_gauge.gd ports near-verbatim); flashes OVERHEAT during the stall.
+- New `tests/boost_test.tscn` (now the main scene): open ground + east wall for boost runs, one rival for incoming fire (deflect + revenge shots), humans to farm under pressure. Headless smoke test exit 0 (boost_test + ground_test).
+
+## Step 2.1 — how to playtest (main scene tests/boost_test.tscn)
+- **Boost** (Shift/Space, LT): hold it — quick kick up to 1.6×, bottom bar climbs cyan→red. Release: speed coasts off (no snap) and the bar drains. Ride the edge.
+- **Overheat:** pin the bar to the top → OVERHEAT flashes, 1.5s crawl at half speed, boost AND shield locked out; camera sagging back in is the penalty read.
+- **Shield** (E / X): bubble up — the rival's tracers ricochet, ~25% snap straight back at it (watch it eat its own bursts). Its ram still lands (shield stops projectiles, not mass). While held the gauge won't cool — guard too long and you stall.
+- **Shell block:** stand near a tank in ground_test with the shield up — shells burst on the bubble, no damage, no stagger.
+- **The tension:** boost to a cluster, shield through the crossfire, and notice you can't do both for long — one gauge.
+- Dials: `boost_*`/`heat_*`/`overheat_*`/`shield_*` block in Tuning + NUMBERS.md "Boost + shield".
+
+## Next session
+1. **Playtest 2.1** (verdict + retunes), tag `step-2.1-boost` on approval.
+2. **Step 2.2 — ammo pickups + boundaries (LIFT):** `ammo_pickup.gd` is a clean lift, placement becomes fixed arena points (racer spline placement dropped); boundaries = donor dwell-timer/relocate PATTERN with new arena geometry (LIFT_MAP §7b). Re-decide rival infinite ammo (donor call kept at 1.8). Turn OFF the test scenes' `infinite_ammo` scaffolding once crates exist.
+
+## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
 - **Step 1.7 BUILT → PLAYTESTED → APPROVED → tagged `step-1.7-collision`.** Then **step 1.8 one-rival-brawler BUILT** (awaiting playtest): 3-state brain (HUNT nearest human / FIGHT: orbit + burst-fire with 6° error + ram charge every ~7s / FLEE under 30 hp until auto-heal hits 70) on the dummy-saucer skeleton; TractorBeam made parent-agnostic and SHARED, so rival grabs + drop-on-wreck reuse the §7 path; `rival_gun.gd` = pooled tracers, burst + scatter, infinite ammo (donor call, re-decide at 2.2); rival takes wall damage only via the shove-window slam (no three-feel — dumb pathing would self-grind); rival missiles deferred to 2.5.
 - 1.7 details (approved as built), per LIFT_MAP §3a with the §3b seam cut: three-feel tiers (graze < 45° = tiny max-speed trim + glide; thud ≥ 45° = speed crush to 0.2 floor + rebound shove + 10 dmg; ≥ 70° = 35 dmg), damage per FRESH impact (0.12s linger debounce — grinding doesn't re-hit). **No orientation writes** — the donor's along-wall nose-knock dropped (facing = aim); move_and_slide supplies the deflection.
@@ -12,7 +30,8 @@
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **✅ PHASE 1 COMPLETE — MVP MILESTONE REACHED. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (1.9 approved end of this sitting, no retunes; tagged `step-1.9-ground`). `tests/ground_test.tscn` is the main scene — the full MVP mix. Headless smoke test exit 0.
+- **Phase 2, step 2.1 (boost + shield) BUILT — awaiting playtest.** `tests/boost_test.tscn` is the main scene. Tag `step-2.1-boost` on approval.
+- **✅ PHASE 1 COMPLETE — MVP MILESTONE. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (tagged through `step-1.9-ground`). `tests/ground_test.tscn` = the full MVP mix. Headless smoke test exit 0.
 - 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
 - Earlier test scenes still runnable: `tests/weapons_test.tscn` (1.3/1.4), `tests/abduct_test.tscn` (1.5), `tests/wreck_test.tscn` (1.6), `tests/collision_test.tscn` (1.7), `tests/rival_test.tscn` (1.8).
@@ -40,9 +59,7 @@
 - **The mix** (the real test): grab a cluster while a tank pressures you, a shotgunner pecks, the rival races your beam, and a plane strafes through. Wrecked = your humans spill as usual.
 - Dials: whole ground-forces block in Tuning (`tank_*`, `shotgunner_*`, `plane_*`).
 
-## Next session
-1. **Phase 2 begins: step 2.1 — boost + shield (LIFT).** Port `heat_boost.gd` + `shield.gd` TOGETHER with both §5c couplings (shield holds boost cooling via `_ext_heat_hold` — consider making it an explicit method) plus heat_gauge HUD. Strip `pad_surge_left`/`apply_pad_surge` (racer-only). Camera already has boost-sell hooks behind null-guards (`cam_sell()`); player speed hook: `boost.speed_multiplier()` needs wiring into player_ufo's desired-speed calc. §5b shield contracts (`bullet_deflect`/`missile_blocked`) already stubbed on gun_tracer/missile_launcher sides — wire the body methods.
-2. ROADMAP note: MVP loop confirmed fun by user across 1.8/1.9 playtests ("kinda fun" → fixes → "ok good" ×2). Re-tune Phase-1 feel anytime.
+- ROADMAP note: MVP loop confirmed fun by user across 1.8/1.9 playtests ("kinda fun" → fixes → "ok good" ×2). Re-tune Phase-1 feel anytime.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

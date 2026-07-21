@@ -110,6 +110,9 @@ func _next_shell() -> Node3D:
 
 func _on_shell_hit(hit_position: Vector3, collider: Object) -> void:
 	var node := collider as Node
+	# shell = missile weight class: the shield bubble eats it whole (2.1)
+	if node and node.has_method("missile_blocked") and node.missile_blocked():
+		return
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
 		node.take_hit(Tuning.tank_shell_damage)
 		if node is Node3D and node.has_method("apply_shove"):
