@@ -11,7 +11,8 @@
 - Donor's weapon-hit speed penalty NOT ported (LIFT_MAP §1 caveat) — hit weight comes via stagger/shove at 1.7.
 
 ## Current position
-- **Step 1.6 BUILT but UNPLAYTESTED** — `tests/wreck_test.tscn` is the main scene. 1.1–1.5 all playtested + approved. Specs in /docs current.
+- **Steps 1.1–1.6 ALL BUILT, PLAYTESTED, AND APPROVED** (1.6 approved end of this sitting — no retunes). `tests/wreck_test.tscn` is the main scene. Specs in /docs current.
+- **Next up: step 1.7 — collision feels + ramming (LIFT).** Nothing started yet.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
 - Earlier test scenes still runnable: `tests/weapons_test.tscn` (1.3/1.4), `tests/abduct_test.tscn` (1.5).
 
@@ -23,8 +24,8 @@
 - Dials: `heal_delay`, `heal_rate`, `regen_downtime`, `crash_anim_time`, `drop_on_wreck_fraction`, `relocate_time_cost`, `relocate_start_speed_scale`.
 
 ## Next session
-1. **Playtest 1.6** (instructions above).
-2. Then **step 1.7 — collision feels + ramming (LIFT)**: harvest the three-feel system (graze/thud/shove) per LIFT_MAP §3a with the §3b seam cut (no orientation writes — velocity deflection only), `apply_shove` knockback (§3d), ram-as-weapon vs dummies. Re-tune tier angles for omnidirectional approach. Decide the 1.7 penalty semantics (speed-tax caveat, LIFT_MAP §1).
+1. **Step 1.7 — collision feels + ramming (LIFT)**: harvest the three-feel system (graze/thud/shove) per LIFT_MAP §3a with the §3b seam cut (no orientation writes — velocity deflection only), `apply_shove` knockback (§3d), ram-as-weapon vs dummies (they'll need collision the saucer can hit — pushable dummy or wall-shove test layout). Re-tune tier angles for omnidirectional approach. Decide the 1.7 penalty semantics (speed-tax caveat, LIFT_MAP §1 — 1.6 already declined the weapon-hit speed tax).
+2. Test scene: walls/props to graze + thud + ram into.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

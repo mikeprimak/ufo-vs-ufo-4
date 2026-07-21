@@ -2,6 +2,7 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (playtest)** Step 1.6 (wreck/regen/drop, auto-heal, relocate) **playtested and approved by user** — no retunes requested.
 - **2026-07-21 (playtest)** Steps 1.3 (lock-on), 1.4 (weapons), 1.5 (abduction) **playtested and approved by user** — feel signed off, no retunes requested.
 - **2026-07-21 (1.6)** Health is a reusable COMPONENT (`scripts/health.gd`), not inlined like the donor — rivals reuse it at 1.8. It owns the §5a "targets"-group contract for its parent (in while alive, out while wrecked). The player now JOINS "targets" (donor symmetry: enemy missiles will home on the player through the same code path; missile retarget already skips its shooter).
 - **2026-07-21 (1.6)** Donor's weapon-hit SPEED PENALTY not ported (LIFT_MAP §1 caveat: a speed dip on a dual-stick reads as sluggish, not as a penalty) — damage costs health only. Hit weight arrives with missile stagger + shove at 1.7; `weapon_hit_speed_penalty` dials stay in Tuning pending that decision.
