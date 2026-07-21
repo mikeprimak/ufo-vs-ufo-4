@@ -2,6 +2,7 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (2.1 retune, user call)** Shield reflect chance 25% → 75% — the shield should PUNISH shooters, not just scatter their fire. Watch at 2.5 (five rivals): if they shred themselves on it, pull the dial back.
 - **2026-07-21 (2.1)** Boost + shield ported TOGETHER per LIFT_MAP §5c (the shared-gauge coupling breaks silently if split). Coupling stays inside `add_heat()` (it sets the 0.1s cooling hold itself — already an explicit method, no direct field write from shield). Donor's `pad_surge` (racer boost pads) and all SFX stripped (audio 4.2; until then the gauge color is the overheat warning). `control_locked`/`health` reads adapted to this project's `is_wrecked()`.
 - **2026-07-21 (2.1)** Boost scales the WHOLE desired-move vector (fwd/strafe/locked-orbit alike) — omnidirectional adaptation of the donor's forward-only multiplier; the overheat ×0.5 crawl rides the same channel. Knockback and the `_speed_ramp` penalties stay independent channels.
 - **2026-07-21 (2.1)** Shield blocks tank shells via the same `missile_blocked()` contract (one-line ask in tank.gd) — a shell passing through the visible bubble would read broken; shell is missile weight class. Shotgunner pellets deflect for FREE (they reuse gun_tracer.gd, which already asks `bullet_deflect`). Rival gets no shield/boost until 2.5 AI polish — weapon-side guards make that a no-op.
