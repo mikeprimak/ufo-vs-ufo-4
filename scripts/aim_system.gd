@@ -19,8 +19,19 @@ var lock_time := 0.0                  # s since lock (bracket anim)
 var camera: Camera3D = null           # resolved lazily — the chase camera may
                                       # enter the tree after the player
 var _switch_armed := true             # stick must settle before the next flick-switch
+var _wheel_switch := 0                # buffered kb/mouse switch: -1 left, +1 right
 
 @onready var player: CharacterBody3D = get_parent()
+
+
+## Keyboard/mouse target-switch gesture (1.4 call): mouse wheel while locked —
+## wheel up = switch left, wheel down = switch right. Stick flick stays the
+## gamepad gesture. Buffered here, consumed in _process.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("switch_target_left"):
+		_wheel_switch = -1
+	elif event.is_action_pressed("switch_target_right"):
+		_wheel_switch = 1
 
 
 func _process(delta: float) -> void:
@@ -51,7 +62,12 @@ func _process(delta: float) -> void:
 		highlighted_target = null  # bracket duty passes to the lock
 		highlight_time = 0.0
 		_flick_switch()
+		if _wheel_switch != 0:
+			_switch_toward(Vector2(_wheel_switch, 0.0))
+			_wheel_switch = 0
 		return
+
+	_wheel_switch = 0  # wheel only means "switch" while locked — drop stale input
 
 	# --- free aim: nose-aim = facing (yaw) tilted by look pitch — no camera math
 	var flat_fwd := -player.global_transform.basis.z
@@ -102,7 +118,6 @@ func _nearest_target(within: float) -> Node3D:
 
 
 ## Right stick while locked = switch targets: flick toward the next one.
-## Screen-space pick — nearest candidate roughly in the flick direction.
 func _flick_switch() -> void:
 	var stick := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if stick.length() < Tuning.lock_switch_rearm:
@@ -111,8 +126,11 @@ func _flick_switch() -> void:
 	if not _switch_armed or stick.length() < Tuning.lock_switch_flick:
 		return
 	_switch_armed = false
+	_switch_toward(stick.normalized())
 
-	var flick := stick.normalized()
+
+## Screen-space pick — nearest candidate roughly in the given direction.
+func _switch_toward(flick: Vector2) -> void:
 	var best: Node3D = null
 	var best_d := INF
 	for t in get_tree().get_nodes_in_group("targets"):

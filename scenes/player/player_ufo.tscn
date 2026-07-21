@@ -1,8 +1,10 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
 [ext_resource type="Script" path="res://scripts/aim_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/machine_gun.gd" id="4_gun"]
+[ext_resource type="Script" path="res://scripts/missile_launcher.gd" id="5_msl"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -113,3 +115,29 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_hud")
+
+[node name="AmmoLabel" type="Label" parent="AimSystem/UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -62.0
+offset_right = 160.0
+offset_bottom = -39.0
+grow_vertical = 0
+
+[node name="MissileLabel" type="Label" parent="AimSystem/UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -36.0
+offset_right = 160.0
+offset_bottom = -13.0
+grow_vertical = 0
+
+[node name="MachineGun" type="Node" parent="."]
+script = ExtResource("4_gun")
+
+[node name="MissileLauncher" type="Node" parent="."]
+script = ExtResource("5_msl")

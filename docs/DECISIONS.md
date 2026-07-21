@@ -2,6 +2,11 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (1.4)** Weapons ported SILENT (all SFX stripped from the donor code — audio waits for 4.2 per the 1.2 playtest call). Donor logic otherwise kept verbatim: pooled tracers with segment-raycast, pooled missiles with lazy pursuit + nose-cone retarget.
+- **2026-07-21 (1.4)** Aim assist wired: bullet magnetism (0.15) = launch-time slerp toward the locked — or red-highlighted — target (donor's stickiness-bias structure, new dial); aim-assist magnetism (0.25) slows look/mouse while a target is highlighted. Both in Tuning/NUMBERS already.
+- **2026-07-21 (1.4)** Keyboard/mouse target-switch = MOUSE WHEEL while locked (up = left, down = right), reusing the flick's screen-space pick; stick flick stays the gamepad gesture. (Resolves the 1.3 TBD.)
+- **2026-07-21 (1.4)** Test dummies got minimal scaffolding (30 hp, white hit-flash, 2s pop-back); a wrecked dummy leaves the "targets" group — proves the §5a contract (missiles fly straight, lock auto-releases). The REAL wreck/regen model is step 1.6, not this.
+
 - **2026-07-21 (1.3)** Lock-on: LB with nothing highlighted locks the nearest target in highlight range (generous). Orbit is angular (60°/s) with linear speed capped at strafe speed so distant targets don't slingshot. Locked camera = existing behind-facing cam + combat zoom-out + focus biased 30% toward target (auto-face does the framing work). Locked bracket = gold; highlight stays red. Target-switch is right-stick flick only for now — keyboard/mouse switch method TBD (Q re-lock releases; add wheel-cycle later if wanted).
 
 - **2026-07-20 (playtest feel pass)** Camera NEVER goes below the saucer: look-up tilts the view only (position holds behind-and-above); look-down orbits the camera up and over. No camera roll/bank — horizon stays flat (donor bank removed, `cam_turn_catchup`/`cam_bank_max_deg` dropped). Saucer visual stays FLAT — travel tilt removed, only hover bob remains. Crosshair is drawn at the aim point projected out in front of the nose (aim_dir now derives from facing+pitch, not the camera ray). All user playtest calls.

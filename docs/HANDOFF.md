@@ -2,36 +2,28 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## Last session (2026-07-21) — summary
-- Steps 0.1 → 1.3 all built and tagged: skeleton (`step-0-setup`), dual-stick movement + chase cam (`step-1.1-move-v2`), nose-aim + red highlight (`step-1.2-aim-v2`), Zelda lock-on (`step-1.3-lockon`).
-- Mid-session CONTROL PIVOT: omnidirectional twin-stick + detached reticle → standard dual-stick shooter (see DECISIONS). Updated specs adopted into /docs.
-- Playtest feel passes (all user calls, in DECISIONS/NUMBERS): camera never below saucer, no camera roll, saucer stays flat, crosshair leads the nose, slower look (90°/s smoothed), slower move (20 u/s), hover 9u, lazy bob + occasional wobble, blob shadow, floaty accel 50, terrain swell 3/s, spinning rim lights, idle camera breathing. ALL SOUND REMOVED for now (placeholder hum rejected — real audio waits for 4.2).
-- **Step 1.3 lock-on is UNPLAYTESTED** — that's where next session starts.
+## Last session (2026-07-21, second sitting) — summary
+- **Step 1.4 weapons BUILT** (`step-1.4-weapons`): machine gun (24 pooled tracers, segment-raycast, cone spread) + homing missile (6 pooled, lazy pursuit, nose-cone retarget) ported from `_lift/` per LIFT_MAP §2/§5 — **silent** (all donor SFX stripped; audio waits for 4.2).
+- Aim assist wired: bullet magnetism 0.15 (launch slerp toward locked/highlighted mark), aim-assist magnetism 0.25 (look slows while a target is highlighted).
+- Keyboard/mouse target-switch DECIDED: mouse wheel while locked (up = left, down = right), reusing the flick's screen-space pick. New actions `switch_target_left/right` in the Input Map.
+- Weapons live in `player_ufo.tscn` (`MachineGun`, `MissileLauncher` nodes + GUN/MSL labels under `AimSystem/UI`), so every scene with the player has them.
+- Test dummies (`tests/dummy_target.gd`): 30 hp, white hit-flash, 2s pop-back; wrecking one drops it from "targets" → missiles fly straight + lock releases (§5a proven). Real wreck model is 1.6.
 
 ## Current position
-- **Step 1.3 (lock-on) BUILT** — **awaiting user playtest** before 1.4 (weapons, LIFT). 1.1/1.2 playtested and feel-tuned (see DECISIONS).
-- Specs in /docs are current (user's updated GAME_SPEC §4/§5/§6a + ROADMAP + NUMBERS adopted).
+- **Steps 1.3 (lock-on) and 1.4 (weapons) BUILT but UNPLAYTESTED** — both testable in one sitting via `tests/weapons_test.tscn` (now the main scene). Playtest before building 1.5.
+- 1.1/1.2 playtested and feel-tuned (see DECISIONS). Specs in /docs current.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
 
-## Step 1.3 — how to playtest (main scene tests/lockon_test.tscn)
-- Aim near a dummy → red bracket (lockable). **LB / Q** → gold bracket = LOCKED; saucer auto-faces, crosshair rides the target, camera pulls back a touch and frames both.
-- Locked: left stick fwd/back = close/retreat, left/right = orbit (patrolling dummy proves tracking); right-stick flick = switch targets; LB/Q again = release; flying past 140u auto-releases.
-- Dials: `lock_orbit_speed_deg`, `lock_auto_face_deg`, `lock_break_range`, `lock_switch_*`, `cam_lock_focus_bias`, `combat_zoom_out`.
-- Known gap: keyboard/mouse has no target-switch gesture yet (flick is stick-only) — decide in 1.4 if wanted (e.g. mouse wheel).
-
-## Revised scheme — how to playtest
-- Run the project (main scene `tests/aim_test.tscn`; `tests/flight_test.tscn` for pure movement). WASD/left stick = move (fwd/back + strafe relative to facing); mouse/right stick = look (turns saucer + camera together). Esc frees the mouse; click recaptures.
-- Check: camera swings smoothly behind on turns (positional lag, donor feel); center crosshair sweeps with the turn; pitch down reaches ground, pitch up reaches your height; lock bracket acquires red dummies near the crosshair (incl. the far one); hover/creep/terrain-follow unchanged from 1.1; orange nose marker shows facing.
-- Feel dials: `Tuning.look_yaw_speed_deg` / `look_pitch_speed_deg` / `mouse_look_deg_per_px` (look feel), `cam_lag` (swing-behind), `look_pitch_min/max_deg` (pitch reach).
-- Kept for next step (lock-on): `aim_system.gd` lock scan (`lock_range`, `lock_radius_px`, `lock_segment_*`), bracket HUD, `gun_stickiness_bias` for aim assist.
+## Step 1.3 + 1.4 — how to playtest (main scene tests/weapons_test.tscn)
+- **Lock-on (1.3):** aim near a dummy → red bracket. **LB / Q** → gold bracket = LOCKED; saucer auto-faces, camera frames both. Locked: left stick fwd/back = close/retreat, left/right = orbit; right-stick flick OR mouse wheel = switch; LB/Q = release; past 140u auto-releases.
+- **Weapons (1.4):** **LMB / RT** = machine gun (hold — tracer stream, sparks on hit, dummies flash); **RMB / LT** = missile (locked = it chases, watch it; unlocked = dumbfire). Shred a dummy to zero → it vanishes 2s (missiles in flight go straight — that's correct §5a behavior, not a bug) and pops back.
+- Checks: free-fire near a red bracket should feel sticky (magnetism); locked stream should bend onto the mark; far dummy (~110u) tests gun range 120 / lock-break 140; patroller tests tracking + leading.
+- Dials: `gun_*`, `missile_*`, `bullet_magnetism`, `aim_assist_magnetism`; lock feel `lock_orbit_speed_deg`, `lock_auto_face_deg`, `lock_switch_*`, `cam_lock_focus_bias`, `combat_zoom_out`.
 
 ## Next session
-1. **Playtest lock-on** (instructions above), retune dials to taste.
-2. Then **step 1.4 — weapons (LIFT)**: machine gun (pooled tracers) + homing missile from `_lift/scripts/` per LIFT_MAP §2/§5 (mind the `"targets"` contract §5a, `activate()` signature §5d, pooling §5e). Wire to nose-aim + locked-fire; layer aim assist (`aim_assist_magnetism`, `bullet_magnetism` dials already staged). Weapons need SFX eventually but audio is deferred — port weapons silent.
-3. Decide keyboard/mouse target-switch gesture (mouse wheel?) while wiring weapons.
-
-## Known benign noise
-- Headless smoke test prints `2 ObjectDB instances were leaked at exit` — it's the hover-hum AudioStreamWAV caught mid-playback by `--quit-after`. Exit code stays 0; not a real leak. Don't chase it.
+1. **Playtest 1.3 + 1.4 together** (instructions above), retune dials to taste.
+2. Then **step 1.5 — auto tractor beam + creep-and-grab**: scatter grabbable humans, auto-beam on dwell (`beam_dwell` 0.6s staged), analog creep-grab line, carried counter, vulnerable dwell. This is NEW code (no donor lift) — the signature verb, GAME_SPEC's make-or-break moment.
+3. While there: add auto-heal dials (heal delay/rate) to Tuning + NUMBERS at 1.5/1.6 per the step-1.1 note below.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).

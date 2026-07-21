@@ -35,6 +35,7 @@
 | Lock acquire | instant on LB | generous — key dial for "lots of kills" |
 | Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
 | Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
+| Target-switch (kb/mouse) | mouse wheel while locked | up = left, down = right; same screen-space pick |
 | Auto-face rate when locked | 180°/s | snappy but not instant; includes aim pitch |
 | Lock break range | 140 units | target too far → auto-release (also on target death) |
 | Orbit linear cap | = strafe speed (16 u/s) | far targets orbit slower — no slingshot |
@@ -55,8 +56,8 @@
 | Value | Start | Notes |
 |---|---|---|
 | Aim = facing | yes | fire where you look; center crosshair |
-| Aim assist magnetism | 0.25 | slows aim over targets |
-| Bullet magnetism | 0.15 | near-misses curve slightly to target |
+| Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
+| Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
 | Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · ammo 300/+200/cap900 | lift + retune |
 | Homing missile (LIFT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
 

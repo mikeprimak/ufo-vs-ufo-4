@@ -109,19 +109,24 @@ func _apply_look(delta: float) -> void:
 	if _look_stick.length() > 0.0:
 		curved = _look_stick.normalized() \
 				* pow(_look_stick.length(), Tuning.look_response_exponent)
+	# aim-assist magnetism (1.4): the look slows while a target is under your
+	# sights, so the crosshair "sticks" as it sweeps across — generous free-fire
+	var assist := 1.0
+	if is_instance_valid(_aim.highlighted_target):
+		assist = 1.0 - Tuning.aim_assist_magnetism
 	# settle-lerp on the turn RATE (donor trick, applied to look): the turn
 	# eases up to speed and eases to rest — smooth, controllable, no snap
 	var desired := Vector2(curved.x * Tuning.look_yaw_speed_deg,
-			curved.y * Tuning.look_pitch_speed_deg) * Tuning.aim_sensitivity
+			curved.y * Tuning.look_pitch_speed_deg) * Tuning.aim_sensitivity * assist
 	_look_vel = _look_vel.lerp(desired, 1.0 - exp(-Tuning.look_settle_lerp * delta))
 	look_rate = absf(_look_vel.x)
 	var yaw_delta := -deg_to_rad(_look_vel.x) * delta
 	var pitch_delta := -deg_to_rad(_look_vel.y) * delta
 	# mouse: applied raw — mouse users supply their own smoothing
 	yaw_delta += -_mouse_delta.x * deg_to_rad(Tuning.mouse_look_deg_per_px) \
-			* Tuning.aim_sensitivity
+			* Tuning.aim_sensitivity * assist
 	pitch_delta += -_mouse_delta.y * deg_to_rad(Tuning.mouse_look_deg_per_px) \
-			* Tuning.aim_sensitivity
+			* Tuning.aim_sensitivity * assist
 	_mouse_delta = Vector2.ZERO
 
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
