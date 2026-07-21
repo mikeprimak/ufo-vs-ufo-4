@@ -12,8 +12,14 @@ func _ready() -> void:
 
 func _repaint() -> void:
 	var lines := PackedStringArray()
-	if GameState.match_running:
+	if GameState.match_running or GameState.match_over:
+		lines.append("TIME %s" % _clock(GameState.match_time_left))
 		lines.append("POOL %d" % GameState.humans_remaining)
 	for line in GameState.scoreboard_lines():
 		lines.append(line)
 	text = "\n".join(lines)
+
+
+func _clock(t: float) -> String:
+	var s := int(ceil(t))
+	return "%d:%02d" % [s / 60, s % 60]

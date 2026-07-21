@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/shield.gd" id="9_shield"]
 [ext_resource type="Script" path="res://scripts/heat_gauge.gd" id="10_gauge"]
 [ext_resource type="Script" path="res://scripts/scoreboard.gd" id="11_score"]
+[ext_resource type="Script" path="res://scripts/match_result.gd" id="12_result"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -149,6 +150,17 @@ offset_bottom = 96.0
 grow_horizontal = 0
 horizontal_alignment = 2
 script = ExtResource("11_score")
+
+[node name="MatchResult" type="Label" parent="AimSystem/UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+script = ExtResource("12_result")
 
 [node name="HeatGauge" type="Control" parent="AimSystem/UI"]
 anchors_preset = 15

@@ -2,9 +2,16 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEP 2.3 BUILT (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEPS 2.3 + 2.4 BUILT (awaiting playtest)
 
-**Step 2.3 — human pool + respawn + scoring — BUILT, headless-clean, NOT yet playtested.**
+**Step 2.4 — win condition (Option 1 + timer) — BUILT, headless-clean, NOT yet playtested.** (2.3 below is committed as `4345a2a`, untagged pending playtest.)
+- **`GameState`** now runs the match: a `match_time_left` countdown (from `Tuning.match_time`) and an end-check in `_process` — the match ends the instant the **pool hits 0** (POOL EMPTY) or the **timer expires** (TIME UP), whichever first. `_winner()` = most-carried (DRAW on a tie, NOBODY if no one scored). A new `match_over` flag freezes scoring after the end.
+- **End freezes the arena** (`get_tree().paused = true`) behind a centered results banner (`match_result.gd` / `MatchResult` label, `process_mode = ALWAYS`): `MATCH OVER — <reason> / <verdict> / final board / press R to play again`. The test scene catches **R while paused** to unpause + `reload_current_scene()`.
+- **HUD** gained a `TIME m:ss` line atop the scoreboard (repaint only on whole-second change). `pool_test` shortens `match_time` 180→120 (test scaffolding) so the timer end is reachable; NUMBERS.md keeps 180.
+- **Verified:** throwaway harness confirmed both end paths (POOL EMPTY → YOU wins 4–1, board frozen after end; TIME UP → YOU), deleted after. Headless smoke exit 0 on pool_test, ground_test, pickup_test, boost_test.
+- **NOT committed yet** — 2.4 change set is uncommitted on top of the 2.3 commit. After playtest: commit 2.4, then tag `step-2.3-pool` and `step-2.4-win`.
+
+**Step 2.3 — human pool + respawn + scoring — BUILT + committed (`4345a2a`), NOT yet playtested.**
 - **`GameState.gd`** is now the pool + score authority (was a stub). `humans_remaining` = the shared depleting pool (grabbable-on-field + unspawned reserve, excludes carried); `record_abduction` drains it by one and lifts the abductor's score; `record_drop` refunds a wreck's spill and drops its score. `changed` signal drives the HUD. Match END/timer is 2.4 — 2.3 only keeps books.
 - **`human_spawner.gd`** (new) scatters humans from the pool (uniform disc scatter, ray-snapped, NOT hand-placed), fills the field to `human_field_cap` (16) up front, then trickles one per `human_respawn_interval` (4s) while the pool has reserve. Initial fill is deferred (scene still building children in `_ready`).
 - **`tractor_beam.gd`** now reports abduct/drop to GameState and registers each saucer (so YOU/RIVAL show from t=0). **`human.gd`** joins a new `human` group (materialized count) alongside `humans` (grabbable).
@@ -85,10 +92,18 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **The race:** the rival hunts the SAME pool. Let it grab a few and its RIVAL score climbs off the same reserve — beating it to clusters is now the point.
 - **Steal it back:** grab a missile crate (orange pillars), wreck the rival while it's carrying. Half its catch spills onto the field → POOL jumps back up and RIVAL's score drops. Re-hoover the spill onto your own tally.
 - **The question worth answering:** does contesting a *depleting* pool (vs the old endless humans) make grabs feel like they matter? Is 16-on-field the right crowd density, and is the 4s trickle too fast/slow? Dials: `human_pool_size` (40) / `human_field_cap` (16) / `human_respawn_interval` (4).
-- NOTE: the match does NOT end yet — pool-empty/timer + win declaration is 2.4. If you drain it to 0 the field just goes quiet.
+- NOTE (2.3-only feel check): before the match can end, focus on whether the *draining pool* itself feels good — density, trickle rate, the race with the rival.
+
+## Step 2.4 — how to playtest (main scene tests/pool_test.tscn)
+- **The clock:** top of the HUD now reads `TIME m:ss` (test match is 120s; real backstop is 180). It counts down the whole match.
+- **End on pool-empty:** grab aggressively (and let the rival help drain) until `POOL` hits 0 — the match ENDS immediately, arena freezes, banner reads `MATCH OVER — POOL EMPTY` + who won.
+- **End on timer:** alternatively just let the clock run to 0:00 → `MATCH OVER — TIME UP`. (Grab enough and pool-empty will beat the clock — that's the intended "usually ends near a depleted pool.")
+- **Winner + steal tension:** whoever carries most at the end wins (`YOU WIN` / `RIVAL 1 WINS`). A late steal — wreck the loaded rival to spill its catch and out-grab it before the end — should be able to flip the result. Confirm a big lead never feels safe.
+- **Play again:** press **R** on the frozen result to restart the match fresh.
+- **The question worth answering:** does the match resolve with real tension (a scramble as the pool runs dry / clock runs down), and does the steal/drop keep it swingy to the end? Dials: `match_time` / `human_pool_size` / `human_field_cap` / `human_respawn_interval` / `drop_on_wreck_fraction`.
 
 ## Next session
-1. **Step 2.4 — win condition (Option 1 + timer):** match ends on pool-empty OR `match_time` (180s); most-carried wins. The pool/score bookkeeping is already live in GameState (2.3) — 2.4 adds the end-trigger, the timer HUD, and the win/results readout. Steal/drop is already fully wired.
+1. **Step 2.5 — full field (5 rivals) + brawl AI polish:** bump `rival_count` to 5 (6 total), place them, and polish the brawl AI so rivals hunt/fight/gang-up on the leader — moderate skill, beatable. This is the first real test of the boundary (2.2), shield reflect (2.1 @ 0.75), and the win race (2.4) under a crowd. Watch for perf with 6 saucers + ground forces on the low-spec target.
 
 ## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
@@ -100,7 +115,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **Phase 2: steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT + PLAYTESTED + APPROVED**, tagged `step-2.1-boost` / `step-2.2-pickups`, under the retuned one-shoot-button control scheme. **Step 2.3 (pool + respawn + scoring) is now BUILT — see the top banner; `tests/pool_test.tscn` is the main scene. Next up: step 2.4 (win condition).**
+- **Phase 2: steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT + PLAYTESTED + APPROVED**, tagged `step-2.1-boost` / `step-2.2-pickups`, under the retuned one-shoot-button control scheme. **Steps 2.3 (pool + scoring) and 2.4 (win condition + timer) are now BUILT — see the top banner; `tests/pool_test.tscn` is the main scene. Next up: step 2.5 (5 rivals + AI polish).**
 - **✅ PHASE 1 COMPLETE — MVP MILESTONE. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (tagged through `step-1.9-ground`). `tests/ground_test.tscn` = the full MVP mix. Headless smoke test exit 0.
 - 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
