@@ -132,6 +132,27 @@ var rival_flee_health := 30.0            # below this → run...
 var rival_recover_health := 70.0         # ...until auto-heal brings it back here
 var rival_wander_radius := 40.0          # loiter ring when no humans are left
 
+# ---- Ground forces (1.9 — below-you threats: don't score, threaten farming) ----
+var tank_health := 60.0                  # tough — rewards missiles (25) over gun chip
+var tank_range := 60.0
+var tank_fire_interval := 2.5
+var tank_shell_speed := 30.0             # slow enough to SEE coming and dodge
+var tank_shell_damage := 15.0
+var tank_turret_deg := 60.0              # °/s turret slew — orbiting it outruns the aim
+var tank_fire_cone_deg := 8.0            # turret must be this close to on-target to fire
+var shotgunner_pellets := 5              # one volley = a cone of pellets
+var shotgunner_pellet_damage := 2.0
+var shotgunner_spread_deg := 7.0
+var shotgunner_range := 18.0             # close-range threat — hovering low over them is the risk
+var shotgunner_fire_interval := 1.5
+var plane_health := 20.0                 # fragile — dies to a short burst or one missile
+var plane_speed := 24.0                  # faster than the player: track it, don't outrun it
+var plane_turn_deg := 70.0
+var plane_gun_range := 40.0
+var plane_fire_cone_deg := 15.0
+var plane_overshoot := 25.0              # strafing pass: flies this far past before banking back
+var plane_wake_range := 70.0             # parked until a saucer comes this close, then rises
+
 # ---- Boost (LIFTED, heat-managed) + shield share one heat gauge ----
 var boost_multiplier := 1.6
 var heat_gain_per_s := 40.0              # on a 0-100 gauge

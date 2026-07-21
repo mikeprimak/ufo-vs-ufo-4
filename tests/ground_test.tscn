@@ -1,0 +1,153 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://tests/ground_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
+[ext_resource type="PackedScene" path="res://scenes/ground/human.tscn" id="5_human"]
+[ext_resource type="PackedScene" path="res://scenes/ground/tank.tscn" id="6_tank"]
+[ext_resource type="PackedScene" path="res://scenes/ground/shotgunner.tscn" id="7_shotgunner"]
+[ext_resource type="PackedScene" path="res://scenes/ground/plane.tscn" id="8_plane"]
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="StandardMaterial3D" id="ground_mat"]
+albedo_color = Color(0.22, 0.32, 0.24, 1)
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="StandardMaterial3D" id="wall_mat"]
+albedo_color = Color(0.5, 0.45, 0.4, 1)
+
+[sub_resource type="BoxShape3D" id="long_wall_shape"]
+size = Vector3(2, 16, 100)
+
+[sub_resource type="BoxMesh" id="long_wall_mesh"]
+size = Vector3(2, 16, 100)
+
+[sub_resource type="BoxShape3D" id="pillar_shape"]
+size = Vector3(4, 16, 4)
+
+[sub_resource type="BoxMesh" id="pillar_mesh"]
+size = Vector3(4, 16, 4)
+
+[node name="GroundTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+surface_material_override/0 = SubResource("ground_mat")
+
+[node name="EastWall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 8, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastWall"]
+shape = SubResource("long_wall_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="EastWall"]
+mesh = SubResource("long_wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="Pillar1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 8, 5)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar1"]
+shape = SubResource("pillar_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar1"]
+mesh = SubResource("pillar_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="Pillar2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 8, -20)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Pillar2"]
+shape = SubResource("pillar_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar2"]
+mesh = SubResource("pillar_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="Humans" type="Node3D" parent="."]
+
+[node name="H1" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.06, -8)
+
+[node name="H2" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.06, -6)
+
+[node name="H3" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0.06, -12)
+
+[node name="H4" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0.06, -10)
+
+[node name="H5" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.06, 8)
+
+[node name="H6" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.06, 10)
+
+[node name="H7" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0.06, 4)
+
+[node name="H8" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0.06, 6)
+
+[node name="H9" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.06, -30)
+
+[node name="H10" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -33)
+
+[node name="H11" parent="Humans" instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.06, -29)
+
+[node name="Shotgunners" type="Node3D" parent="."]
+
+[node name="S1" parent="Shotgunners" instance=ExtResource("7_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0.06, -8)
+
+[node name="S2" parent="Shotgunners" instance=ExtResource("7_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.06, 7)
+
+[node name="S3" parent="Shotgunners" instance=ExtResource("7_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.06, -31)
+
+[node name="Tanks" type="Node3D" parent="."]
+
+[node name="Tank1" parent="Tanks" instance=ExtResource("6_tank")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0, -18)
+
+[node name="Tank2" parent="Tanks" instance=ExtResource("6_tank")]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 22, 0, -2)
+
+[node name="Planes" type="Node3D" parent="."]
+
+[node name="Plane1" parent="Planes" instance=ExtResource("8_plane")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 1.2, 18)
+
+[node name="Plane2" parent="Planes" instance=ExtResource("8_plane")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 36, 1.2, -14)
+
+[node name="RivalUFO" parent="." instance=ExtResource("4_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 9, -35)
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)
+shadow_enabled = false
+
+[node name="PlayerUFO" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 30)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("../PlayerUFO")

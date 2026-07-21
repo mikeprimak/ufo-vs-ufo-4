@@ -104,6 +104,11 @@
 ## Rival brawler AI (1.8)
 | Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest, infinite ammo · ram charge every 7s for 1.2s · fight bouts 7s then back to hunting (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until ≥ 70 · wander ring 40u | new |
 
+## Ground forces (1.9)
+| Tank: 60 hp · range 60u · shell 30 u/s, 15 dmg, every 2.5s · turret 60°/s, 8° fire cone · dead = scorched wreck (area cleared) | new |
+| Shotgunner: grab OR shoot (1 hp) · 5 pellets × 2 dmg, 7° spread · range 18u · every 1.5s | new |
+| Plane: 20 hp · 24 u/s (faster than player), turn 70°/s · gun range 40u, 15° cone (rival gun cadence/error) · strafing pass overshoot 25u · parked until saucer within 70u | new |
+
 ## Boundaries (LIFTED)
 | Invisible walls + ceiling · out-of-bounds grace 0.5s · relocate ~1.0s | lift |
 

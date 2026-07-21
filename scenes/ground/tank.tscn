@@ -1,0 +1,51 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
+
+[sub_resource type="BoxShape3D" id="hull_shape"]
+size = Vector3(3, 1.4, 3.6)
+
+[sub_resource type="BoxMesh" id="hull_mesh"]
+size = Vector3(3, 1.4, 3.6)
+
+[sub_resource type="StandardMaterial3D" id="tank_mat"]
+albedo_color = Color(0.32, 0.4, 0.28, 1)
+
+[sub_resource type="BoxMesh" id="turret_mesh"]
+size = Vector3(1.8, 0.8, 1.8)
+
+[sub_resource type="BoxMesh" id="barrel_mesh"]
+size = Vector3(0.3, 0.3, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="barrel_mat"]
+albedo_color = Color(0.24, 0.3, 0.21, 1)
+
+[node name="Tank" type="StaticBody3D"]
+script = ExtResource("1_tank")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("hull_shape")
+
+[node name="Base" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("hull_mesh")
+surface_material_override/0 = SubResource("tank_mat")
+
+[node name="Turret" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+
+[node name="TurretMesh" type="MeshInstance3D" parent="Turret"]
+mesh = SubResource("turret_mesh")
+surface_material_override/0 = SubResource("tank_mat")
+
+[node name="Barrel" type="Node3D" parent="Turret"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+
+[node name="BarrelMesh" type="MeshInstance3D" parent="Turret/Barrel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.5)
+mesh = SubResource("barrel_mesh")
+surface_material_override/0 = SubResource("barrel_mat")
+
+[node name="Muzzle" type="Node3D" parent="Turret/Barrel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)

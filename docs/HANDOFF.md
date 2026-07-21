@@ -3,6 +3,7 @@
 > Read me first each session. Update at the end of every change set.
 
 ## Last session (2026-07-21, fifth sitting) — summary
+- **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
 - **Step 1.7 BUILT → PLAYTESTED → APPROVED → tagged `step-1.7-collision`.** Then **step 1.8 one-rival-brawler BUILT** (awaiting playtest): 3-state brain (HUNT nearest human / FIGHT: orbit + burst-fire with 6° error + ram charge every ~7s / FLEE under 30 hp until auto-heal hits 70) on the dummy-saucer skeleton; TractorBeam made parent-agnostic and SHARED, so rival grabs + drop-on-wreck reuse the §7 path; `rival_gun.gd` = pooled tracers, burst + scatter, infinite ammo (donor call, re-decide at 2.2); rival takes wall damage only via the shove-window slam (no three-feel — dumb pathing would self-grind); rival missiles deferred to 2.5.
 - 1.7 details (approved as built), per LIFT_MAP §3a with the §3b seam cut: three-feel tiers (graze < 45° = tiny max-speed trim + glide; thud ≥ 45° = speed crush to 0.2 floor + rebound shove + 10 dmg; ≥ 70° = 35 dmg), damage per FRESH impact (0.12s linger debounce — grinding doesn't re-hit). **No orientation writes** — the donor's along-wall nose-knock dropped (facing = aim); move_and_slide supplies the deflection.
 - **Penalty semantics decided (the open 1.7 question):** everything routes through `_speed_ramp` (max-speed crush, ramps back over ~1s); donor's forward-speed `_penalty` channel not ported.
@@ -11,10 +12,10 @@
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **Steps 1.1–1.7 BUILT + PLAYTESTED + APPROVED** (1.7 approved this sitting, committed + tagged `step-1.7-collision`). **Step 1.8 (one rival brawler) BUILT, awaiting playtest.** `tests/rival_test.tscn` is the main scene. Headless smoke test exit 0.
-- 1.8 pieces: `scripts/rival_ufo.gd` (HUNT/FIGHT/FLEE brain on the dummy-saucer skeleton), `scripts/rival_gun.gd` (burst fire + aim error, pooled tracers), `scenes/rivals/rival_ufo.tscn`. TractorBeam + Health are SHARED components (player + rival) — rival drop-on-wreck comes from the beam's own §7 code.
+- **✅ PHASE 1 COMPLETE — MVP MILESTONE REACHED. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (1.9 approved end of this sitting, no retunes; tagged `step-1.9-ground`). `tests/ground_test.tscn` is the main scene — the full MVP mix. Headless smoke test exit 0.
+- 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
-- Earlier test scenes still runnable: `tests/weapons_test.tscn` (1.3/1.4), `tests/abduct_test.tscn` (1.5), `tests/wreck_test.tscn` (1.6), `tests/collision_test.tscn` (1.7).
+- Earlier test scenes still runnable: `tests/weapons_test.tscn` (1.3/1.4), `tests/abduct_test.tscn` (1.5), `tests/wreck_test.tscn` (1.6), `tests/collision_test.tscn` (1.7), `tests/rival_test.tscn` (1.8).
 
 ## Step 1.8 — how to playtest (main scene tests/rival_test.tscn)
 - **Contest abduction:** the red saucer beelines the nearest humans and hoovers with the same beam you have. Race it to a cluster; watch it creep-and-grab.
@@ -32,9 +33,16 @@
 - Test scene flips `infinite_ammo` ON (player ran dry vs the auto-healing rival; real economy = 2.2 crates).
 - **Round 2 pending user verdict** on: does the spill read? do bouts fix the stalemate? is the dip enough (dial `cam_beam_dip_deg`)?
 
+## Step 1.9 — how to playtest (main scene tests/ground_test.tscn)
+- **Tanks** (green, guarding the two human clusters): watch the turret track you — orbit and it can't keep up; slow orange shells aim where you WERE. Eat one: 15 dmg + a stagger. Missile it twice (or chip 60 hp) → burst, scorched wreck stays, area is safe to farm.
+- **Shotgunners** (olive, standing in the crowds): creep your beam over one — it scores like a human — or shoot it (one hit, gone, no score). Hover low in its 18u range mid-dwell and you'll feel why they exist.
+- **Planes** (purple, parked east): approach within ~70u → they rise and start strafing passes; guns only on the run-in, then they overshoot and bank around. Lock on, shred, watch the nose-dive.
+- **The mix** (the real test): grab a cluster while a tank pressures you, a shotgunner pecks, the rival races your beam, and a plane strafes through. Wrecked = your humans spill as usual.
+- Dials: whole ground-forces block in Tuning (`tank_*`, `shotgunner_*`, `plane_*`).
+
 ## Next session
-1. **Finish 1.8 playtest — the make-or-break step ("if this is fun, the game works").** Other likely dials: `rival_aim_error_deg`, `rival_engage_range`, `rival_ram_interval`, `rival_fight_commit_s`.
-2. If approved: commit + tag `step-1.8-rival`, then **step 1.9 — ground forces** (tanks fire up, shotgunners grab-or-shoot, planes strafe) → completes the MVP milestone.
+1. **Phase 2 begins: step 2.1 — boost + shield (LIFT).** Port `heat_boost.gd` + `shield.gd` TOGETHER with both §5c couplings (shield holds boost cooling via `_ext_heat_hold` — consider making it an explicit method) plus heat_gauge HUD. Strip `pad_surge_left`/`apply_pad_surge` (racer-only). Camera already has boost-sell hooks behind null-guards (`cam_sell()`); player speed hook: `boost.speed_multiplier()` needs wiring into player_ufo's desired-speed calc. §5b shield contracts (`bullet_deflect`/`missile_blocked`) already stubbed on gun_tracer/missile_launcher sides — wire the body methods.
+2. ROADMAP note: MVP loop confirmed fun by user across 1.8/1.9 playtests ("kinda fun" → fixes → "ok good" ×2). Re-tune Phase-1 feel anytime.
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).
