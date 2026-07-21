@@ -69,21 +69,19 @@ var cam_lock_blend := 4.0                # /s ease in/out of the locked framing
 var aim_assist_magnetism := 0.25         # look slows over targets (1.4)
 var bullet_magnetism := 0.15             # near-misses curve slightly toward the target (1.4)
 
-# ---- Machine gun (LIFTED; NUMBERS.md values) ----
+# ---- Machine gun (LIFTED; the DEFAULT weapon — never runs out) ----
 var gun_damage := 2.0                    # low — reward sustained tracking
 var gun_fire_rate := 18.0                # shots/s
 var gun_spread_deg := 2.5                # per-shot random cone (half-angle)
 var gun_projectile_speed := 220.0        # visible tracers
-var gun_start_ammo := 300
-var gun_crate_refill := 200
-var gun_ammo_cap := 900
+var gun_heat_per_shot := 1.2             # the gun's "ammo" IS the energy gauge (~7s of unbroken hosing; bursts are free)
 
-# ---- Homing missile (LIFTED; NUMBERS.md values) ----
+# ---- Homing missile (LIFTED) — now a PICKUP weapon, fired on RT ----
 var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 5.0
-var missile_start_count := 3
+var missile_start_count := 3             # TEMP until 2.2 crates exist — pickup weapons should start at 0
 var missile_crate_refill := 2
 var missile_cap := 6
 var missile_cooldown := 0.6
@@ -157,7 +155,7 @@ var plane_wake_range := 70.0             # parked until a saucer comes this clos
 var boost_multiplier := 1.6
 var heat_gain_per_s := 40.0              # on a 0-100 gauge
 var heat_cool_per_s := 25.0
-var overheat_threshold := 100.0
+var overheat_threshold := 150.0          # gauge capacity (user retune: was 100 — the gun shares it now)
 var overheat_stall_time := 1.5           # s at reduced speed
 var overheat_speed_scale := 0.5
 var boost_cam_pullback := 0.25           # camera feedback, donor values

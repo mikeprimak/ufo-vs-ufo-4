@@ -2,7 +2,16 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## This session (2026-07-21, sixth sitting) — summary
+## This session (2026-07-21, seventh sitting) — CONTROL + WEAPON MODEL RETUNE (user call)
+Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
+- **One shoot button (RT).** Machine gun = permanent default, **unlimited ammo** — it drains the shared boost/shield gauge instead (`gun_heat_per_shot` 1.2 ≈ 22/s hosing vs 25/s cooling → ~7s of unbroken fire from cold). Every other weapon is a crate pickup with real ammo, also fired on RT; a loaded pickup owns the trigger and hands it back to the gun the moment it empties. **No weapon-select button.** Missiles are now that pickup — `fire_missile` action DELETED, launcher reads `fire_gun` held.
+- **Overheat locks the gun too** (not just boost + shield). One meter, one penalty. Flip by deleting the `boost.overheat_left` guard in `machine_gun._physics_process` if the 1.5s helpless window plays badly.
+- **Bigger meter:** `overheat_threshold` 100 → 150; gauge bar 260×10 → 360×13.
+- **Rebinds:** RT fire · **LT boost** · **LB shield** · **RB lock-on**. Keyboard unchanged (LMB / Shift-Space / E / Q).
+- HUD: `MissileLabel` deleted; one active-weapon readout ("MSL n" while a pickup holds the trigger, else "GUN ∞"), owned by machine_gun.gd. Test scenes' `infinite_ammo` scaffolding turned OFF (the gun can't run dry now).
+- Smoke test exit 0 on boost_test, ground_test, weapons_test. **2.1 playtest is still the open item** — now playtest it under the new scheme.
+
+## Previous session (2026-07-21, sixth sitting) — summary
 - **Phase 2 begun: step 2.1 boost + shield BUILT (awaiting playtest).** `heat_boost.gd` + `shield.gd` + `heat_gauge.gd` ported together per LIFT_MAP §5c: shared 0-100 heat gauge, overheat = 1.5s stall at ×0.5 speed with both locked out; shield pauses cooling while held (via `add_heat()`'s built-in hold — no direct field write). Pad-surge + all SFX stripped (racer-only / audio 4.2).
 - Boost multiplier wired into the player's desired-move vector (whole vector, incl. locked orbit — omnidirectional call). §5b body contracts `bullet_deflect`/`missile_blocked` added to player_ufo, forwarding to Shield null-guarded; gun_tracer/missile_launcher stubs now live. Tank shells also ask `missile_blocked` (one-line 2.1 call — shell = missile weight class); shotgunner pellets deflect free (they reuse gun_tracer). Camera boost-sell (pullback + FOV) was pre-wired at 1.1 and lit up untouched.
 - Heat gauge HUD: bottom-center bar in `player_ufo.tscn` under AimSystem/UI (donor path preserved so heat_gauge.gd ports near-verbatim); flashes OVERHEAT during the stall.
@@ -11,11 +20,12 @@
 - Session ended here — 2.1 built + retuned, committed clean, **playtest verdict still pending** (user has not run it yet).
 
 ## Step 2.1 — how to playtest (main scene tests/boost_test.tscn)
+- **Fire** (RT / LMB): you start with 3 missiles — RT throws those first, then the trigger silently reverts to the machine gun, which never runs out. Hold the gun down and watch the same bar climb: hosing ~7s stalls you. Bursts cost nothing.
 - **Boost** (Shift/Space, LT): hold it — quick kick up to 1.6×, bottom bar climbs cyan→red. Release: speed coasts off (no snap) and the bar drains. Ride the edge.
-- **Overheat:** pin the bar to the top → OVERHEAT flashes, 1.5s crawl at half speed, boost AND shield locked out; camera sagging back in is the penalty read.
-- **Shield** (E / X): bubble up — the rival's tracers ricochet, ~25% snap straight back at it (watch it eat its own bursts). Its ram still lands (shield stops projectiles, not mass). While held the gauge won't cool — guard too long and you stall.
+- **Overheat:** pin the bar to the top → OVERHEAT flashes, 1.5s crawl at half speed, boost, shield AND the gun all locked out; camera sagging back in is the penalty read.
+- **Shield** (E / LB): bubble up — the rival's tracers ricochet, ~75% snap straight back at it (watch it eat its own bursts). Its ram still lands (shield stops projectiles, not mass). While held the gauge won't cool — guard too long and you stall.
 - **Shell block:** stand near a tank in ground_test with the shield up — shells burst on the bubble, no damage, no stagger.
-- **The tension:** boost to a cluster, shield through the crossfire, and notice you can't do both for long — one gauge.
+- **The tension (the real question this sitting):** boost to a cluster, hose the tank, shield through the crossfire — three things, one gauge. Does budgeting it feel like a decision or like a nag? Is 150 capacity enough, and is the gun's 1.2/shot too cheap or too dear?
 - Dials: `boost_*`/`heat_*`/`overheat_*`/`shield_*` block in Tuning + NUMBERS.md "Boost + shield".
 
 ## Next session
@@ -40,9 +50,10 @@
 
 ## Step 1.8 — how to playtest (main scene tests/rival_test.tscn)
 - **Contest abduction:** the red saucer beelines the nearest humans and hoovers with the same beam you have. Race it to a cluster; watch it creep-and-grab.
-- **Fight:** close within ~45u → it turns to duel: orbits at ~14u, burst-fires (visibly scattered — strafe and it misses), and roughly every 7s charges a full-speed ram. Lock on (LB/Q), shred it, dodge the bursts.
+- **Fight:** close within ~45u → it turns to duel: orbits at ~14u, burst-fires (visibly scattered — strafe and it misses), and roughly every 7s charges a full-speed ram. Lock on (RB/Q), shred it, dodge the bursts.
 - **Flee/recover:** drop it below 30 HP → it runs; auto-heal brings it back at 70. Chase or let it go.
 - **Steal drops:** let it grab 2+ humans, then wreck it — burst, 1.5s regen, HALF its carry spills in a ring. Hoover the spill.
+- **Weapon switch:** dump your 3 missiles into the rival and feel the trigger hand back to the gun — no button, no menu.
 - **Ram kill:** shove it into the east wall inside the 0.6s window → 30 dmg slam. Missile stagger near the wall works too.
 - **Checks:** lock-on acquires the rival; missiles chase it and fly straight once it wrecks; it never shoots through walls (LOS-gated); wrecking IT doesn't affect your carry; R = relocate.
 - Dials: whole `rival_*` block in Tuning (speed/turn/think/engage/orbit/gun/ram/flee) + NUMBERS.md "Rival brawler AI".

@@ -4,7 +4,7 @@ extends Node3D
 
 
 func _ready() -> void:
-	print("[lockon_test] ready — aim near a red-bracketed dummy, LB/Q locks ",
+	print("[lockon_test] ready — aim near a red-bracketed dummy, RB/Q locks ",
 			"(gold bracket). Locked: left stick fwd/back = close/retreat, ",
-			"left/right = orbit; right-stick flick = switch target; LB/Q again ",
+			"left/right = orbit; right-stick flick = switch target; RB/Q again ",
 			"= release; flying past 140u breaks the lock. One dummy patrols.")

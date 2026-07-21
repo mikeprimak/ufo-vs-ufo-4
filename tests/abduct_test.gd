@@ -7,4 +7,4 @@ func _ready() -> void:
 			"grabs it. Creep (small stick / WASD taps) along the sidewalk row to ",
 			"chain grabs voomp-voomp; the cluster tests bunches, the mound humans ",
 			"test slope grabs. CARRIED counts top-left. Dummies still lock/shoot ",
-			"(Q/LB, LMB/RMB) — humans never highlight or lock.")
+			"(Q/RB, LMB/RT) — humans never highlight or lock.")

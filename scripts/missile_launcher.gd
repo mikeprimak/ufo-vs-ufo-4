@@ -1,7 +1,11 @@
 extends Node
-## Missile launcher (LIFTED): tap to fire at the locked target (dumbfire
-## straight if nothing is locked). Pooled missiles + explosion bursts
-## (PERFORMANCE.md). Silent for now — audio waits for 4.2.
+## Missile launcher (LIFTED): fires at the locked target (dumbfire straight if
+## nothing is locked). Pooled missiles + explosion bursts (PERFORMANCE.md).
+## Silent for now — audio waits for 4.2.
+##
+## A PICKUP weapon, not a second trigger: while it has missiles it owns RT
+## (the one fire button); at zero it goes quiet and the machine gun takes the
+## trigger back automatically. Real ammo — crates refill it at 2.2.
 ## Input buffered in _process; _physics_process consumes.
 
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
@@ -18,12 +22,10 @@ var _explosions: Array[CPUParticles3D] = []
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
-@onready var missile_label: Label = get_node("../AimSystem/UI/MissileLabel")
 
 
 func _ready() -> void:
 	missiles = Tuning.missile_start_count
-	_update_label()
 
 	for i in POOL_SIZE:
 		var m: Node3D = MISSILE_SCENE.instantiate()
@@ -57,25 +59,27 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("fire_missile"):
-		_want_fire = true
+	# held, not tapped: RT is the one trigger, so a loaded launcher hoses at
+	# its own cooldown for as long as you hold it (and as long as it lasts)
+	_want_fire = Input.is_action_pressed("fire_gun")
 
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if _want_fire:
-		_want_fire = false
-		if player.is_wrecked():
-			return
-		if missiles > 0 and _cooldown == 0.0:
-			_fire()
-			_cooldown = Tuning.missile_cooldown
+	if _want_fire and has_ammo() and not player.is_wrecked() and _cooldown == 0.0:
+		_fire()
+		_cooldown = Tuning.missile_cooldown
+
+
+## Does this pickup weapon currently own the trigger? False = the machine gun
+## has it back (the switch is automatic — there is no weapon-select button).
+func has_ammo() -> bool:
+	return missiles > 0
 
 
 func _fire() -> void:
 	if not Tuning.infinite_ammo:
 		missiles -= 1
-	_update_label()
 
 	var dir: Vector3 = aim.aim_dir
 	var target: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) else null
@@ -112,11 +116,7 @@ func _on_exploded(explode_position: Vector3, collider: Object) -> void:
 			node.apply_speed_penalty(Tuning.weapon_hit_speed_penalty)
 
 
-## Missile crate pickup (2.2): refill toward the cap.
+## Missile crate pickup (2.2): refill toward the cap. Picking one up hands the
+## trigger straight over — no select button, that IS the pickup.
 func add_missiles(amount: int) -> void:
 	missiles = mini(missiles + amount, Tuning.missile_cap)
-	_update_label()
-
-
-func _update_label() -> void:
-	missile_label.text = "MSL ∞" if Tuning.infinite_ammo else "MSL %d" % missiles

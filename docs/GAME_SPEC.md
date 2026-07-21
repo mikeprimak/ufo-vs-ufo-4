@@ -25,10 +25,10 @@ An open-arena UFO brawl: hover around a battlefield abducting humans with your t
 This is the **universally-understood third-person/FPS control scheme** (Halo/CoD-style) applied to a hovering UFO. Chosen because it's already in everyone's muscle memory → maximum "easy + quick to understand," and it unifies aim/facing/camera so there's no reticle-vs-facing tension. The saucer HAS a facing (where it looks/aims), turned by the right stick.
 - **Left stick / WASD:** MOVE — forward/back = advance/retreat, left/right = strafe. Relative to current facing when free; relative to the target when locked (§6a). Analog magnitude → ease for slow creep-and-grab, full for fast. Zero input = stop/hover (no drift).
 - **Right stick / mouse:** AIM / LOOK — turns the **camera AND the UFO together** (facing = aim = where the nose points, unified). Where you look is where you shoot. This is the "facing" control.
-- **Right trigger / left-click:** machine gun (cone-spread; hold to stream). Fires where you're facing/aiming (nose-aim).
-- **Left trigger / right-click:** homing missile (tap).
-- **Left bumper LB:** lock on / off (§6a).
-- **Right bumper RB / face button:** boost (heat-managed dash). **Face button / E:** shield (hold to deflect; drains heat gauge; lifted).
+- **Right trigger / left-click:** FIRE — the **one and only shoot button**. Fires whatever weapon you're holding, where you're facing/aiming (nose-aim). Default = the machine gun (cone-spread, hold to stream, **never runs out** — it costs energy off the shared gauge instead of ammo). Pick up a weapon crate and RT fires *that* until its ammo runs out, then it silently reverts to the machine gun. **No weapon-select button** — the pickup IS the select.
+- **Left trigger LT:** boost (heat-managed dash). **Left bumper LB / E:** shield (hold to deflect).
+- **Right bumper RB / Q:** lock on / off (§6a).
+- **One energy gauge for everything you hold down** — gun, boost, and shield all drain it; max it out and all three lock out for the overheat stall. Choosing what to spend it on is the moment-to-moment skill.
 - **Tractor beam is AUTOMATIC** — no button. See §7-beam.
 - **Pause:** Start / Esc.
 - Nose-aim means you fire in the direction you're facing/looking; the cone-spread gun makes this forgiving. No free-floating detached reticle — aim and facing are one (this is what removes the earlier reticle confusion). A reticle/crosshair is drawn at screen-center to show where you're aiming.
@@ -46,14 +46,14 @@ This is the **universally-understood third-person/FPS control scheme** (Halo/CoD
 
 ## 6a. Lock-on (Zelda Z-target style — the combat core)
 The centerpiece of combat. Solves the circling/lost-target/hard-tracking problems that dogged earlier versions, and makes the player feel lethal (goal: lots of successful locks + kills).
-- **Acquire:** a target near your facing/crosshair highlights (goes red = "lockable"). Press **LB** to lock the highlighted/nearest rival UFO (or ground target).
+- **Acquire:** a target near your facing/crosshair highlights (goes red = "lockable"). Press **RB** to lock the highlighted/nearest rival UFO (or ground target).
 - **When locked:**
   - Camera auto-frames you + the target (keeps both on screen).
   - The UFO **auto-faces the target**; your aim/fire is trained on it.
   - **Left stick becomes target-relative:** forward/back = close/retreat distance; **left/right = circle-strafe (orbit) around the target.** This is the Zelda/Dark Souls duel feel — orbit and blast.
   - **Right stick = switch targets** (flick to lock the next nearby target). It no longer needs to aim (the lock handles facing), so it's repurposed to target-cycling.
-  - Weapons (RT gun, LT missile) fire at the locked target; the cone-spread gun makes hits generous.
-- **Release:** press LB again (or the target dies/leaves range) → back to free look/aim.
+  - Your weapon (RT) fires at the locked target; the cone-spread gun makes hits generous.
+- **Release:** press RB again (or the target dies/leaves range) → back to free look/aim.
 - **Design intent:** lock-on is a *focus tool for duels*, not required for all shooting. Unlocked, you drive/look/shoot freely and grab humans; lock when you want to commit to killing a specific rival. Keep acquisition **generous** (targets highlight and lock readily) — this is the key dial for "lots of kills."
 - Aim assist (magnetism, bullet-magnetism, target friction) layered on top so both free-fire and locked-fire connect easily and the player feels deadly.
 

@@ -4,7 +4,7 @@ extends Control
 ## drawing like the aim HUD — costs the GPU nothing meaningful.
 
 # HUD cosmetics (visual only — gameplay dials live in Tuning)
-const BAR_SIZE := Vector2(260.0, 10.0)
+const BAR_SIZE := Vector2(360.0, 13.0)  # wider/taller: the gauge now feeds the gun too
 const BOTTOM_MARGIN := 40.0
 const BACK_COLOR := Color(1, 1, 1, 0.14)
 const EDGE_COLOR := Color(1, 1, 1, 0.35)

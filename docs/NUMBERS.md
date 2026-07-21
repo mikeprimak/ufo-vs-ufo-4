@@ -32,7 +32,7 @@
 | Highlight range | 80 units | targetable goes red near crosshair when this close |
 | Highlight cone | 35° off facing | how "near the crosshair" to highlight |
 | Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
-| Lock acquire | instant on LB | generous — key dial for "lots of kills" |
+| Lock acquire | instant on RB | generous — key dial for "lots of kills" |
 | Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
 | Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
 | Target-switch (kb/mouse) | mouse wheel while locked | up = left, down = right; same screen-space pick |
@@ -59,8 +59,8 @@
 | Aim = facing | yes | fire where you look; center crosshair |
 | Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
 | Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
-| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · ammo 300/+200/cap900 | lift + retune |
-| Homing missile (LIFT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
+| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
+| Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
 
 ## Tractor beam / abduction
 | Value | Start | Notes |
@@ -95,8 +95,11 @@
 | Max health 100 · explode 1.0s · regen 1.5s · full on regen · auto-heal when not hit | lift |
 | Auto-heal: delay 3.0 s after last hit · rate 15 hp/s | dials staged at 1.5, built at 1.6 |
 
+## Energy gauge (shared: gun + boost + shield — one meter, one overheat)
+| Gun 1.2/shot (≈22/s hosing) · boost 40/s · shield 35/s · cool 25/s · cap 150 · overheat locks ALL THREE for the 1.5s stall | user call, 2.1 retune |
+
 ## Boost + shield (LIFTED, shared heat gauge — built at 2.1)
-| Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 100 → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
+| Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 150 (user retune: was 100 — gauge feeds the gun too) → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
 | Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 75% snap back at shooter in a 6° cone (user retune, was 25%) · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
 
 ## Collision / ram (LIFTED)

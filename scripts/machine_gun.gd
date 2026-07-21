@@ -3,14 +3,18 @@ extends Node
 ## along the aim line. Tracers and hitsparks are pooled up front
 ## (PERFORMANCE.md — no spawn/free during play). Silent for now — all audio
 ## waits for 4.2 (placeholder SFX rejected in playtest).
+##
+## The DEFAULT weapon: never runs out of ammo — each shot costs ENERGY off the
+## shared boost/shield gauge instead (one meter for everything you hold down).
+## Overheating locks the trigger for the stall, same as boost and shield.
+## RT is the only fire button: a loaded pickup weapon takes the trigger, and
+## the gun quietly takes it back when that weapon runs dry.
 ## Input buffered in _process; _physics_process fires.
 
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 24
 const SPARK_POOL := 8
 const MUZZLE_OFFSET := 2.0  # spawn just outside the saucer's own collider
-
-var ammo := 0
 
 var _firing := false
 var _cooldown := 0.0
@@ -19,11 +23,12 @@ var _sparks: Array[CPUParticles3D] = []
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
+@onready var boost: Node = get_parent().get_node("HeatBoost")
+@onready var pickup_weapon: Node = get_parent().get_node("MissileLauncher")
 @onready var ammo_label: Label = get_node("../AimSystem/UI/AmmoLabel")
 
 
 func _ready() -> void:
-	ammo = Tuning.gun_start_ammo
 	_update_label()
 
 	for i in TRACER_POOL:
@@ -63,17 +68,20 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	_update_label()
 	if player.is_wrecked():
 		return
-	if _firing and ammo > 0 and _cooldown == 0.0:
+	if pickup_weapon.has_ammo():
+		return  # a loaded pickup owns the trigger
+	if boost.overheat_left > 0.0:
+		return  # stalled: no gun either — one meter, one penalty
+	if _firing and _cooldown == 0.0:
 		_fire()
 		_cooldown = 1.0 / Tuning.gun_fire_rate
 
 
 func _fire() -> void:
-	if not Tuning.infinite_ammo:
-		ammo -= 1
-	_update_label()
+	boost.add_heat(Tuning.gun_heat_per_shot)
 
 	var dir: Vector3 = aim.aim_dir
 	# bullet magnetism (aim-assist layer): shots leave slightly bent toward the
@@ -123,11 +131,9 @@ func _spawn_spark(spark_position: Vector3) -> void:
 	_sparks[0].restart()
 
 
-## Ammo crate pickup (2.2): refill toward the cap.
-func add_ammo(amount: int) -> void:
-	ammo = mini(ammo + amount, Tuning.gun_ammo_cap)
-	_update_label()
-
-
+## Active-weapon readout: whichever weapon currently owns RT. The gun is the
+## floor you always fall back to, so it shows infinite.
 func _update_label() -> void:
-	ammo_label.text = "GUN ∞" if Tuning.infinite_ammo else "GUN %d" % ammo
+	var text := "MSL %d" % pickup_weapon.missiles if pickup_weapon.has_ammo() else "GUN ∞"
+	if text != ammo_label.text:  # only touch the Label when it actually changed
+		ammo_label.text = text

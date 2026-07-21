@@ -6,7 +6,7 @@ extends Node3D
 
 func _enter_tree() -> void:
 	# TEST SCAFFOLDING: no resupply until 2.2 crates (same call as rival_test)
-	Tuning.infinite_ammo = true
+	Tuning.infinite_ammo = false  # gun is free now (energy-fed); missiles are the scarce pickup
 
 
 func _ready() -> void:
