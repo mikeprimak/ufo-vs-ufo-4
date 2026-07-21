@@ -60,6 +60,13 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 0. **Playtest the soft lock first** (it changes how all combat feels): does the circle read? do kills come easy? does hard lock still feel worth pressing, or should it go too? Dials: `soft_lock_cone_deg` / `soft_lock_release_deg` / `bullet_magnetism`.
 1. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
 
+## Soft lock — how to playtest (main scene tests/pickup_test.tscn, or ground_test for the mix)
+- **The circle IS the lock:** fly so the rival sits inside the big center circle. It should brighten (cyan→red arcs), a red bracket lands on the rival, and your gun stream visibly bends onto it — no button pressed. Missiles fired now chase it too.
+- **Aim stays free:** swing your aim off and the claim holds until the rival leaves the *outer* cone (drift ~22° off), then drops. Nudge back and forth across the edge — it should NOT flicker.
+- **No stick weirdness:** unlike before, the left stick never changes meaning. Forward is forward whether or not something's locked. Creep over humans with a shotgunner nearby — your creep-and-grab is untouched now.
+- **Hard lock (RB/Q) is now optional:** tap it to commit — nose auto-faces, bracket goes gold, camera frames both, right stick switches targets. Then strafe: you circle the target with your nose pinned (the orbit, for free). The open question: does RB still feel worth pressing, or should its camera-framing also just be automatic?
+- Dials: `soft_lock_cone_deg` (circle size / claim), `soft_lock_release_deg` (stickiness), `soft_lock_steal_frac`, `bullet_magnetism` (how hard shots bend) in Tuning + NUMBERS.md.
+
 ## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
 - **Step 1.7 BUILT → PLAYTESTED → APPROVED → tagged `step-1.7-collision`.** Then **step 1.8 one-rival-brawler BUILT** (awaiting playtest): 3-state brain (HUNT nearest human / FIGHT: orbit + burst-fire with 6° error + ram charge every ~7s / FLEE under 30 hp until auto-heal hits 70) on the dummy-saucer skeleton; TractorBeam made parent-agnostic and SHARED, so rival grabs + drop-on-wreck reuse the §7 path; `rival_gun.gd` = pooled tracers, burst + scatter, infinite ammo (donor call, re-decide at 2.2); rival takes wall damage only via the shove-window slam (no three-feel — dumb pathing would self-grind); rival missiles deferred to 2.5.
