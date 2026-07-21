@@ -13,16 +13,14 @@ var move_accel := 80.0                   # units/s² — responsive but not inst
 var stop_damping := 12.0                 # /s velocity decay at zero input — hover, no drift
 var hover_height := 6.0                  # units above terrain — consistent for auto-beam
 var terrain_follow_lerp := 5.0           # /s smooth rise/fall over hills
-var cosmetic_tilt_max_deg := 15.0        # visual lean into travel; NO functional facing
 var hover_bob_amplitude := 0.3           # gentle idle bob, units (cosmetic; contact SFX
 var hover_bob_hz := 0.9                  # tempo also rides this — donor call)
+# NOTE: no travel tilt/bank — the saucer stays FLAT (user call, DECISIONS.md)
 
 # ---- Camera (follow-behind chase cam, LIFTED — swings behind on turns) ----
 var cam_distance := 9.0                  # donor's proven framing distance
 var cam_height := 2.5
 var cam_lag := 0.12                      # s of positional follow lag (the swing-behind)
-var cam_turn_catchup := 0.2              # s; bank smoothing on turns
-var cam_bank_max_deg := 15.0             # camera's own life
 var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
 var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry

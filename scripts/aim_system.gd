@@ -6,8 +6,8 @@ extends Node
 ## highlighted target. Screen-space ranking LIFTED from the racer's lock scan.
 ## Weapons read aim_dir / highlighted_target from here — this node owns aim truth.
 
-var reticle_pos := Vector2.ZERO       # screen px — always the viewport center
-var aim_dir := Vector3.FORWARD        # world-space, from the saucer
+var reticle_pos := Vector2.ZERO       # screen px — the aim point ahead of the nose
+var aim_dir := Vector3.FORWARD        # world-space, from the saucer (facing + pitch)
 var target_screen := Vector2.ZERO
 var highlighted_target: Node3D = null
 var highlight_time := 0.0             # s since highlight acquired (bracket anim)
@@ -23,11 +23,19 @@ func _process(delta: float) -> void:
 		if camera == null:
 			return
 
-	reticle_pos = get_viewport().get_visible_rect().size / 2.0
+	# true nose-aim: aim = facing (yaw) tilted by look pitch — no camera math
+	var flat_fwd := -player.global_transform.basis.z
+	flat_fwd.y = 0.0
+	flat_fwd = flat_fwd.normalized()
+	var right := player.global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	aim_dir = flat_fwd.rotated(right, player.look_pitch)
 
-	# aim line: saucer -> world point under the center crosshair
-	var aim_target := camera.project_position(reticle_pos, Tuning.aim_line_length)
-	aim_dir = (aim_target - player.global_position).normalized()
+	# the crosshair sits OUT IN FRONT of the saucer (user call): project the
+	# far end of the aim line back onto the screen
+	var aim_point := player.global_position + aim_dir * Tuning.aim_line_length
+	reticle_pos = camera.unproject_position(aim_point)
 
 	_update_highlight(delta)
 

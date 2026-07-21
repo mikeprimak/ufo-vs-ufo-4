@@ -17,7 +17,7 @@
 | Stop damping | 12/s (hover) | zero input = stop, no drift |
 | Fixed hover height | 6 units above terrain | consistent for auto-beam |
 | Terrain-follow lerp | 5.0/s | smooth over hills |
-| Cosmetic tilt | up to 15° into travel | visual lean only; facing comes from look |
+| Cosmetic tilt | none — saucer stays flat | user call; only the idle hover bob remains |
 
 ## Lock-on (Zelda-style — combat core)
 | Value | Start | Notes |
@@ -36,7 +36,8 @@
 |---|---|---|
 | Distance / height / FOV | 9 / 2.5 / 75° | racer chase-cam values (lift) — familiar angle |
 | Follow lag | 0.12 s | smooth; the swing-behind on turns |
-| Bank / turn catchup | 15° / 0.2 s | camera's own life (donor values) |
+| Bank / roll | none — horizon stays flat | user call |
+| Position | always above + behind, never below | look-up tilts the view; look-down orbits the camera up over |
 | Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
 | Locked framing | frames player + target | Zelda-style |
 | Combat zoom-out | up to +15% | dense action |

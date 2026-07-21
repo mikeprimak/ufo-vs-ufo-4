@@ -10,7 +10,6 @@ const RAY_UP := 60.0                     # terrain probe span above/below the sa
 const RAY_DOWN := 120.0
 
 var look_pitch := 0.0                    # rad; camera/aim pitch (the disc stays level)
-var look_intent := Vector2.ZERO          # smoothed look input — the camera banks off .x
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
 var _look_stick := Vector2.ZERO
@@ -88,7 +87,6 @@ func _apply_look(delta: float) -> void:
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
 	look_pitch = clampf(look_pitch + pitch_delta,
 			deg_to_rad(Tuning.look_pitch_min_deg), deg_to_rad(Tuning.look_pitch_max_deg))
-	look_intent = look_intent.lerp(curved, 1.0 - exp(-8.0 * delta))
 
 
 func _probe_ground_y() -> float:
@@ -102,15 +100,10 @@ func _probe_ground_y() -> float:
 
 
 func _update_visual(delta: float, flat_vel: Vector3) -> void:
-	# Cosmetic only — lean into the travel direction, in the body's local frame
-	# (the body yaws with look, so tilt rides on top of facing).
-	var local_vel := flat_vel * Basis(Vector3.UP, rotation.y)
-	var frac := local_vel / Tuning.max_move_speed
-	var tilt := deg_to_rad(Tuning.cosmetic_tilt_max_deg)
-	var goal := Vector3(tilt * frac.z, 0.0, -tilt * frac.x)
-	_visual.rotation = _visual.rotation.lerp(goal, 1.0 - exp(-8.0 * delta))
-	# Idle hover bob, fading out with speed so travel stays clean.
+	# The saucer stays FLAT — no travel lean, no bank (user call). Only the
+	# idle hover bob remains, fading out with speed so travel stays clean.
 	_bob_time += delta
-	var bob_scale: float = 1.0 - 0.7 * clampf(frac.length(), 0.0, 1.0)
+	var speed_frac: float = clampf(flat_vel.length() / Tuning.max_move_speed, 0.0, 1.0)
+	var bob_scale: float = 1.0 - 0.7 * speed_frac
 	_visual.position.y = Tuning.hover_bob_amplitude * bob_scale \
 			* sin(TAU * Tuning.hover_bob_hz * _bob_time)

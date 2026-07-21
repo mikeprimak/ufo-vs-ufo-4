@@ -2,6 +2,8 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-20 (playtest feel pass)** Camera NEVER goes below the saucer: look-up tilts the view only (position holds behind-and-above); look-down orbits the camera up and over. No camera roll/bank — horizon stays flat (donor bank removed, `cam_turn_catchup`/`cam_bank_max_deg` dropped). Saucer visual stays FLAT — travel tilt removed, only hover bob remains. Crosshair is drawn at the aim point projected out in front of the nose (aim_dir now derives from facing+pitch, not the camera ray). All user playtest calls.
+
 - **2026-07-20 (1.1r/1.2r)** CONTROL SCHEME PIVOT (user call): omnidirectional-twin-stick + detached reticle REPLACED by standard dual-stick 3D shooter — left stick = move relative to facing, right stick/mouse = look (turns saucer + camera together, facing = aim), follow-behind chase cam (donor lift), center crosshair. Steps 1.1/1.2 revised in place, not rebuilt: hover/terrain-follow/creep/stop-damping and the screen-space lock-detection code all kept.
 - **2026-07-20 (1.1r/1.2r)** Donor `chase_camera.gd` staged to `_lift/` and adapted (was on the old exclusion list): scene-level node + exported target, look-pitch orbits the rig, racer flow-FOV stripped, boost-sell kept behind a null-guard.
 - **2026-07-20 (1.1r/1.2r)** Look pitch clamps −45°/+30° (down for ground targets, up for planes); saucer body yaws only, disc stays level; emissive nose marker added so facing is readable on a symmetric disc.

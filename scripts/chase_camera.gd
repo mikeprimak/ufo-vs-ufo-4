@@ -1,17 +1,16 @@
 extends Camera3D
 ## Follow-behind chase camera, LIFTED/adapted from the racer: sits behind the
-## saucer's facing, swings behind on turns via positional lag, banks gently
-## with the turn, and never lets geometry sit between camera and saucer.
-## Adapted for the arena: scene-level node with an exported target (was a
-## player child); the player's look_pitch orbits the rig up/down; racer
-## flow-FOV stripped. Boost sell (2.1) kept behind a null-guard.
+## saucer's facing — always above it, never below (user call) — and swings
+## behind on turns via positional lag. No roll, ever: the horizon stays flat.
+## Looking DOWN orbits the camera up and over; looking UP tilts the view only,
+## the camera holds its behind-and-above post. Geometry never blocks the shot.
+## Boost sell (2.1) kept behind a null-guard.
 
 @export var target_path: NodePath
 
 var player: CharacterBody3D
 var boost: Node
 
-var _bank := 0.0
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
 
 
@@ -27,7 +26,7 @@ func _ready() -> void:
 	boost = player.get_node_or_null("HeatBoost")
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
-	look_at(_focus(), Vector3.UP)
+	_orient()
 
 
 func _physics_process(delta: float) -> void:
@@ -40,16 +39,18 @@ func _physics_process(delta: float) -> void:
 	var k := 1.0 - exp(-delta / maxf(Tuning.cam_lag, 0.001))
 	global_position = global_position.lerp(_desired_position(), k)
 	_clip_to_geometry()
+	_orient()
 
+
+func _orient() -> void:
 	look_at(_focus(), Vector3.UP)
-	# never fully overhead (gimbal safety)
+	# looking UP doesn't move the camera below the saucer — it tilts the view
+	# instead, so the crosshair still reaches planes at height
+	rotation.x += maxf(player.look_pitch, 0.0)
+	# never fully overhead (gimbal safety); horizon stays flat — no roll
 	var clamp_rad := deg_to_rad(Tuning.cam_pitch_clamp_deg)
 	rotation.x = clampf(rotation.x, -clamp_rad, clamp_rad)
-
-	# camera's own life: gentle bank with the turn, smoothed on turn-catchup time
-	var bank_k := 1.0 - exp(-delta / maxf(Tuning.cam_turn_catchup, 0.001))
-	_bank = lerpf(_bank, -player.look_intent.x * deg_to_rad(Tuning.cam_bank_max_deg), bank_k)
-	rotation.z = _bank
+	rotation.z = 0.0
 
 
 func _focus() -> Vector3:
@@ -79,12 +80,13 @@ func _clip_to_geometry() -> void:
 ## doesn't swoosh across the map to catch up.
 func snap_behind() -> void:
 	global_position = _desired_position()
-	look_at(_focus(), Vector3.UP)
+	_orient()
 
 
 func _desired_position() -> Vector3:
-	# behind the FACING (yaw only), then orbited by the player's look pitch —
-	# pitch up drops the camera to look up, pitch down rises it overhead
+	# behind the FACING (yaw only). Looking DOWN (negative pitch) orbits the
+	# camera up and over the saucer; looking UP leaves the position alone —
+	# the camera stays above-and-behind, never below (user call).
 	var back: Vector3 = player.global_transform.basis.z
 	back.y = 0.0
 	back = back.normalized()
@@ -93,4 +95,5 @@ func _desired_position() -> Vector3:
 	right = right.normalized()
 	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped())
 	var offset: Vector3 = back * dist + Vector3.UP * Tuning.cam_height
-	return player.global_position + offset.rotated(right, player.look_pitch)
+	var orbit_pitch: float = minf(player.look_pitch, 0.0)
+	return player.global_position + offset.rotated(right, orbit_pitch)
