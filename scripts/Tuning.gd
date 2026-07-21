@@ -28,8 +28,9 @@ var cam_clip_min_dist := 2.0             # never pulled closer to the saucer tha
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
 
 # ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
-var look_yaw_speed_deg := 120.0          # full-stick turn rate (NUMBERS.md)
-var look_pitch_speed_deg := 100.0
+var look_yaw_speed_deg := 90.0           # full-stick turn rate (user retune: slower)
+var look_pitch_speed_deg := 60.0
+var look_settle_lerp := 8.0              # /s ease of the turn rate — lower = floatier
 var look_response_exponent := 2.0        # stick curve: small tilt = fine aim
 var mouse_look_deg_per_px := 0.12        # mouse sensitivity (before aim_sensitivity)
 var look_pitch_min_deg := -45.0          # down — ground targets live below you

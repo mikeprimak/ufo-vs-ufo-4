@@ -9,8 +9,9 @@
 | Strafe speed | 24 units/s | slightly under forward |
 | Creep threshold | stick < 0.4 | slow precise creep for grabbing |
 | Acceleration | 80 units/s² | responsive, not instant |
-| Look/turn rate (right stick) | 120°/s | turns camera + UFO together |
-| Look pitch rate / range | 100°/s, −45°…+30° | down = ground targets, up = planes at height; disc stays level |
+| Look/turn rate (right stick) | 90°/s | turns camera + UFO together (retuned from 120 — slower, user call) |
+| Look pitch rate / range | 60°/s, −45°…+30° | down = ground targets, up = planes at height; disc stays level |
+| Look settle smoothing | 8/s | turn rate eases in/out — smooth, no snap (donor settle-lerp) |
 | Look stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
 | Mouse look sensitivity | 0.12°/px | × sensitivity slider |
 | Look sensitivity slider | 0.4×–2.0× | player-facing |
