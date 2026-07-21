@@ -2,6 +2,12 @@
 
 > Log notable decisions here so later sessions don't re-litigate them.
 
+- **2026-07-21 (1.5)** Humans are collision-FREE Node3Ds in a "humans" group — never in "targets", never block bullets or the saucer: grab-targets and shoot-targets stay unmistakable (§4a). Shootable armed humans are the 1.9 shotgunner archetype, not these.
+- **2026-07-21 (1.5)** Dwell model: charge builds on the nearest human inside beam_radius; switching humans hard-resets it, but *slipping off* only decays it (beam_dwell_decay 2.0 charge-s/s) — a wobbly creep line stays forgiving. Next dwell can start while the previous human is still rising, so a creep chains grabs without waiting.
+- **2026-07-21 (1.5)** The voomp is visual-only for now (accelerating 4→30 u/s pull + spin + shrink-to-nothing at the hull, beam flash on completion) — abduction audio waits for 4.2 like everything else. Abducted humans queue_free (no pooling; pool/respawn is 2.3's problem).
+- **2026-07-21 (1.5)** Beam cone is one code-built unshaded transparent mesh staged by scale+alpha (narrow/faint at first sight → wide/bright at full charge) — no lights, no shader (PERFORMANCE.md).
+- **2026-07-21 (1.5)** Auto-heal dials (heal_delay 3.0s, heal_rate 15 hp/s) added to Tuning + NUMBERS now per the step-1.1 note; the system itself is built at 1.6.
+
 - **2026-07-21 (1.4)** Weapons ported SILENT (all SFX stripped from the donor code — audio waits for 4.2 per the 1.2 playtest call). Donor logic otherwise kept verbatim: pooled tracers with segment-raycast, pooled missiles with lazy pursuit + nose-cone retarget.
 - **2026-07-21 (1.4)** Aim assist wired: bullet magnetism (0.15) = launch-time slerp toward the locked — or red-highlighted — target (donor's stickiness-bias structure, new dial); aim-assist magnetism (0.25) slows look/mouse while a target is highlighted. Both in Tuning/NUMBERS already.
 - **2026-07-21 (1.4)** Keyboard/mouse target-switch = MOUSE WHEEL while locked (up = left, down = right), reusing the flick's screen-space pick; stick flick stays the gamepad gesture. (Resolves the 1.3 TBD.)

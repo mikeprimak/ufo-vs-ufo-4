@@ -66,6 +66,9 @@
 |---|---|---|
 | Beam dwell (grab time) | 0.6 s | vulnerable window; short enough for creep-grab pace |
 | Beam range (below) | at hover height | auto when over a grabbable |
+| Beam catch radius | 2.5 u horizontal | nearest human inside this, below the saucer |
+| Dwell slip decay | 2.0 charge-s/s | drifting off decays the charge, no hard reset — forgiving creep |
+| Rise (the pull) | 0.5 s ramp, 4→30 u/s | accelerating vacuum; figure spins + shrinks to nothing at the mouth |
 | Humans carried cap | none (or high) | you can hoard; risk = dropping on wreck |
 | Drop-on-wreck fraction | 50% | wrecked UFO spills half its carried humans |
 
@@ -89,6 +92,7 @@
 
 ## Damage / regen (LIFTED)
 | Max health 100 · explode 1.0s · regen 1.5s · full on regen · auto-heal when not hit | lift |
+| Auto-heal: delay 3.0 s after last hit · rate 15 hp/s | dials staged at 1.5, built at 1.6 |
 
 ## Boost + shield (LIFTED, shared heat gauge)
 | Boost 1.6× · heat gain 40/s · cool 25/s · overheat 100 → 1.5s stall · shield drains same gauge | lift |

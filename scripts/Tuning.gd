@@ -92,6 +92,9 @@ var missile_retarget_interval := 0.25    # s between cone scans (perf: not per-f
 
 # ---- Tractor beam / abduction (the signature verb — automatic, no button) ----
 var beam_dwell := 0.6                    # s hovering over a human before the grab; vulnerable window
+var beam_radius := 2.5                   # horizontal catch radius under the saucer, units
+var beam_dwell_decay := 2.0              # charge-seconds lost per s when you slip off — forgiving creep
+var beam_rise_time := 0.5                # s ramp of the pull — human accelerates up, voomp at the mouth
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
 var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans
 
@@ -126,6 +129,8 @@ var shield_radius := 2.2
 var max_health := 100.0
 var crash_anim_time := 1.0               # explosion moment before regen countdown
 var regen_downtime := 1.5                # fast + continuous, no fade-to-black
+var heal_delay := 3.0                    # s without damage before auto-heal starts (built at 1.6)
+var heal_rate := 15.0                    # hp/s once healing
 var weapon_hit_speed_penalty := 0.12     # decaying penalty SHAPE lifted; re-decide the
 var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 caveat)
 

@@ -1,10 +1,11 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
 [ext_resource type="Script" path="res://scripts/aim_hud.gd" id="3_hud"]
 [ext_resource type="Script" path="res://scripts/machine_gun.gd" id="4_gun"]
 [ext_resource type="Script" path="res://scripts/missile_launcher.gd" id="5_msl"]
+[ext_resource type="Script" path="res://scripts/tractor_beam.gd" id="6_beam"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -136,8 +137,18 @@ offset_right = 160.0
 offset_bottom = -13.0
 grow_vertical = 0
 
+[node name="CarriedLabel" type="Label" parent="AimSystem/UI"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 35.0
+
 [node name="MachineGun" type="Node" parent="."]
 script = ExtResource("4_gun")
 
 [node name="MissileLauncher" type="Node" parent="."]
 script = ExtResource("5_msl")
+
+[node name="TractorBeam" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+script = ExtResource("6_beam")
