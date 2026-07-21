@@ -4,13 +4,17 @@
 
 ## This session (2026-07-21, seventh sitting) — control retune, then STEP 2.2 BUILT
 
-### Step 2.2 — weapon crates + arena boundaries (BUILT, awaiting playtest)
+### Step 2.2 — weapon crates + arena boundaries — BUILT + PLAYTESTED + APPROVED (`step-2.2-pickups`)
 - **`weapon_pickup.gd`** (donor `ammo_pickup.gd`, renamed — the gun has no ammo now, so a crate is a WEAPON): orange spinning/bobbing pillar, 5u grab sphere, +2 missiles, blinks out and returns after 6s. Player-only. Silent (audio 4.2).
 - **`pickup_field.gd`** places crates from an exported `Array[Vector2]` of XZ points, raycast down so they float 6u above whatever ground is under them — data-driven, never hand-placed; the same point list feeds the 3.1 arena builder.
 - **`arena_bounds.gd`** — donor's dwell-then-relocate PATTERN on new geometry: a flat XZ circle (`arena_radius` 220; test scenes override). Out of bounds → flashing TURN BACK for `oob_grace` 8s (playtest retune, was 0.5) → set back on the rim you left from (12u inset), facing untouched, rolling at 25% speed. No visible wall, no ceiling.
 - **`missile_start_count` 3 → 0** — you spawn with the gun and nothing else, so the first crate is a real event. This completes the one-shoot-button model below.
 - Crates + bounds also added to `tests/ground_test.tscn` (the full MVP mix). New `tests/pickup_test.tscn` is now the main scene.
 - Verified in headless with a throwaway harness (deleted): 0→2 missiles on pickup, crate returns at 6s, out-of-bounds relocated to 98u inside a 110u test arena. Smoke test exit 0 on pickup_test, ground_test, boost_test.
+
+### PLAYTEST VERDICT (end of session): 2.1 + 2.2 both PASS
+User ran both test passes under the new control scheme: **"both tests pass."** One retune only — `oob_grace` 0.5s → **8.0s** (half a second was a yank; 8s is a warning you can act on, and the relocate becomes the consequence of ignoring it). Tagged `step-2.1-boost` and `step-2.2-pickups`.
+- No complaint about the one-shoot-button model, the auto weapon switch, the gun's energy cost, or the overheat stall locking the gun — all three stand as built.
 
 ### Control + weapon model retune (user call, applied first)
 Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
@@ -44,8 +48,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **The question worth answering:** with missiles scarce, does the gun-plus-crate rhythm hold up against a tank in `tests/ground_test.tscn` (crates are in there too)? Dial `missile_crate_refill` (2) / `pickup_respawn_s` (6) / `missile_cap` (6).
 
 ## Next session
-1. **Playtest 2.1 + 2.2 together** (the retuned control scheme is the bigger unknown). Tag `step-2.1-boost` and `step-2.2-pickups` on approval.
-2. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
+1. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
 
 ## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
@@ -57,7 +60,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **Phase 2, steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT — both awaiting playtest**, under the retuned one-shoot-button control scheme. `tests/pickup_test.tscn` is the main scene. Tag `step-2.1-boost` / `step-2.2-pickups` on approval.
+- **Phase 2: steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT + PLAYTESTED + APPROVED**, tagged `step-2.1-boost` / `step-2.2-pickups`, under the retuned one-shoot-button control scheme. `tests/pickup_test.tscn` is the main scene. **Next up: step 2.3 (human pool + respawn + scoring).**
 - **✅ PHASE 1 COMPLETE — MVP MILESTONE. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (tagged through `step-1.9-ground`). `tests/ground_test.tscn` = the full MVP mix. Headless smoke test exit 0.
 - 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.
