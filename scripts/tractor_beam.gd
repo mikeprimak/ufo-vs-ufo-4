@@ -49,6 +49,7 @@ func _ready() -> void:
 	add_child(_cone)
 	_update_label()
 	get_node("../Health").died.connect(_on_died)
+	GameState.register(player)  # show every saucer on the scoreboard from t=0
 
 
 func _physics_process(delta: float) -> void:
@@ -92,6 +93,7 @@ func _on_human_abducted() -> void:
 	carried += 1
 	_pulse = 1.0
 	_update_label()
+	GameState.record_abduction(player)  # pool -1, this saucer's score +1
 	human_carried.emit(carried)
 
 
@@ -103,6 +105,7 @@ func _on_died() -> void:
 	if dropped <= 0:
 		return
 	carried -= dropped
+	GameState.record_drop(player, dropped)  # spilled off this saucer's score, back into the pool
 	_update_label()
 	for i in dropped:
 		var human: Node3D = HUMAN_SCENE.instantiate()

@@ -76,7 +76,8 @@
 ## Win / scoring
 | Value | Start | Notes |
 |---|---|---|
-| Humans in pool (Earth) | 40 | tune per arena |
+| Humans in pool (Earth) | 40 | whole-match shared reserve; tune per arena |
+| Humans on field at once | 16 | field cap; the rest are reserve the respawn trickles in |
 | Human respawn | slow (1 per 4s) | keeps pool from starving before timer |
 | Match timer | 180 s | backstop; match usually ends on pool-empty |
 | Win | most abducted at end | pool-empty OR timer |

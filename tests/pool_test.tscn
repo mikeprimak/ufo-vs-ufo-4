@@ -1,0 +1,58 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://tests/pool_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
+[ext_resource type="Script" path="res://scripts/human_spawner.gd" id="5_spawner"]
+[ext_resource type="Script" path="res://scripts/pickup_field.gd" id="6_field"]
+[ext_resource type="Script" path="res://scripts/arena_bounds.gd" id="7_bounds"]
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(600, 1, 600)
+
+[sub_resource type="StandardMaterial3D" id="ground_mat"]
+albedo_color = Color(0.22, 0.32, 0.24, 1)
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(600, 1, 600)
+
+[node name="PoolTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+surface_material_override/0 = SubResource("ground_mat")
+
+[node name="MissileCrates" type="Node3D" parent="."]
+script = ExtResource("6_field")
+points = Array[Vector2]([Vector2(0, -30), Vector2(45, 25), Vector2(-45, 25), Vector2(60, -55), Vector2(-60, -50)])
+kind = "missile"
+
+[node name="HumanSpawner" type="Node3D" parent="."]
+script = ExtResource("5_spawner")
+spawn_radius = 60.0
+
+[node name="RivalUFO" parent="." instance=ExtResource("4_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 9, -25)
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)
+shadow_enabled = false
+
+[node name="PlayerUFO" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 30)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("../PlayerUFO")
+
+[node name="ArenaBounds" type="Node" parent="."]
+script = ExtResource("7_bounds")
+player_path = NodePath("../PlayerUFO")

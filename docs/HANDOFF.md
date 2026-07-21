@@ -2,7 +2,20 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-21, close-out) — ROLLED BACK to `a38d015`
+## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEP 2.3 BUILT (awaiting playtest)
+
+**Step 2.3 — human pool + respawn + scoring — BUILT, headless-clean, NOT yet playtested.**
+- **`GameState.gd`** is now the pool + score authority (was a stub). `humans_remaining` = the shared depleting pool (grabbable-on-field + unspawned reserve, excludes carried); `record_abduction` drains it by one and lifts the abductor's score; `record_drop` refunds a wreck's spill and drops its score. `changed` signal drives the HUD. Match END/timer is 2.4 — 2.3 only keeps books.
+- **`human_spawner.gd`** (new) scatters humans from the pool (uniform disc scatter, ray-snapped, NOT hand-placed), fills the field to `human_field_cap` (16) up front, then trickles one per `human_respawn_interval` (4s) while the pool has reserve. Initial fill is deferred (scene still building children in `_ready`).
+- **`tractor_beam.gd`** now reports abduct/drop to GameState and registers each saucer (so YOU/RIVAL show from t=0). **`human.gd`** joins a new `human` group (materialized count) alongside `humans` (grabbable).
+- **Scoreboard HUD**: `ScoreLabel` (top-right) in `player_ufo.tscn`, `scoreboard.gd` — `POOL n / YOU n / RIVAL n`, repaint-on-change.
+- **New tunable** `human_field_cap` (16) in Tuning + NUMBERS.md. New main scene **`tests/pool_test.tscn`** (compact 80u arena, spawner + one rival + crates). Legacy scenes (pickup_test/ground_test) untouched and still exit 0 (no spawner → no pool line, scores still tally).
+- **Verified:** throwaway harness confirmed the accounting (pool 40 → field 16; 2 abducts → pool 38/score 2; drop 1 → pool 39/score 1), deleted after. Headless smoke exit 0 on pool_test, ground_test, pickup_test.
+- **NOT committed / not tagged yet** — pending user playtest verdict (see "Step 2.3 — how to playtest" below). Once approved: commit + tag `step-2.3-pool`.
+
+---
+
+## Superseded banner (2026-07-21, close-out) — ROLLED BACK to `a38d015`
 **The branch was deliberately reset to commit `a38d015` (this "STEP 2.2 BUILT" state below). Two later sessions were reverted and are NOT in the tree:**
 - `bc12437` **Soft lock** (buttonless targeting + "lock no longer changes movement") — this introduced the **big center reticle circle**. The user disliked it and asked for the state *before* it.
 - An **eighth-sitting combat build** (weapon data-packages, giant lasers, full soft-lock assist stack) built entirely in an assistant session — never committed; reverted with the above.
@@ -66,8 +79,16 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **The boundary:** fly ~110u out in any direction (small test arena). TURN BACK flashes and you have 8s to turn around yourself; ignore it and you're set back inside the rim — same facing, still moving.
 - **The question worth answering:** with missiles scarce, does the gun-plus-crate rhythm hold up against a tank in `tests/ground_test.tscn` (crates are in there too)? Dial `missile_crate_refill` (2) / `pickup_respawn_s` (6) / `missile_cap` (6).
 
+## Step 2.3 — how to playtest (main scene tests/pool_test.tscn)
+- **The HUD (top-right):** `POOL` is the shared reserve everyone draws from; `YOU` and `RIVAL 1` are current CATCH counts. No humans are hand-placed — the spawner scatters 16 across the arena and trickles replacements.
+- **Drain the pool:** creep-grab a run of humans. Each *voomp* ticks POOL down and YOU up. Watch a fresh human fade in every ~4s — the field shouldn't feel starved while the pool is deep.
+- **The race:** the rival hunts the SAME pool. Let it grab a few and its RIVAL score climbs off the same reserve — beating it to clusters is now the point.
+- **Steal it back:** grab a missile crate (orange pillars), wreck the rival while it's carrying. Half its catch spills onto the field → POOL jumps back up and RIVAL's score drops. Re-hoover the spill onto your own tally.
+- **The question worth answering:** does contesting a *depleting* pool (vs the old endless humans) make grabs feel like they matter? Is 16-on-field the right crowd density, and is the 4s trickle too fast/slow? Dials: `human_pool_size` (40) / `human_field_cap` (16) / `human_respawn_interval` (4).
+- NOTE: the match does NOT end yet — pool-empty/timer + win declaration is 2.4. If you drain it to 0 the field just goes quiet.
+
 ## Next session
-1. **Step 2.3 — human pool + respawn + scoring:** shared depleting pool, slow respawn, per-combatant abduction counts. This is what makes the rival's grabs actually cost you something.
+1. **Step 2.4 — win condition (Option 1 + timer):** match ends on pool-empty OR `match_time` (180s); most-carried wins. The pool/score bookkeeping is already live in GameState (2.3) — 2.4 adds the end-trigger, the timer HUD, and the win/results readout. Steal/drop is already fully wired.
 
 ## Previous session (2026-07-21, fifth sitting) — summary
 - **1.7 approved → 1.8 built, fixed per playtest, approved (`step-1.8-rival`) → 1.9 ground forces built** (tanks + shotgunners + planes, details in DECISIONS).
@@ -79,7 +100,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 - **`tests/dummy_saucer.gd/.tscn`** — rammable hover dummy = the 1.8 rival's physical skeleton; first reuse of the Health component (wreck/regen/targets contract worked unchanged).
 
 ## Current position
-- **Phase 2: steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT + PLAYTESTED + APPROVED**, tagged `step-2.1-boost` / `step-2.2-pickups`, under the retuned one-shoot-button control scheme. `tests/pickup_test.tscn` is the main scene. **Next up: step 2.3 (human pool + respawn + scoring).**
+- **Phase 2: steps 2.1 (boost + shield) and 2.2 (crates + boundaries) BUILT + PLAYTESTED + APPROVED**, tagged `step-2.1-boost` / `step-2.2-pickups`, under the retuned one-shoot-button control scheme. **Step 2.3 (pool + respawn + scoring) is now BUILT — see the top banner; `tests/pool_test.tscn` is the main scene. Next up: step 2.4 (win condition).**
 - **✅ PHASE 1 COMPLETE — MVP MILESTONE. Steps 1.1–1.9 ALL BUILT + PLAYTESTED + APPROVED** (tagged through `step-1.9-ground`). `tests/ground_test.tscn` = the full MVP mix. Headless smoke test exit 0.
 - 1.9 pieces: `scripts/tank.gd` + `tank_shell.gd` (turret slew + slow dodgeable shells, dead = scorched wreck), `scripts/shotgunner.gd` (extends human.gd — grab OR shoot), `scripts/plane.gd` (parked → rise → strafing passes, reuses RivalGun), scenes under `scenes/ground/`.
 - Donor code staged in `_lift/` (gitignored). Port per `docs/LIFT_MAP.md` — read it before touching any lifted file.

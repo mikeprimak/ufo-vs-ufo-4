@@ -28,7 +28,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	add_to_group("humans")
+	add_to_group("humans")   # grabbable subset — dropped while abducting/falling
+	add_to_group("human")    # materialized (present in the world) — for the pool spawner's field count
 
 
 ## The beam feeds the dwell fraction while this human is under it; the shiver

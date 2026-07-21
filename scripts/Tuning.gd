@@ -99,7 +99,8 @@ var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on
 var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans
 
 # ---- Win / scoring ----
-var human_pool_size := 40                # Earth start; tune per arena
+var human_pool_size := 40                # Earth start; the whole match's shared reserve; tune per arena
+var human_field_cap := 16                # max humans ON the field at once — the rest are reserve the respawn trickles in
 var human_respawn_interval := 4.0        # s per respawned human — pool shouldn't starve early
 var match_time := 180.0                  # s backstop; match usually ends on pool-empty
 
