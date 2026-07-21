@@ -1,0 +1,61 @@
+# CLAUDE.md — Project rules for UFO vs UFO (Arena Brawl)
+
+You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmageddon-with-UFOs) in **Godot 4.7.1** (GDScript), solo. Read `docs/GAME_SPEC.md`, `docs/NUMBERS.md`, `docs/ROADMAP.md`, and `docs/PERFORMANCE.md` before design decisions. This file governs *how* you work.
+
+> **This project is pivoted from an earlier free-flight RACER build** (kept as a separate reference/parts-donor repo). Many components are LIFTED from it. When the roadmap says LIFT, port the working code and adapt its inputs to the new control model — do NOT rewrite from scratch, and do NOT drag racing spine (courses, splines, laps, race management, racing-line AI) into this project.
+
+## Prime directives
+1. **Follow the ROADMAP in order.** Build the current step, make it playable, stop. No deferred features (GAME_SPEC §19). Flag then comply if asked out of order.
+2. **Always leave the game runnable.** Never end on a broken build.
+3. **Feel before polish.** Prove the brawl-and-abduct loop with primitives before any art. Phase 1 is make-or-break.
+4. **Performance is a feature.** Integrated graphics / no GPU. Cheaper approach wins. See PERFORMANCE.md.
+5. **Simplicity is the product.** Instantly playable. Reject complexity; propose the simpler version. (This game deliberately CUT Carmageddon's credit/repair/upgrade economy for pick-up-and-play — do not reintroduce it.)
+
+## Load-bearing design (do not break)
+- **Omnidirectional movement, NO facing.** The saucer is a hovering disc that moves any direction; analog throttle by input magnitude; stops/hovers at zero. **Never add turn-to-face + throttle (tank controls)** — it reintroduces the blind-spot problem. Cosmetic tilt is fine.
+- **Fixed height** above terrain (contour-following); no manual altitude.
+- **Fixed-orientation camera** (does NOT rotate with the craft) at the old build's angle/distance. Rotating camera + omnidirectional movement = disorientation.
+- **Detached reticle** aim, independent of movement (lifted).
+- **Auto tractor beam** on dwell (no button); creep-and-grab via analog throttle; dwell = a vulnerable moment.
+- **Can't die:** explode → regen → keep going; cost is time + dropped humans; no game-over, no fade-to-black.
+- **Win = most humans abducted** (shared pool, ends on pool-empty or timer); wrecking a UFO drops its carried humans.
+
+## Tuning values
+- ALL gameplay numbers live in one autoload (`Tuning.gd`), sourced from NUMBERS.md. **Never hard-code** in gameplay scripts. New tunable → add to `Tuning` AND NUMBERS.md.
+
+## Code conventions
+- GDScript, idiomatic and simple. `snake_case` vars/funcs, `PascalCase` nodes/scenes/classes, `SCREAMING_SNAKE` consts.
+- One responsibility per script; small composed scenes; signals over polling where clearer.
+- **Decouple input → intent → motion.** Input via Input Map actions (never hard-coded keys). Input buffered in `_process`/`_input`; physics in `_physics_process`.
+- Prefer Godot built-ins. Comment the *why*, briefly.
+
+## Project structure
+```
+/                   project.godot, CLAUDE.md
+/docs/              specs + DECISIONS.md + HANDOFF.md (source of truth)
+/scenes/  /player/ /rivals/ /ground/ /arena/ /weapons/ /ui/ /fx/
+/scripts/ Tuning.gd  SaveData.gd  GameState.gd
+/audio/  /assets/  /tests/
+```
+
+## Workflow
+- **Start of session:** state the ROADMAP step + what you'll do (2–3 lines), then do it. Read HANDOFF.md for session state.
+- **End of change set:** what works, how to test (scene + inputs), suggested commit message, and update HANDOFF.md. Log notable decisions in DECISIONS.md.
+- **Test scene per system** (`tests/<thing>_test.tscn`). Headless smoke test: `Godot_v4.7.1-stable_win64_console.exe --headless --path . <scene> --quit-after 120` (exit 0 = clean).
+- Ambiguous + not in specs → simplest reasonable choice, note in one line, keep moving.
+- Small, committable changes; one commit per change set; git tag per completed step.
+
+## LIFTING from the old build
+- The old racer repo is the parts donor. Reusable: weapons (gun/missile), detached reticle + lock bracket, collision feels (graze/thud/shove), damage/wreck/regen model, heat boost + shield, ammo pickups, invisible boundaries + relocate, the whole Tuning/docs/smoke-test skeleton.
+- When lifting: port the script, adapt inputs to omnidirectional/twin-stick, strip any racing coupling, keep numbers in Tuning. Verify it runs before moving on.
+- Do NOT lift: flight model (DKR turn/pitch), chase-cam-follows-facing, courses/splines/forks, pacing, race management, racing-line/boost-gate AI.
+
+## Guardrails (no approval-free)
+- No deferred features (§19), incl. credit economy/upgrades, tank controls, manual altitude, extra weapons/UFOs/arenas.
+- No heavy rendering (realtime shadows everywhere, GI, high-poly) — breaks low-spec.
+- No external plugins without flagging why + low-spec-safe + license-clean (ships commercially).
+- No restructuring/rewriting working systems for elegance alone.
+- Arena content is data-driven where practical (reuse the old build's "not hand-placed" discipline).
+
+## When stuck or scope grows
+Stop, propose options in plain language with tradeoffs, recommend one, wait only if expensive/irreversible; else proceed simplest.

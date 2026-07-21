@@ -1,0 +1,12 @@
+.godot/
+/android/
+/build/
+*.translation
+export.cfg
+export_presets.cfg
+/exports/
+.DS_Store
+Thumbs.db
+*.tmp
+_lift/
+ufo-arena-docs.zip
