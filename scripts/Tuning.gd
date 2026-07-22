@@ -36,8 +36,9 @@ var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry
 var cam_clip_min_dist := 2.0             # never pulled closer to the saucer than this
 var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
-var cam_beam_dip_deg := 22.0             # extra orbit-up while the beam is engaged, so the
-var cam_beam_blend := 3.0                # human under you stays in frame; /s ease in/out
+var cam_beam_zoom_out := 0.35            # +35% pullback while the beam is engaged, so the human
+var cam_beam_blend := 3.0                # under you comes into frame WITHOUT tilting the camera
+                                         # (zoom only keeps the player's aim/perspective steady — user call)
 
 # ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
 var look_yaw_speed_deg := 90.0           # full-stick turn rate (user retune: slower)
@@ -199,6 +200,10 @@ var ram_min_speed_frac := 0.35           # below this fraction of max speed, con
 var ram_reaction_frac := 0.5             # rammer's share of the knockback (equal mass v1)
 var knockback_decay := 3.0               # /s exponential decay of shove velocity
 var missile_stagger := 6.0               # units/s impulse on missile hit — never control loss
+
+# ---- DEV toggles (not shipped; convenience for playtesting) ----
+var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
+var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
 
 # ---- Pickups (LIFTED) ----
 var infinite_ammo := false               # DEV toggle

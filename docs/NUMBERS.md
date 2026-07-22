@@ -50,7 +50,7 @@
 | Position | always above + behind, never below | look-up tilts the view; look-down orbits the camera up over |
 | Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
 | Locked framing | frames player + target | Zelda-style |
-| Beam dip | 22° orbit-up while beaming, blend 3/s | playtest call — the human under you was off the bottom of the frame |
+| Beam zoom-out | +35% pullback while beaming, blend 3/s | user call — zoom only (no camera tilt) frames the human without throwing off aim/perspective |
 | Combat zoom-out | up to +15% | dense action |
 
 ## Aim / weapons — nose-aim + assist

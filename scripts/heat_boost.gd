@@ -33,7 +33,9 @@ func _physics_process(delta: float) -> void:
 		boosting = _boost_intent and not player.is_wrecked()
 
 	_ext_heat_hold = maxf(_ext_heat_hold - delta, 0.0)
-	if boosting:
+	if Tuning.dev_unlimited_energy:  # DEV: never heat up — boost/shield/gun are free
+		heat = 0.0
+	elif boosting:
 		heat += Tuning.heat_gain_per_s * delta
 		if heat >= Tuning.overheat_threshold:
 			_overheat()
@@ -70,6 +72,8 @@ func cam_sell() -> float:
 ## overheat when it maxes out. Cooling pauses briefly so the stated drain
 ## rate is what the player actually pays.
 func add_heat(amount: float) -> void:
+	if Tuning.dev_unlimited_energy:  # DEV: shield/gun cost nothing
+		return
 	_ext_heat_hold = 0.1
 	heat += amount
 	if heat >= Tuning.overheat_threshold:

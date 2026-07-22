@@ -131,9 +131,12 @@ func _desired_position() -> Vector3:
 	var right: Vector3 = player.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
+	# beam framing (user call): while beaming, pull the camera BACK only — a
+	# zoom-out brings the human under the saucer into frame without tilting the
+	# view, so the player's aim/perspective stays put (no camera pitch swing)
 	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped()) \
-			* (1.0 + Tuning.combat_zoom_out * _lock_blend)
+			* (1.0 + Tuning.combat_zoom_out * _lock_blend) \
+			* (1.0 + Tuning.cam_beam_zoom_out * _beam_blend)
 	var offset: Vector3 = back * dist + Vector3.UP * Tuning.cam_height
-	var orbit_pitch: float = minf(player.look_pitch, 0.0) \
-			- deg_to_rad(Tuning.cam_beam_dip_deg) * _beam_blend
+	var orbit_pitch: float = minf(player.look_pitch, 0.0)
 	return player.global_position + offset.rotated(right, orbit_pitch)

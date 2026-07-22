@@ -37,6 +37,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Tuning.dev_no_bounds:  # DEV: turn-back zones off — fly anywhere, no relocate
+		_label.visible = false
+		return
+
 	if _relocate_left > 0.0:  # rolling re-start: banner up while speed ramps
 		_relocate_left -= delta
 		if _relocate_left <= 0.0:
