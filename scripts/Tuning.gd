@@ -51,15 +51,15 @@ var look_pitch_max_deg := 30.0           # up — planes rise to your height
 var aim_sensitivity := 1.0               # player-facing multiplier (settings)
 var aim_sensitivity_min := 0.4
 var aim_sensitivity_max := 2.0
-var aim_line_length := 120.0             # units; shot/aim reach (gun range)
+var aim_line_length := 300.0             # units; shot/aim reach (gun range) — matches lock-on reach
 
 # ---- Target highlight + lock-on (Zelda-style — the combat core) ----
-var highlight_range := 80.0              # targetable goes red near the crosshair inside this
-var highlight_cone_deg := 35.0           # how "near the crosshair" counts, off facing
+var highlight_range := 300.0             # max 3D distance a target can be locked from
+var lock_circle_frac := 0.125            # reticle lock-circle radius as a fraction of viewport height; targets whose SCREEN position falls inside it turn red = lockable (direction-aware — behind you can't lock)
 var bracket_tighten_time := 0.15         # highlight bracket animation
 var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate
 var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked
-var lock_break_range := 140.0            # target too far -> auto-release
+var lock_break_range := 450.0            # target too far -> auto-release
 var lock_switch_flick := 0.6             # stick magnitude that counts as a switch flick
 var lock_switch_rearm := 0.35            # stick must settle below this before the next flick
 var lock_switch_dir_dot := 0.5           # candidate must sit roughly in the flick direction
@@ -86,13 +86,13 @@ var gun_heat_per_shot := 1.2             # the gun's "ammo" IS the energy gauge 
 var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
-var missile_lifetime := 5.0
+var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carries to lock-on range
 var missile_start_count := 0             # pickup weapon: you start with the gun and nothing else
 var missile_crate_refill := 2
 var missile_cap := 6
 var missile_cooldown := 0.6
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
-var missile_retarget_range := 150.0
+var missile_retarget_range := 300.0
 var missile_retarget_bias := 0.7         # new target must be this fraction of current dist
 var missile_retarget_interval := 0.25    # s between cone scans (perf: not per-frame)
 

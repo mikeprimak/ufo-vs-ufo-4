@@ -7,4 +7,4 @@ func _ready() -> void:
 	print("[lockon_test] ready — aim near a red-bracketed dummy, RB/Q locks ",
 			"(gold bracket). Locked: left stick fwd/back = close/retreat, ",
 			"left/right = orbit; right-stick flick = switch target; RB/Q again ",
-			"= release; flying past 140u breaks the lock. One dummy patrols.")
+			"= release; flying past lock_break_range breaks the lock. One dummy patrols.")

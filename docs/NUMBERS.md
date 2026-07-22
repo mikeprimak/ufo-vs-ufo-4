@@ -29,15 +29,15 @@
 ## Lock-on (Zelda-style — combat core)
 | Value | Start | Notes |
 |---|---|---|
-| Highlight range | 80 units | targetable goes red near crosshair when this close |
-| Highlight cone | 35° off facing | how "near the crosshair" to highlight |
+| Highlight range | 300 units | max 3D distance a target can be locked from |
+| Lock circle (reticle) | radius 0.125 × viewport height | the on-screen lock zone — a target whose SCREEN position falls inside the reticle circle turns red = lockable; direction-aware, so nothing behind you can lock |
 | Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
-| Lock acquire | instant on RB | generous — key dial for "lots of kills" |
+| Lock acquire | instant on RB, in-circle only | locks the red-highlighted target; nothing in the circle → no lock |
 | Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
 | Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
 | Target-switch (kb/mouse) | mouse wheel while locked | up = left, down = right; same screen-space pick |
 | Auto-face rate when locked | 180°/s | snappy but not instant; includes aim pitch |
-| Lock break range | 140 units | target too far → auto-release (also on target death) |
+| Lock break range | 450 units | target too far → auto-release (also on target death) |
 | Orbit linear cap | = strafe speed (16 u/s) | far targets orbit slower — no slingshot |
 | Locked camera | +15% pullback (combat zoom-out), focus 30% toward target, blend 4/s | frames both, Zelda-style |
 
@@ -60,8 +60,8 @@
 | Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
 | Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
 | No-lock assist (DEV `dev_no_lock_on`) | slow 0.55 · bullet 0.45 · missile point-and-shoot | stronger profile when lock-on is OFF — manual right-stick aim carries combat, so friction + bullet-bend are turned up and missiles home the crosshair target |
-| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
-| Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
+| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 300 (matches lock-on) · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
+| Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · 3/+2/cap6 · cd 0.6s | lift |
 
 ## Tractor beam / abduction
 | Value | Start | Notes |

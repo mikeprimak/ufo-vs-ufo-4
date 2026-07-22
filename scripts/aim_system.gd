@@ -94,13 +94,12 @@ func _process(delta: float) -> void:
 	_update_highlight(delta)
 
 
-## LB with nothing highlighted still tries the nearest target in range —
-## acquisition stays generous (GAME_SPEC §6a).
+## LB locks whatever is currently inside the reticle circle (red-highlighted).
+## Nothing in the circle -> nothing to lock: acquisition is direction-aware, so
+## a target behind you can't be snapped to (GAME_SPEC §6a).
 func _acquire() -> void:
 	var t := highlighted_target
-	if t == null:
-		t = _nearest_target(Tuning.highlight_range)
-	if t != null:
+	if is_instance_valid(t):
 		locked_target = t
 		lock_time = 0.0
 		target_screen = camera.unproject_position(t.global_position)
@@ -109,20 +108,6 @@ func _acquire() -> void:
 func _release() -> void:
 	locked_target = null
 	lock_time = 0.0
-
-
-func _nearest_target(within: float) -> Node3D:
-	var best: Node3D = null
-	var best_d := INF
-	for t in get_tree().get_nodes_in_group("targets"):
-		var t3 := t as Node3D
-		if t3 == null or t3 == player:
-			continue
-		var d := player.global_position.distance_to(t3.global_position)
-		if d < best_d and d <= within:
-			best = t3
-			best_d = d
-	return best
 
 
 ## Right stick while locked = switch targets: flick toward the next one.
@@ -164,24 +149,23 @@ func _switch_toward(flick: Vector2) -> void:
 
 
 func _update_highlight(delta: float) -> void:
-	# gate: in range + inside the facing cone + on screen; rank: nearest the
-	# crosshair in screen space (the lifted screen-space idea — what LOOKS
-	# closest to your sights highlights, regardless of depth)
+	# gate: in range + on screen + SCREEN position inside the reticle lock-circle;
+	# rank: nearest the center dot in screen space. The circle IS the lock area —
+	# what falls inside your sights highlights, so a target behind you can't lock.
 	var best: Node3D = null
 	var best_d := INF
-	var cone_cos := cos(deg_to_rad(Tuning.highlight_cone_deg))
+	var lock_radius := get_viewport().get_visible_rect().size.y * Tuning.lock_circle_frac
 	for t in get_tree().get_nodes_in_group("targets"):
 		var t3 := t as Node3D
 		# entities join "targets" so one contract serves player and AI — never target self
 		if t3 == null or t3 == player or camera.is_position_behind(t3.global_position):
 			continue
-		var to_t := t3.global_position - player.global_position
-		var dist := to_t.length()
+		var dist := player.global_position.distance_to(t3.global_position)
 		if dist > Tuning.highlight_range or dist < 0.01:
 			continue
-		if to_t.dot(aim_dir) / dist < cone_cos:  # outside the facing cone
-			continue
 		var d := camera.unproject_position(t3.global_position).distance_to(reticle_pos)
+		if d > lock_radius:  # outside the reticle circle
+			continue
 		if d < best_d:
 			best = t3
 			best_d = d
