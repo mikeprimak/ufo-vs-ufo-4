@@ -2,6 +2,11 @@
 
 > Read me first each session. Update at the end of every change set.
 
+## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
+- `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
+- `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
+- Also this sitting: abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35) replaced `cam_beam_dip_deg`. User tested all three: good. Committed `f4f6921`.
+
 ## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEPS 2.3 + 2.4 BUILT (awaiting playtest)
 
 **Step 2.4 — win condition (Option 1 + timer) — BUILT, headless-clean, NOT yet playtested.** (2.3 below is committed as `4345a2a`, untagged pending playtest.)
