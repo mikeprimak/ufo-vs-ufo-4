@@ -59,6 +59,7 @@
 | Aim = facing | yes | fire where you look; center crosshair |
 | Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
 | Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
+| No-lock assist (DEV `dev_no_lock_on`) | slow 0.55 · bullet 0.45 · missile point-and-shoot | stronger profile when lock-on is OFF — manual right-stick aim carries combat, so friction + bullet-bend are turned up and missiles home the crosshair target |
 | Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 220 u/s · range 120 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
 | Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 5s · 3/+2/cap6 · cd 0.6s | lift |
 

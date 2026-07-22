@@ -186,10 +186,13 @@ func _apply_look(delta: float) -> void:
 		curved = _look_stick.normalized() \
 				* pow(_look_stick.length(), Tuning.look_response_exponent)
 	# aim-assist magnetism (1.4): the look slows while a target is under your
-	# sights, so the crosshair "sticks" as it sweeps across — generous free-fire
+	# sights, so the crosshair "sticks" as it sweeps across — generous free-fire.
+	# In dev_no_lock_on mode the friction is stronger — manual aim is the only aim.
 	var assist := 1.0
 	if is_instance_valid(_aim.highlighted_target):
-		assist = 1.0 - Tuning.aim_assist_magnetism
+		var magnet: float = Tuning.assist_no_lock_slow if Tuning.dev_no_lock_on \
+				else Tuning.aim_assist_magnetism
+		assist = 1.0 - magnet
 	# settle-lerp on the turn RATE (donor trick, applied to look): the turn
 	# eases up to speed and eases to rest — smooth, controllable, no snap
 	var desired := Vector2(curved.x * Tuning.look_yaw_speed_deg,

@@ -69,6 +69,11 @@ var cam_lock_blend := 4.0                # /s ease in/out of the locked framing
 # ---- Aim assist (layered so free-fire AND locked-fire feel deadly) ----
 var aim_assist_magnetism := 0.25         # look slows over targets (1.4)
 var bullet_magnetism := 0.15             # near-misses curve slightly toward the target (1.4)
+# Stronger "great QoL" profile used ONLY in dev_no_lock_on mode (manual aim, no
+# Z-target) — the assist has to carry the whole combat feel by itself here.
+var assist_no_lock_slow := 0.55          # reticle sweeps a target at ~45% speed (sticky-aim friction)
+var assist_no_lock_bullet := 0.45        # shots bend generously toward the crosshair target
+var assist_no_lock_missile := true       # missiles lock the crosshair-highlighted target (point-and-shoot)
 
 # ---- Machine gun (LIFTED; the DEFAULT weapon — never runs out) ----
 var gun_damage := 2.0                    # low — reward sustained tracking
@@ -204,6 +209,7 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
 var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
+var dev_no_lock_on := false              # true = NO lock-on; aim is pure manual right-stick + strong aim assist
 
 # ---- Pickups (LIFTED) ----
 var infinite_ammo := false               # DEV toggle

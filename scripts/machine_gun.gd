@@ -92,7 +92,11 @@ func _fire() -> void:
 	if is_instance_valid(mark):
 		var to_target: Vector3 = \
 				(mark.global_position - player.global_position).normalized()
-		dir = dir.slerp(to_target, Tuning.bullet_magnetism)
+		# dev_no_lock_on leans on a stronger bend — with no Z-target, magnetism
+		# is what makes a hosed stream reliably connect on a moving saucer
+		var magnet: float = Tuning.assist_no_lock_bullet if Tuning.dev_no_lock_on \
+				else Tuning.bullet_magnetism
+		dir = dir.slerp(to_target, magnet)
 
 	# real-gun spread: each shot smeared inside a narrow cone — reads as a
 	# stream, and at range the scatter gives grazing hits on movers

@@ -83,6 +83,11 @@ func _fire() -> void:
 
 	var dir: Vector3 = aim.aim_dir
 	var target: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) else null
+	# dev_no_lock_on: no Z-target, so the crosshair-highlighted enemy IS the lock
+	# — point at a saucer and the missile homes it (still self-retargets in flight)
+	if target == null and Tuning.dev_no_lock_on and Tuning.assist_no_lock_missile \
+			and is_instance_valid(aim.highlighted_target):
+		target = aim.highlighted_target
 	var missile := _next_missile()
 	missile.activate(player.global_position + dir * MUZZLE_OFFSET, dir, target, player)
 

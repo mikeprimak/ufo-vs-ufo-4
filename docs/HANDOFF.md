@@ -5,6 +5,7 @@
 ## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
 - `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
 - `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
+- `dev_no_lock_on := false` — lock-on (LB Z-target) is **ON** (default combat core). The no-lock manual-aim experiment was tried and turned back off at user request; its code + stronger assist profile (`assist_no_lock_slow` 0.55 / `assist_no_lock_bullet` 0.45 / `assist_no_lock_missile`) remain wired behind the flag — set to `true` to try manual aim again.
 - Also this sitting: abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35) replaced `cam_beam_dip_deg`. User tested all three: good. Committed `f4f6921`.
 
 ## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEPS 2.3 + 2.4 BUILT (awaiting playtest)

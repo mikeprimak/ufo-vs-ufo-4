@@ -46,7 +46,9 @@ func _process(delta: float) -> void:
 		highlighted_target = null
 		return
 
-	if Input.is_action_just_pressed("lock_on"):
+	# DEV: with lock-on off, LB does nothing — combat stays pure manual aim.
+	# The highlight (red bracket) still runs below, so aim assist has a target.
+	if not Tuning.dev_no_lock_on and Input.is_action_just_pressed("lock_on"):
 		if is_instance_valid(locked_target):
 			_release()
 		else:
