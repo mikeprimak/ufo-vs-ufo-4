@@ -5,10 +5,33 @@
 ## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
 - `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
 - `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
-- `dev_no_lock_on := false` — lock-on (LB Z-target) is **ON** (default combat core). The no-lock manual-aim experiment was tried and turned back off at user request; its code + stronger assist profile (`assist_no_lock_slow` 0.55 / `assist_no_lock_bullet` 0.45 / `assist_no_lock_missile`) remain wired behind the flag — set to `true` to try manual aim again.
+- `dev_no_lock_on := true` — **manual aim is back ON** (user flipped it again before the ninth sitting, uncommitted, alongside `gun_projectile_speed` 220→480): NO lock-on, pure right-stick aim + the stronger assist profile (`assist_no_lock_slow` 0.55 / `assist_no_lock_bullet` 0.45 / `assist_no_lock_missile`). Set `false` to restore Z-target lock-on (the default combat core).
 - Also this sitting: abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35) replaced `cam_beam_dip_deg`. User tested all three: good. Committed `f4f6921`.
 
-## ⚑ CURRENT STATE (2026-07-21, eighth sitting) — STEPS 2.3 + 2.4 BUILT (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-22, ninth sitting) — SECTOR 51 FULL-SCALE ARENA BUILT (awaiting playtest)
+
+**The first real arena (spec: `ARENA_SECTOR_51.md` at repo root) — built in ONE pass at full scale (user call, overriding the spec's §10 phase order). Main scene is now `tests/arena_test.tscn`.** Existing systems only — no new weapons/pickups/mechanics; spec items that aren't in the game yet (heavy-weapon/health pickups, crater-dense human bias, AI nav) were skipped on user instruction.
+
+- **`scripts/sector51_arena.gd`** builds everything from data + seeded RNG (deterministic, nothing hand-placed): a vertex-colored heightfield (north high → crater lowest, dune texture, wash swells south, flat facility apron, rim falloff past the 220 boundary) + five districts of primitive-mesh obstructions. `ground_height(x,z)` is the analytic source of truth for terrain, collision, and all placement.
+- **Districts:** Crash Site crater (dome wreck, fly-through engine ring, hull shards, debris columns, centre crate + 3 shotgunners), Mesa Maze north (4 staggered arcs, ~10u slot canyons, straight |x|<6 killbox slot with a deep crate), Test Range east (bunkers, rusted hangar row, target-frame gates, 50u control tower landmark), Facility west (flat apron, runway lane, THE open fly-through hangar with a crate inside, solid hangars, radar dishes, comms-mast weave, barracks), Dry Wash south (two sinuous rock chains = pinch/bulge chase lanes with reconnect gaps, rock arch landmark), connector boulders + horizon mountain ring.
+- **Load-bearing rule:** anything a saucer flies UNDER (ring, arch, hangar roofs, tower cab, crossbars, dishes) is **visual-only** — the hover probe rays straight down, so an overhead collider would read as "ground" and yank the saucer onto the roof. Collision sits on side supports.
+- **`human_spawner.gd`**: scatter points that ray-land on an `arena_obstacle` (mesa top, bunker roof) reroll — humans on unreachable cover would leak the pool. Legacy flat scenes unaffected (all four main scenes re-smoked exit 0).
+- **`tests/arena_test.tscn`**: full 2.3/2.4 match + 4 rivals + 2 tanks + 2 parked planes + 3 shotgunners; 10 missile crates (centre / test range / runway / inside hangar / wash / maze slot / 4 connectors). Test scaffolding: pool 60, field cap 24 (arena is ~7.5× pool_test's area; NUMBERS.md keeps canonical 40/16).
+- **Verified:** headless smoke exit 0 (arena_test, pool_test, ground_test, pickup_test); arena builds in ~300 ms; layout validated with a throwaway ASCII-map harness (slot lane, crater approaches, wash lanes, outer loop all open — deleted after).
+- **Known limits (deliberate):** rival AI has no pathfinding — rivals grind on mesa walls when their target is behind one (2.5/AI-nav work); arena_bounds stays player-only; fences from the spec skipped (below hover height = pure noise).
+- **NOT committed yet** — pending user playtest. Dev toggles still active (no bounds / unlimited energy / **no-lock-on manual aim** — user turned `dev_no_lock_on` back ON this sitting alongside faster 480 u/s tracers, both uncommitted).
+
+## How to playtest Sector 51 (main scene tests/arena_test.tscn)
+- **Scale:** fly the compass. South spawn → crater → slot canyon → north rim should read as a real journey (~22s corner to corner at cruise, boost cuts it). Landmarks (tower east, arch south, mesas north, runway west, wreck centre) should tell you where you are without a map.
+- **Terrain vs objects:** dunes/crater/washes are glide-over contour; mesas/rocks/buildings are walls. Swoop the dry wash south — the up-and-over swells are the terrain-following showcase.
+- **The crater pull:** best crate dead centre, shotgunners guarding it, tank on the rim, cover-dense floor vs exposed lip — does the middle keep dragging fights together?
+- **The maze:** thread the slots, shake a pursuer, try the straight killbox slot (crate halfway) — does tight-quarters hide-and-seek work at hover speed?
+- **The one interior:** fly through the open west hangar (crate inside). Ambush pocket or death trap?
+- **The questions worth answering:** does full-scale change the brawl (travel time between fights, districts with personalities), where is it EMPTY (dead zones = spec violation), and does 24-on-field density feel alive or sparse?
+
+---
+
+## Previous state (2026-07-21, eighth sitting) — STEPS 2.3 + 2.4 BUILT (playtest still pending)
 
 **Step 2.4 — win condition (Option 1 + timer) — BUILT, headless-clean, NOT yet playtested.** (2.3 below is committed as `4345a2a`, untagged pending playtest.)
 - **`GameState`** now runs the match: a `match_time_left` countdown (from `Tuning.match_time`) and an end-check in `_process` — the match ends the instant the **pool hits 0** (POOL EMPTY) or the **timer expires** (TIME UP), whichever first. `_winner()` = most-carried (DRAW on a tie, NOBODY if no one scored). A new `match_over` flag freezes scoring after the end.

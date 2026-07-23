@@ -1,0 +1,565 @@
+extends Node3D
+## Sector 51 — the first full-scale arena (spec: ARENA_SECTOR_51.md).
+## Five districts around a central crater: Mesa Maze (N, slot canyons), Test
+## Range (E, long sightlines), Dry Wash (S, swooping chase lanes), Facility
+## (W, rectilinear + the arena's ONE interior), Crash Site (centre, lowest
+## point, cover-dense bowl). Everything is built here from data tables + a
+## SEEDED rng at load — nothing hand-placed in the scene file, same discipline
+## as pickup_field (CLAUDE.md guardrail).
+##
+## Two load-bearing rules from the spec:
+## - Terrain is a SURFACE (saucers glide over any contour); objects are WALLS
+##   (every cover piece must beat hover_height 9 or it isn't cover).
+## - Saucers hover via a straight-down ray, so anything they fly UNDER (engine
+##   ring, rock arch, hangar roofs, tower cab, target crossbars) is VISUAL
+##   ONLY — collision lives on the side supports. A collider overhead would
+##   read as "ground" and yank the saucer onto the roof.
+##
+## Builds in _enter_tree so the terrain body exists before sibling spawners
+## (humans/crates) ray-snap to it in their _ready.
+
+const SEED := 51                  # fixed: the arena is deterministic, rebuilt identically every load
+
+# ---- Terrain field (north = -Z; all in world units) ----
+const CELL := 4.0                 # heightfield cell — low-detail on purpose (PERFORMANCE.md)
+const HALF := 340.0               # mesh half-extent; play area is Tuning.arena_radius (220)
+const RIM := 235.0                # past here the desert falls away into the outer waste
+const CRATER_R := 58.0            # crash-site bowl radius
+const CRATER_DEPTH := 13.0        # bowl floor below local grade — arena's lowest point
+const PAD_LEVEL := 4.0            # facility apron is dead flat at this height
+
+var _rng := RandomNumberGenerator.new()
+
+# shared materials (few, flat-colored, unshadowed world — low-spec target)
+var _mat_sand := _mat(Color(1, 1, 1))                       # albedo from vertex colors
+var _mat_mesa := _mat(Color(0.66, 0.42, 0.29))
+var _mat_rock := _mat(Color(0.72, 0.55, 0.40))
+var _mat_hull := _mat(Color(0.16, 0.30, 0.33), 0.55, 0.6)   # alien wreck — dark sheen
+var _mat_concrete := _mat(Color(0.55, 0.54, 0.50))
+var _mat_rust := _mat(Color(0.48, 0.30, 0.20))
+var _mat_metal := _mat(Color(0.45, 0.50, 0.46))
+var _mat_asphalt := _mat(Color(0.16, 0.16, 0.18))
+var _mat_frame := _mat(Color(0.85, 0.83, 0.80))
+var _mat_mountain := _mat(Color(0.50, 0.38, 0.30))
+
+
+func _enter_tree() -> void:
+	var t0 := Time.get_ticks_msec()
+	_rng.seed = SEED
+	_mat_sand.vertex_color_use_as_albedo = true
+	# grid winding is authored for top-down view; two-sided is cheap insurance
+	_mat_sand.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_build_terrain()
+	_build_crater()
+	_build_mesa_maze()
+	_build_test_range()
+	_build_facility()
+	_build_dry_wash()
+	_build_outskirts()
+	print("[sector51] arena built in %d ms" % (Time.get_ticks_msec() - t0))
+
+
+# ---------------------------------------------------------------- terrain ----
+
+## The single source of truth for ground elevation — the mesh, the collision,
+## and every object placement all read this. Districts live in the masks.
+func ground_height(x: float, z: float) -> float:
+	var r := Vector2(x, z).length()
+	# the whole arena tilts: mesas high in the north, wash low in the south
+	var h := lerpf(-5.0, 13.0, clampf((220.0 - z) / 440.0, 0.0, 1.0))
+	# crash-site bowl — smooth cosine ramp down, always a descent to the centre
+	if r < CRATER_R:
+		h -= CRATER_DEPTH * (0.5 + 0.5 * cos(PI * r / CRATER_R))
+	# raised rim lip = the exposed high ground ringing the bowl
+	h += 2.5 * exp(-pow((r - CRATER_R - 8.0) / 10.0, 2.0))
+	var pad := _rect_mask(x, z, -175.0, -72.0, -80.0, 80.0, 12.0)
+	var east := _rect_mask(x, z, 75.0, 205.0, -95.0, 95.0, 20.0)
+	var south := smoothstep(40.0, 90.0, z) * (1.0 - smoothstep(185.0, 215.0, r))
+	# gentle dunes everywhere the flat districts don't suppress them
+	var dunes := 1.2 * sin(x * 0.045 + 1.7) * sin(z * 0.05 + 0.4) \
+			+ 0.8 * sin(x * 0.021 - 0.9) * sin(z * 0.024 + 2.1)
+	# dry-wash swells — the terrain-following showcase: swoop down, rise over banks
+	var wash := 3.2 * sin(z * 0.16 + 1.2 * sin(x * 0.05))
+	h += (dunes + wash * south) * (1.0 - pad) * (1.0 - east)
+	h = lerpf(h, PAD_LEVEL, pad)   # facility apron: dead flat, man-made contrast
+	if r > RIM:
+		h -= (r - RIM) * 0.6       # world falls away past the boundary circle
+	return h
+
+
+## Soft-edged rectangle mask, 0 outside → 1 inside.
+func _rect_mask(x: float, z: float, x0: float, x1: float,
+		z0: float, z1: float, m: float) -> float:
+	var mx := smoothstep(x0 - m, x0 + m, x) * (1.0 - smoothstep(x1 - m, x1 + m, x))
+	var mz := smoothstep(z0 - m, z0 + m, z) * (1.0 - smoothstep(z1 - m, z1 + m, z))
+	return mx * mz
+
+
+## District tinting rides the terrain verts — at speed you read WHERE you are
+## from the ground color alone (spec: readability).
+func _terrain_color(x: float, z: float, h: float) -> Color:
+	var c := Color(0.76, 0.62, 0.42)   # base desert sand
+	var r := Vector2(x, z).length()
+	if r < 75.0:                       # scorch darkens toward the crash site
+		c = c.lerp(Color(0.35, 0.28, 0.24), (1.0 - r / 75.0) * 0.8)
+	# high ground goes rockier and redder (mesa country)
+	c = c.lerp(Color(0.72, 0.44, 0.30), clampf((h - 6.0) / 10.0, 0.0, 0.6))
+	if z > 50.0:                       # washes bleach pale
+		c = c.lerp(Color(0.85, 0.74, 0.55), smoothstep(50.0, 90.0, z) * 0.7)
+	c = c.lerp(Color(0.52, 0.51, 0.47),
+			_rect_mask(x, z, -175.0, -72.0, -80.0, 80.0, 12.0) * 0.65)
+	# faint mottling so the open flats aren't dead flat color
+	c = c.darkened(0.06 * (sin(x * 0.31) * sin(z * 0.29) * 0.5 + 0.5))
+	return c
+
+
+func _build_terrain() -> void:
+	var n := int(HALF * 2.0 / CELL) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for j in n:
+		for i in n:
+			heights[j * n + i] = ground_height(-HALF + i * CELL, -HALF + j * CELL)
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	verts.resize(n * n)
+	norms.resize(n * n)
+	cols.resize(n * n)
+	for j in n:
+		for i in n:
+			var x := -HALF + i * CELL
+			var z := -HALF + j * CELL
+			var h := heights[j * n + i]
+			verts[j * n + i] = Vector3(x, h, z)
+			# normals from the height grid (finite differences — no extra samples)
+			var hl := heights[j * n + maxi(i - 1, 0)]
+			var hr := heights[j * n + mini(i + 1, n - 1)]
+			var ht := heights[maxi(j - 1, 0) * n + i]
+			var hb := heights[mini(j + 1, n - 1) * n + i]
+			norms[j * n + i] = Vector3(hl - hr, 2.0 * CELL, ht - hb).normalized()
+			cols[j * n + i] = _terrain_color(x, z, h)
+
+	var idx := PackedInt32Array()
+	idx.resize((n - 1) * (n - 1) * 6)
+	var k := 0
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			var b := a + 1
+			var c := a + n
+			var d := c + 1
+			idx[k] = a; idx[k + 1] = b; idx[k + 2] = c
+			idx[k + 3] = b; idx[k + 4] = d; idx[k + 5] = c
+			k += 6
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var body := StaticBody3D.new()
+	body.name = "Terrain"
+	var shape := mesh.create_trimesh_shape()
+	# hover/snap probes must land whichever way a triangle happens to wind
+	(shape as ConcavePolygonShape3D).backface_collision = true
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat_sand
+	body.add_child(mi)
+	add_child(body)
+
+
+# ------------------------------------------------- centre: the Crash Site ----
+
+func _build_crater() -> void:
+	# half-buried craft hull — a dome mound at the heart of the site
+	var dome_pos := Vector3(24.0, 0.0, -16.0)
+	dome_pos.y = ground_height(dome_pos.x, dome_pos.z) - 5.0
+	var dome := SphereMesh.new()
+	dome.radius = 20.0
+	dome.height = 40.0
+	dome.radial_segments = 24
+	dome.rings = 12
+	var dome_shape := SphereShape3D.new()
+	dome_shape.radius = 20.0
+	_obstacle(dome, dome_shape, Transform3D(Basis(), dome_pos), _mat_hull)
+
+	# broken engine ring — a portal aimed at the centre crate; fly THROUGH it
+	var ring_pos := Vector3(-14.0, 0.0, 10.0)
+	ring_pos.y = ground_height(ring_pos.x, ring_pos.z) + 5.0
+	var axis := Vector3(14.0, 0.0, -10.0).normalized()   # hole points at the centre
+	var basis := Basis(Vector3.UP, atan2(axis.x, axis.z)) * Basis(Vector3.RIGHT, PI / 2.0)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 7.5
+	torus.outer_radius = 12.5
+	_decor(torus, Transform3D(basis, ring_pos), _mat_hull)
+	# collision on the standing sides only — hole and top arc stay open air
+	var d := axis.cross(Vector3.UP)
+	for side in [-1.0, 1.0]:
+		var p: Vector3 = ring_pos + d * 9.5 * side
+		p.y = ground_height(p.x, p.z) + 4.25
+		var box := BoxShape3D.new()
+		box.size = Vector3(5.0, 8.5, 5.0)
+		_collider(box, Transform3D(Basis(), p))
+
+	# hull fragments standing on end — scattered hard cover, never a wall
+	var placed := 0
+	var tries := 0
+	while placed < 6 and tries < 40:
+		tries += 1
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(16.0, 42.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		if p.distance_to(Vector3(24.0, 0.0, -16.0)) < 27.0 \
+				or p.distance_to(Vector3(-14.0, 0.0, 10.0)) < 16.0:
+			continue
+		var size := Vector3(_rng.randf_range(7.0, 11.0), _rng.randf_range(13.0, 17.0), 1.4)
+		var b := Basis(Vector3.UP, _rng.randf() * TAU) \
+				* Basis(Vector3.RIGHT, _rng.randf_range(-0.3, 0.3))
+		p.y = ground_height(p.x, p.z) + size.y * 0.5 - 2.0
+		var shape := BoxShape3D.new()
+		shape.size = size
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		_obstacle(mesh, shape, Transform3D(b, p), _mat_hull)
+		placed += 1
+
+	# debris columns — thin talls, weave-through spacing
+	placed = 0
+	tries = 0
+	while placed < 8 and tries < 60:
+		tries += 1
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(12.0, 48.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		if r < 8.0 or p.distance_to(Vector3(24.0, 0.0, -16.0)) < 24.0 \
+				or p.distance_to(Vector3(-14.0, 0.0, 10.0)) < 14.0:
+			continue
+		_cyl_obstacle(p, _rng.randf_range(1.0, 1.7), _rng.randf_range(13.0, 16.0),
+				_mat_hull if placed % 2 == 0 else _mat_rock, 1.5, 10)
+		placed += 1
+
+
+# --------------------------------------------------- north: the Mesa Maze ----
+
+func _build_mesa_maze() -> void:
+	# concentric ARCS of fat mesas around the north sector → slot canyons at
+	# hover altitude that curve with the arena. Spacing is load-bearing: arcs
+	# 33-35 apart / ~35u along each arc vs radius ≤12.5 keeps every gap ~10u
+	# (threading, never a dead end); staggered arcs make the diagonals weave.
+	# The |x|<6 lane stays open through all four arcs — the straight killbox
+	# slot from the crater to the north rim. Outermost edge ≤ ~200 so the
+	# outer loop lane along the boundary survives.
+	var arcs := [85.0, 120.0, 155.0, 188.0]
+	var half_span := deg_to_rad(55.0)   # sector around due north (-Z)
+	var count := 0
+	for arc_i in arcs.size():
+		var ar: float = arcs[arc_i]
+		var dth := 35.0 / ar
+		var th := -half_span + (dth * 0.5 if arc_i % 2 == 1 else 0.0)
+		while th <= half_span:
+			var jx := sin(th) * ar + _rng.randf_range(-2.0, 2.0)
+			var jz := -cos(th) * ar + _rng.randf_range(-4.0, 4.0)
+			var radius := _rng.randf_range(9.5, 12.5)
+			var hgt := _rng.randf_range(26.0, 40.0)
+			var keep := _rng.randf() > 0.1   # dropouts open plazas + loops
+			if keep and absf(jx) - radius >= 6.0:
+				if count % 4 == 2:
+					var size := Vector3(radius * 1.5, hgt, radius * 1.4)
+					_box_obstacle(Vector3(jx, 0.0, jz), size,
+							_rng.randf_range(-0.4, 0.4) + th, _mat_mesa, 2.0)
+				else:
+					_cyl_obstacle(Vector3(jx, 0.0, jz), radius, hgt, _mat_mesa, 2.0)
+				count += 1
+			th += dth
+	print("[sector51] mesa maze: %d mesas" % count)
+
+
+# --------------------------------------------------- east: the Test Range ----
+
+func _build_test_range() -> void:
+	# bunkers — isolated cover, wide apart: moving between them is the commitment
+	var bunkers: Array[Vector3] = [Vector3(96, 0, -45), Vector3(138, 0, -18),
+			Vector3(108, 0, 42), Vector3(172, 0, 58)]
+	var yaws := [0.3, -0.2, 0.55, 0.1]
+	for i in bunkers.size():
+		_box_obstacle(bunkers[i], Vector3(14, 12, 10), yaws[i], _mat_concrete, 1.0)
+
+	# rusted hangar row — the district's one weave-through pocket (gaps of 12)
+	for i in 3:
+		var pos := Vector3(115.0 + i * 28.0, 0.0, -65.0)
+		_box_obstacle(pos, Vector3(16, 13, 26), 0.0, _mat_rust, 1.0)
+		var roof := CylinderMesh.new()
+		roof.top_radius = 8.0
+		roof.bottom_radius = 8.0
+		roof.height = 26.0
+		roof.radial_segments = 12
+		var roof_pos := Vector3(pos.x, ground_height(pos.x, pos.z) + 12.0, pos.z)
+		_decor(roof, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), roof_pos), _mat_rust)
+
+	# target frames — fly-through gates on the open ground
+	for x in [100.0, 130.0, 160.0]:
+		for side in [-6.0, 6.0]:
+			_box_obstacle(Vector3(x + side, 0.0, 70.0), Vector3(1.2, 13, 1.2),
+					0.0, _mat_frame, 0.5)
+		var bar := BoxMesh.new()
+		bar.size = Vector3(13.5, 1.1, 1.2)
+		var bar_pos := Vector3(x, ground_height(x, 70.0) + 12.3, 70.0)
+		_decor(bar, Transform3D(Basis(), bar_pos), _mat_frame)
+
+	# control tower — the arena-wide landmark (trunk collides; cab is overhead
+	# decor so the probe under it still sees ground)
+	_cyl_obstacle(Vector3(185, 0, 0), 3.2, 50.0, _mat_concrete, 1.0, 12)
+	var cab := BoxMesh.new()
+	cab.size = Vector3(11, 5, 11)
+	var cab_pos := Vector3(185.0, ground_height(185.0, 0.0) + 51.0, 0.0)
+	_decor(cab, Transform3D(Basis(), cab_pos), _mat_frame)
+
+
+# ----------------------------------------------------- west: the Facility ----
+
+func _build_facility() -> void:
+	# runway — the long open lane down the flat apron (visual strip, no collision)
+	var strip := BoxMesh.new()
+	strip.size = Vector3(16, 0.3, 130)
+	_decor(strip, Transform3D(Basis(), Vector3(-92.0, PAD_LEVEL + 0.18, 0.0)), _mat_asphalt)
+
+	# the OPEN hangar — the arena's only interior: two solid walls, roof is
+	# visual-only (hover probe must see the floor), open at both ends. An
+	# ambush pocket and a shortcut; dangerous because the exits are few.
+	for side in [-1.0, 1.0]:
+		_box_obstacle(Vector3(-130.0 + 10.75 * side, 0.0, -45.0),
+				Vector3(1.5, 14, 26), 0.0, _mat_metal, 0.5)
+	var roof := BoxMesh.new()
+	roof.size = Vector3(24, 1.2, 26)
+	var roof_pos := Vector3(-130.0, ground_height(-130.0, -45.0) + 14.1, -45.0)
+	_decor(roof, Transform3D(Basis(), roof_pos), _mat_metal)
+
+	# two solid hangars complete the row (weave gaps of 12-14 between them)
+	for z in [-8.0, 24.0]:
+		_box_obstacle(Vector3(-130.0, 0.0, z), Vector3(20, 13, 20), 0.0, _mat_metal, 1.0)
+		var r := CylinderMesh.new()
+		r.top_radius = 10.0
+		r.bottom_radius = 10.0
+		r.height = 20.0
+		r.radial_segments = 12
+		var rp := Vector3(-130.0, ground_height(-130.0, z) + 12.0, z)
+		_decor(r, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), rp), _mat_metal)
+
+	# radar dishes — tall thin masts, dish is overhead decor
+	for p in [Vector2(-155, 55), Vector2(-158, -58)]:
+		_cyl_obstacle(Vector3(p.x, 0.0, p.y), 1.4, 12.0, _mat_metal, 0.5, 10)
+		var dish := CylinderMesh.new()
+		dish.top_radius = 5.5
+		dish.bottom_radius = 5.5
+		dish.height = 0.7
+		dish.radial_segments = 16
+		var dp := Vector3(p.x, ground_height(p.x, p.y) + 12.6, p.y)
+		_decor(dish, Transform3D(Basis(Vector3.RIGHT, -0.9), dp), _mat_frame)
+
+	# comms mast cluster — thin-obstruction weaving, a texture nothing else has
+	for off in [Vector2(0, 0), Vector2(9, 7), Vector2(-3, 13), Vector2(6, -9)]:
+		_cyl_obstacle(Vector3(-105.0 + off.x, 0.0, 52.0 + off.y), 0.8, 24.0,
+				_mat_frame, 0.5, 8)
+
+	# barracks blocks
+	_box_obstacle(Vector3(-152, 0, -2), Vector3(10, 11, 16), 0.0, _mat_metal, 1.0)
+	_box_obstacle(Vector3(-155, 0, 32), Vector3(12, 11, 10), 0.0, _mat_metal, 1.0)
+
+
+# --------------------------------------------------- south: the Dry Wash ----
+
+func _build_dry_wash() -> void:
+	# two sinuous rock chains split the wash into parallel lanes that pinch and
+	# bulge (27-77u apart); every 4th slot is skipped = reconnection gaps.
+	var count := 0
+	var i := 0
+	var z := 82.0
+	while z <= 198.0:
+		if i % 4 != 3:
+			for chain in [[-26.0, 0.8], [26.0, 2.2]]:
+				var cx: float = chain[0] + 18.0 * sin(z * 0.045 + chain[1])
+				_rock(Vector3(cx + _rng.randf_range(-3.0, 3.0), 0.0,
+						z + _rng.randf_range(-3.0, 3.0)))
+				count += 1
+		i += 1
+		z += 14.0
+	# outer banks — sparser walls so the wash edges still read as canyon
+	z = 78.0
+	i = 0
+	while z <= 192.0:
+		if i % 5 != 4:
+			for sx in [-95.0, 95.0]:
+				var cx: float = sx + 14.0 * sin(z * 0.05 + (1.0 if sx > 0.0 else 4.0))
+				if Vector2(cx, z).length() < 205.0:
+					_rock(Vector3(cx, 0.0, z))
+					count += 1
+		i += 1
+		z += 18.0
+
+	# the natural arch — landmark + risk-reward shortcut on the middle lane.
+	# Torus is decor; the pillars carry the collision. Flanked by rock so the
+	# shoulders read attached, not floating.
+	var ax := (-26.0 + 18.0 * sin(138.0 * 0.045 + 0.8)
+			+ 26.0 + 18.0 * sin(138.0 * 0.045 + 2.2)) * 0.5
+	var arch_pos := Vector3(ax, 0.0, 138.0)
+	arch_pos.y = ground_height(arch_pos.x, arch_pos.z) + 4.5
+	var torus := TorusMesh.new()
+	torus.inner_radius = 7.5
+	torus.outer_radius = 12.5
+	_decor(torus, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), arch_pos), _mat_rock)
+	for side in [-1.0, 1.0]:
+		var p := Vector3(ax + 9.5 * side, 0.0, 138.0)
+		p.y = ground_height(p.x, p.z) + 4.5
+		var box := BoxShape3D.new()
+		box.size = Vector3(4.0, 10.0, 4.0)
+		_collider(box, Transform3D(Basis(), p))
+		_rock(Vector3(ax + 15.0 * side, 0.0, 138.0))
+	print("[sector51] dry wash: %d rocks" % count)
+
+
+## One wash rock: mostly squat cylinders, sometimes a half-buried boulder.
+func _rock(pos: Vector3) -> void:
+	if _rng.randf() < 0.3:
+		var r := _rng.randf_range(7.5, 9.0)
+		var mesh := SphereMesh.new()
+		mesh.radius = r
+		mesh.height = r * 2.0
+		mesh.radial_segments = 16
+		mesh.rings = 8
+		var shape := SphereShape3D.new()
+		shape.radius = r
+		var p := pos
+		p.y = ground_height(pos.x, pos.z) + r * 0.4
+		_obstacle(mesh, shape, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p),
+				_mat_rock)
+	else:
+		_cyl_obstacle(pos, _rng.randf_range(4.5, 7.0), _rng.randf_range(14.0, 18.0),
+				_mat_rock, 2.5, 10)
+
+
+# ------------------------------------------ connectors + horizon dressing ----
+
+func _build_outskirts() -> void:
+	# lone boulders in the four diagonal connector gaps — cover is never more
+	# than a few seconds away, even on the outer loop
+	var placed := 0
+	var tries := 0
+	while placed < 8 and tries < 60:
+		tries += 1
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(140.0, 205.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		if p.z < -60.0:                                   # mesa country
+			continue
+		if p.x > 75.0 and absf(p.z) < 95.0:               # test range
+			continue
+		if p.x < -72.0 and absf(p.z) < 80.0:              # facility
+			continue
+		if p.z > 70.0 and absf(p.x) < 115.0:              # dry wash has its own rocks
+			continue
+		var radius := _rng.randf_range(8.0, 11.0)
+		var mesh := SphereMesh.new()
+		mesh.radius = radius
+		mesh.height = radius * 2.0
+		mesh.radial_segments = 16
+		mesh.rings = 8
+		var shape := SphereShape3D.new()
+		shape.radius = radius
+		p.y = ground_height(p.x, p.z) + radius * 0.45
+		_obstacle(mesh, shape, Transform3D(Basis(), p), _mat_rock)
+		placed += 1
+
+	# distant mountain ring — pure horizon dressing far outside the boundary
+	for i in 14:
+		var a := (i + _rng.randf() * 0.7) * TAU / 14.0
+		var r := _rng.randf_range(295.0, 330.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.0
+		mesh.bottom_radius = _rng.randf_range(45.0, 75.0)
+		mesh.height = _rng.randf_range(80.0, 140.0)
+		mesh.radial_segments = 8
+		p.y = ground_height(p.x, p.z) + mesh.height * 0.5 - 10.0
+		_decor(mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p), _mat_mountain)
+
+
+# ---------------------------------------------------------------- helpers ----
+
+func _mat(color: Color, rough := 1.0, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+## Hard obstruction: solid body + mesh. Tagged "arena_obstacle" so scatter
+## spawners can reject points that land on TOP of cover (unreachable at hover).
+func _obstacle(mesh: Mesh, shape: Shape3D, xform: Transform3D, mat: Material) -> void:
+	var body := StaticBody3D.new()
+	body.transform = xform
+	body.add_to_group("arena_obstacle", true)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	body.add_child(mi)
+	add_child(body)
+
+
+## Invisible collision only (ring/arch side supports under visual-only spans).
+func _collider(shape: Shape3D, xform: Transform3D) -> void:
+	var body := StaticBody3D.new()
+	body.transform = xform
+	body.add_to_group("arena_obstacle", true)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
+## Visual only — everything a saucer can fly under, plus horizon dressing.
+func _decor(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	mi.transform = xform
+	mi.mesh = mesh
+	mi.material_override = mat
+	add_child(mi)
+
+
+func _cyl_obstacle(pos: Vector3, radius: float, hgt: float, mat: Material,
+		sink := 1.5, segments := 16) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * 0.82   # slight taper reads "rock", not "pipe"
+	mesh.bottom_radius = radius * 1.08
+	mesh.height = hgt
+	mesh.radial_segments = segments
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = hgt
+	var p := pos
+	p.y = ground_height(pos.x, pos.z) + hgt * 0.5 - sink
+	_obstacle(mesh, shape, Transform3D(Basis(), p), mat)
+
+
+func _box_obstacle(pos: Vector3, size: Vector3, yaw: float, mat: Material,
+		sink := 1.5) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var p := pos
+	p.y = ground_height(pos.x, pos.z) + size.y * 0.5 - sink
+	_obstacle(mesh, shape, Transform3D(Basis(Vector3.UP, yaw), p), mat)

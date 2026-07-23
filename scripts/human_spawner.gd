@@ -14,6 +14,7 @@ const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_UP := 100.0
 const RAY_DOWN := 200.0
 const GROUND_CLEARANCE := 0.06   # sit humans just above the terrain
+const SPAWN_TRIES := 8           # rerolls when a point lands on top of hard cover
 
 @export var spawn_radius := 0.0   # 0 = use Tuning.arena_radius
 @export var edge_inset := 8.0     # keep scatter off the very rim
@@ -65,18 +66,28 @@ func _materialized() -> int:
 func _spawn_one() -> void:
 	var radius: float = spawn_radius if spawn_radius > 0.0 else Tuning.arena_radius
 	radius = maxf(radius - edge_inset, 1.0)
-	# uniform over the disc: sqrt keeps density even instead of clumping center
-	var a := _rng.randf() * TAU
-	var r := sqrt(_rng.randf()) * radius
-	var pos := Vector3(cos(a) * r, 0.0, sin(a) * r)
+	var spot := Vector3.ZERO
+	for attempt in SPAWN_TRIES:
+		# uniform over the disc: sqrt keeps density even instead of clumping center
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * radius
+		var pos := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		var hit := _probe_ground(pos)
+		spot = Vector3(pos.x, GROUND_CLEARANCE, pos.z)
+		if not hit.is_empty():
+			spot = Vector3(pos.x, hit.position.y + GROUND_CLEARANCE, pos.z)
+			# on TOP of hard cover (mesa, bunker, wreck) = unreachable at hover
+			# height — reroll. Arena builders tag obstructions "arena_obstacle";
+			# flat test scenes never hit this and keep the first roll.
+			if hit.collider is Node and (hit.collider as Node).is_in_group("arena_obstacle"):
+				continue
+		break
 	var human: Node3D = HUMAN_SCENE.instantiate()
 	get_tree().current_scene.add_child(human)
-	human.global_position = _snap_to_ground(pos)
+	human.global_position = spot
 
 
-func _snap_to_ground(pos: Vector3) -> Vector3:
+func _probe_ground(pos: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(
 			pos + Vector3.UP * RAY_UP, pos + Vector3.DOWN * RAY_DOWN)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var y: float = hit.position.y + GROUND_CLEARANCE if hit else GROUND_CLEARANCE
-	return Vector3(pos.x, y, pos.z)
+	return get_world_3d().direct_space_state.intersect_ray(query)
