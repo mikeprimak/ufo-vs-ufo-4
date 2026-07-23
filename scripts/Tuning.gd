@@ -5,9 +5,10 @@ extends Node
 ## Sections lifted from the racer donor keep its play-tested numbers unless
 ## NUMBERS.md overrides them (NUMBERS.md wins).
 
-# ---- Movement (omnidirectional twin-stick, fixed height, NO facing) ----
-var max_move_speed := 20.0               # units/s at full stick, forward/back (user retune: slower)
-var strafe_speed := 16.0                 # slightly under forward
+# ---- Movement (CAR-STYLE, AIMING_SPEC.md: left stick = throttle + steer;
+# ---- facing IS the aim; fixed height; no strafe, no manual altitude) ----
+var max_move_speed := 20.0               # units/s at full throttle forward
+var reverse_speed_scale := 0.6           # reverse is slower — backing up is repositioning, not racing
 var creep_threshold := 0.4               # stick magnitude below this = precise creep
 var move_accel := 50.0                   # units/s² — floaty drift-away starts (user call)
 var stop_decel := 50.0                   # units/s² linear ease to rest — smooth, no snap
@@ -35,45 +36,34 @@ var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
 var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry
 var cam_clip_min_dist := 2.0             # never pulled closer to the saucer than this
-var combat_zoom_out := 0.15              # up to +15% pullback when action is dense
 var cam_beam_zoom_out := 0.35            # +35% pullback while the beam is engaged, so the human
 var cam_beam_blend := 3.0                # under you comes into frame WITHOUT tilting the camera
                                          # (zoom only keeps the player's aim/perspective steady — user call)
 
-# ---- Look / aim (dual-stick: facing = aim, center crosshair) ----
-var look_yaw_speed_deg := 90.0           # full-stick turn rate (user retune: slower)
-var look_pitch_speed_deg := 60.0
-var look_settle_lerp := 8.0              # /s ease of the turn rate — lower = floatier
-var look_response_exponent := 2.0        # stick curve: small tilt = fine aim
-var mouse_look_deg_per_px := 0.12        # mouse sensitivity (before aim_sensitivity)
-var look_pitch_min_deg := -45.0          # down — ground targets live below you
-var look_pitch_max_deg := 30.0           # up — planes rise to your height
+# ---- Steering / aim (car-style: the left stick steers, facing IS the aim;
+# ---- HORIZONTAL ONLY — there is no vertical aim axis, AIMING_SPEC §3) ----
+var turn_rate_deg := 140.0               # full-stick yaw rate — steering doubles as aiming
+var turn_settle_lerp := 8.0              # /s ease of the turn rate — lower = floatier
+var turn_response_exponent := 2.0        # stick curve: small tilt = fine aim
+var mouse_turn_deg_per_px := 0.12        # mouse X steers; mouse Y is IGNORED (no vertical aim)
 var aim_sensitivity := 1.0               # player-facing multiplier (settings)
 var aim_sensitivity_min := 0.4
 var aim_sensitivity_max := 2.0
-var aim_line_length := 300.0             # units; shot/aim reach (gun range) — matches lock-on reach
+var aim_line_length := 300.0             # units; shot/aim reach (gun range)
 
-# ---- Target highlight + lock-on (Zelda-style — the combat core) ----
-var highlight_range := 300.0             # max 3D distance a target can be locked from
-var lock_circle_frac := 0.125            # reticle lock-circle radius as a fraction of viewport height; targets whose SCREEN position falls inside it turn red = lockable (direction-aware — behind you can't lock)
-var bracket_tighten_time := 0.15         # highlight bracket animation
-var lock_orbit_speed_deg := 60.0         # locked left/right circle-strafe rate
-var lock_auto_face_deg := 180.0          # snappy-but-not-instant face rate when locked
-var lock_break_range := 450.0            # target too far -> auto-release
-var lock_switch_flick := 0.6             # stick magnitude that counts as a switch flick
-var lock_switch_rearm := 0.35            # stick must settle below this before the next flick
-var lock_switch_dir_dot := 0.5           # candidate must sit roughly in the flick direction
-var cam_lock_focus_bias := 0.3           # locked camera looks this far toward the target
-var cam_lock_blend := 4.0                # /s ease in/out of the locked framing
-
-# ---- Aim assist (layered so free-fire AND locked-fire feel deadly) ----
-var aim_assist_magnetism := 0.25         # look slows over targets (1.4)
-var bullet_magnetism := 0.15             # near-misses curve slightly toward the target (1.4)
-# Stronger "great QoL" profile used ONLY in dev_no_lock_on mode (manual aim, no
-# Z-target) — the assist has to carry the whole combat feel by itself here.
-var assist_no_lock_slow := 0.55          # reticle sweeps a target at ~45% speed (sticky-aim friction)
-var assist_no_lock_bullet := 0.45        # shots bend generously toward the crosshair target
-var assist_no_lock_missile := true       # missiles lock the crosshair-highlighted target (point-and-shoot)
+# ---- Aim assist (invisible + generous, AIMING_SPEC §4 — carries combat feel:
+# ---- no lock-on exists; LOS-broken targets get NO assist, cover is real) ----
+var highlight_range := 300.0             # assist-mark detection range (matches gun reach)
+var assist_cone_deg := 12.0              # bearing window that picks the assist mark (LOS-gated)
+var aim_friction := 0.55                 # steering slows this much while the mark is near the bearing
+var aim_friction_angle_deg := 10.0       # bearing window where the friction applies
+var bullet_magnetism := 0.45             # fraction of the bearing error corrected at launch...
+var bullet_magnet_angle_deg := 12.0      # ...hard-capped at this bend; elevation to the mark is
+                                         # AUTOMATIC (tanks below / planes above — no pitch stick)
+var bullet_magnet_range := 300.0
+var hit_capture_radius := 0.9            # generous hitboxes: player tracers capture near-misses
+                                         # within this pad, units (enemies keep honest ballistics)
+var missile_point_and_shoot := true      # missiles home the assist mark at launch (weak + LOS-loses)
 
 # ---- Machine gun (LIFTED; the DEFAULT weapon — never runs out) ----
 var gun_damage := 2.0                    # low — reward sustained tracking
@@ -209,7 +199,6 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
 var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
-var dev_no_lock_on := true               # true = NO lock-on; aim is pure manual right-stick + strong aim assist
 
 # ---- Pickups (LIFTED) ----
 var infinite_ammo := false               # DEV toggle

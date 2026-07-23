@@ -5,10 +5,30 @@
 ## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
 - `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
 - `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
-- `dev_no_lock_on := true` — **manual aim is back ON** (user flipped it again before the ninth sitting, uncommitted, alongside `gun_projectile_speed` 220→480): NO lock-on, pure right-stick aim + the stronger assist profile (`assist_no_lock_slow` 0.55 / `assist_no_lock_bullet` 0.45 / `assist_no_lock_missile`). Set `false` to restore Z-target lock-on (the default combat core).
-- Also this sitting: abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35) replaced `cam_beam_dip_deg`. User tested all three: good. Committed `f4f6921`.
+- `dev_no_lock_on` is GONE — no-lock stopped being a toggle and became the game (see the aiming banner below). Lock-on code no longer exists to toggle back.
+- Abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35). Committed `f4f6921`.
 
-## ⚑ CURRENT STATE (2026-07-22, ninth sitting) — SECTOR 51 FULL-SCALE ARENA BUILT (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-22, ninth sitting, part 2) — CAR CONTROLS + FACING-AIM MIGRATION (awaiting playtest)
+
+**The control scheme is replaced per `AIMING_SPEC.md` (root folder) with one user redirect: instead of the spec's twin-stick §3, the saucer drives like a CAR (Twisted Metal proper).** Lock-on is gone from the codebase, not toggled off.
+
+- **Controls:** left stick / WASD = throttle fwd/reverse (reverse 0.6×) + steer left/right (140°/s, eased, response-curved — steering IS aiming). Facing = aim, HORIZONTAL only. Mouse X steers, mouse Y ignored. RT fire · LT boost · LB shield. **Right stick does nothing** (aim actions removed from the input map). RB free.
+- **Removed:** lock-on state/brackets/ring HUD, target switching (flick + wheel), locked orbit movement, lock camera framing, vertical aim (`look_pitch`), `strafe_speed`, `dev_no_lock_on` + the `assist_no_lock_*` profile, `lock_on`/`switch_target_*`/`aim_*` actions, `tests/lockon_test.*`. HUD is a fixed dot+ticks crosshair — no target UI at all.
+- **The assist mark** (invisible) replaces the lock: best horizontal bearing off the nose (12° cone, 300u, **LOS-validated once in AimSystem for all consumers**) drives steering friction (0.55 in 10°), bullet magnetism (0.45 of bearing error, capped 12°, **elevation to the mark automatic** — tanks below/planes above get hit by bearing skill alone), 0.9u tracer capture pad (player-only, routed through shield deflect), and missile point-and-shoot. **No LOS = no assist; missiles DROP targets that break LOS** — mesas now genuinely shed pursuit.
+- **Camera:** one mode — behind facing, fixed pitch, lag swing-behind; beam zoom + boost sell kept; lock framing/combat zoom deleted.
+- **Docs updated:** CLAUDE.md load-bearing section + guardrails (GAME_SPEC §6a lock-on and §19 "no tank controls" SUPERSEDED), NUMBERS.md movement/camera/aim tables rewritten, DECISIONS has the full block.
+- **Verified:** all 8 test scenes exit 0 with ZERO script errors (headless exit code does NOT catch parse errors — a throwaway input-simulating fire/steer harness caught a broken `aim_system.gd` that "clean" smoke runs missed; harness deleted, smoke greps now count `SCRIPT ERROR`).
+- **NOT committed yet** — pending playtest. AIMING_SPEC.md itself is still untracked; commit it with this change set.
+
+## How to playtest the car controls (main scene tests/arena_test.tscn)
+- **Drive it:** stick up = throttle, stick left/right = steer, stick down = slower reverse. The saucer should read as a hovering muscle car — turn-in eases, momentum drifts wide on hard turns (accel 50 chasing a rotated facing).
+- **Steer onto a rival and hold fire:** as the nose sweeps them the steering should go slightly heavy (friction), the stream should visibly bend that last few degrees (magnetism), and near-misses should still spark (capture pad). It should feel like being a crack shot, not like automation.
+- **Shoot a tank / a plane:** point the compass bearing at it and fire — elevation is automatic. If it feels like shots "know" too much, dial `bullet_magnetism` / `bullet_magnet_angle_deg`.
+- **Cover check (the whole point):** duel a rival, then put a mesa between you — incoming fire AND any chasing missile should go dumb the instant LOS breaks. If anything tracks you through rock, that's a bug.
+- **Missiles:** grab a crate, nose onto a rival, RT — the missile should chase THAT rival (weak, dodgeable) and give up when it loses sight.
+- **The questions worth answering:** is 140°/s steering fast enough to fight with, is reverse 0.6× useful, does aiming-by-steering in the mesa slots feel tense or clumsy, and do you miss the right stick?
+
+## Previous (2026-07-22, ninth sitting, part 1) — SECTOR 51 ARENA BUILT + APPROVED (committed `fce4ab0`, tagged `arena-sector51`)
 
 **The first real arena (spec: `ARENA_SECTOR_51.md` at repo root) — built in ONE pass at full scale (user call, overriding the spec's §10 phase order). Main scene is now `tests/arena_test.tscn`.** Existing systems only — no new weapons/pickups/mechanics; spec items that aren't in the game yet (heavy-weapon/health pickups, crater-dense human bias, AI nav) were skipped on user instruction.
 
@@ -19,7 +39,7 @@
 - **`tests/arena_test.tscn`**: full 2.3/2.4 match + 4 rivals + 2 tanks + 2 parked planes + 3 shotgunners; 10 missile crates (centre / test range / runway / inside hangar / wash / maze slot / 4 connectors). Test scaffolding: pool 60, field cap 24 (arena is ~7.5× pool_test's area; NUMBERS.md keeps canonical 40/16).
 - **Verified:** headless smoke exit 0 (arena_test, pool_test, ground_test, pickup_test); arena builds in ~300 ms; layout validated with a throwaway ASCII-map harness (slot lane, crater approaches, wash lanes, outer loop all open — deleted after).
 - **Known limits (deliberate):** rival AI has no pathfinding — rivals grind on mesa walls when their target is behind one (2.5/AI-nav work); arena_bounds stays player-only; fences from the spec skipped (below hover height = pure noise).
-- **NOT committed yet** — pending user playtest. Dev toggles still active (no bounds / unlimited energy / **no-lock-on manual aim** — user turned `dev_no_lock_on` back ON this sitting alongside faster 480 u/s tracers, both uncommitted).
+- Playtested ("much better"), committed `fce4ab0`, tagged `arena-sector51`. User retunes (480 u/s tracers) committed as `b61fd59`.
 
 ## How to playtest Sector 51 (main scene tests/arena_test.tscn)
 - **Scale:** fly the compass. South spawn → crater → slot canyon → north rim should read as a real journey (~22s corner to corner at cruise, boost cuts it). Landmarks (tower east, arch south, mesas north, runway west, wreck centre) should tell you where you are without a map.

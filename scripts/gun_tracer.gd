@@ -40,10 +40,41 @@ func _physics_process(delta: float) -> void:
 		hit.emit(result.position, result.collider)
 		deactivate()
 		return
+	# generous hitboxes (AIMING_SPEC §4c): the PLAYER's stream also captures
+	# near-misses passing within a small pad of a target — enemies keep honest
+	# ballistics (they have deliberate aim error instead of help)
+	if is_instance_valid(_shooter) and _shooter.is_in_group("player"):
+		var graze := _capture_near_miss(next)
+		if not graze.is_empty():
+			if _try_deflect(graze):  # a shielded target still deflects grazes
+				return
+			hit.emit(graze.position, graze.collider)
+			deactivate()
+			return
 	global_position = next
 	_traveled += step.length()
 	if _traveled >= Tuning.aim_line_length:  # gun range = aim-line reach
 		deactivate()
+
+
+## Nearest target whose center passes within hit_capture_radius of this step's
+## flight segment — the code-level "inflated hitbox" (no physics-shape changes,
+## so rams and wall clearances stay exact). Same {position, collider} shape as
+## a ray result, so the deflect path treats a graze like any other contact.
+func _capture_near_miss(next: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := Tuning.hit_capture_radius
+	for t in get_tree().get_nodes_in_group("targets"):
+		var t3 := t as Node3D
+		if t3 == null or t3 == _shooter or t3.is_in_group("player"):
+			continue
+		var p := Geometry3D.get_closest_point_to_segment(
+				t3.global_position, global_position, next)
+		var d := p.distance_to(t3.global_position)
+		if d < best_d:
+			best = {"position": p, "collider": t3}
+			best_d = d
+	return best
 
 
 ## Shield ricochet (wired for real in 2.1): ask the collider before

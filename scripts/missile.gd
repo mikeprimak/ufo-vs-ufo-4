@@ -1,7 +1,8 @@
 extends Node3D
 ## One pooled homing missile (LIFTED, GAME_SPEC §10): slow enough to watch,
 ## lazy enough to miss — the anticipation weapon. Pursues the target it was
-## fired with (locked at launch); dumbfires straight when fired unlocked.
+## fired with (the assist mark at launch); dumbfires straight otherwise.
+## Cover is real: pursuit AND retargeting drop any target without LOS (§6).
 ## Owned/recycled by missile_launcher.gd. Silent for now (audio waits for 4.2 —
 ## the donor's rising engine pitch comes back then).
 
@@ -42,6 +43,11 @@ func _physics_process(delta: float) -> void:
 	_retarget_cd -= delta
 	if _retarget_cd <= 0.0:
 		_retarget_cd = Tuning.missile_retarget_interval
+		# LOS audit (AIMING_SPEC §6): a missile that follows a target around a
+		# mesa is a bug, not a feature — cover breaks the pursuit. Checked at
+		# the scan cadence, not per frame (perf).
+		if is_instance_valid(_target) and not _clear_los(_target):
+			_target = null
 		_scan_nose_cone()
 
 	# lazy pursuit: bend toward the target, capped at the (slow) turn rate.
@@ -95,7 +101,7 @@ func _scan_nose_cone() -> void:
 			continue
 		if to_t.dot(_dir) / dist < cone_cos:  # outside the nose cone
 			continue
-		if dist < best_dist:
+		if dist < best_dist and _clear_los(t3):  # never acquire through cover (§6)
 			best = t3
 			best_dist = dist
 	if best == null:
@@ -103,3 +109,10 @@ func _scan_nose_cone() -> void:
 	# switch when meaningfully closer than the current mark — or targetless
 	if not have_current or best_dist < current_dist * Tuning.missile_retarget_bias:
 		_target = best
+
+
+func _clear_los(target: Node3D) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(
+			global_position, target.global_position, 0xFFFFFFFF, [_exclude])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit.collider == target

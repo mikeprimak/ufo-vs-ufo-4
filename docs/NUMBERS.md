@@ -2,19 +2,18 @@
 
 > **Placeholder starting values.** All live in `Tuning.gd`. Never hard-code. Many are LIFTED from the racer build's Tuning — reuse those proven feel numbers as starting points and re-tune for the arena.
 
-## Movement (dual-stick 3D, fixed height)
+## Movement (CAR-STYLE, AIMING_SPEC.md: left stick = throttle + steer; fixed height)
 | Value | Start | Notes |
 |---|---|---|
-| Max move speed | 20 units/s | left stick full (retuned from 30 — slower, user call) |
-| Strafe speed | 16 units/s | slightly under forward |
+| Max move speed | 20 units/s | full throttle forward (stick up / W) |
+| Reverse speed | 0.6× forward | backing up is repositioning, not racing |
 | Creep threshold | stick < 0.4 | slow precise creep for grabbing |
 | Acceleration | 50 units/s² | floaty drift-away starts (user call, was 80) |
-| Look/turn rate (right stick) | 90°/s | turns camera + UFO together (retuned from 120 — slower, user call) |
-| Look pitch rate / range | 60°/s, −45°…+30° | down = ground targets, up = planes at height; disc stays level |
-| Look settle smoothing | 8/s | turn rate eases in/out — smooth, no snap (donor settle-lerp) |
-| Look stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
-| Mouse look sensitivity | 0.12°/px | × sensitivity slider |
-| Look sensitivity slider | 0.4×–2.0× | player-facing |
+| Turn rate (left stick X / A-D) | 140°/s | steering IS aiming — facing = aim, horizontal only |
+| Turn settle smoothing | 8/s | turn rate eases in/out — smooth, no snap (donor settle-lerp) |
+| Turn stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
+| Mouse steer sensitivity | 0.12°/px | mouse X steers; mouse Y IGNORED (no vertical aim) |
+| Sensitivity slider | 0.4×–2.0× | player-facing |
 | Stop decel | 50 u/s² linear | smooth ease to rest, no crawl-then-snap (user call) |
 | Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
 | Terrain-follow lerp | 3.0/s | gentle swell over hills (user call, was 5) |
@@ -26,42 +25,27 @@
 | Hover hum | REMOVED for now | placeholder sounded bad (user call); revisit with real audio in 4.2 |
 | Camera breathing | ±0.6° FOV @ 0.06 Hz | idle only, fades out in action |
 
-## Lock-on (Zelda-style — combat core)
-| Value | Start | Notes |
-|---|---|---|
-| Highlight range | 300 units | max 3D distance a target can be locked from |
-| Lock circle (reticle) | radius 0.125 × viewport height | the on-screen lock zone — a target whose SCREEN position falls inside the reticle circle turns red = lockable; direction-aware, so nothing behind you can lock |
-| Highlight bracket tighten | 0.15 s | bracket animation (donor value) |
-| Lock acquire | instant on RB, in-circle only | locks the red-highlighted target; nothing in the circle → no lock |
-| Orbit speed (locked left/right) | 60°/s around target | circle-strafe rate |
-| Target-switch (right stick flick) | nearest in flick direction | flick ≥0.6, re-arm <0.35, direction cone dot 0.5 |
-| Target-switch (kb/mouse) | mouse wheel while locked | up = left, down = right; same screen-space pick |
-| Auto-face rate when locked | 180°/s | snappy but not instant; includes aim pitch |
-| Lock break range | 450 units | target too far → auto-release (also on target death) |
-| Orbit linear cap | = strafe speed (16 u/s) | far targets orbit slower — no slingshot |
-| Locked camera | +15% pullback (combat zoom-out), focus 30% toward target, blend 4/s | frames both, Zelda-style |
-
-## Camera (follow-behind, right-stick turned)
+## Camera (follow-behind facing, fixed pitch — AIMING_SPEC §5)
 | Value | Start | Notes |
 |---|---|---|
 | Distance / height / FOV | 9 / 2.5 / 75° | racer chase-cam values (lift) — familiar angle |
-| Follow lag | 0.12 s moving → 0.05 s at rest | swing-behind while flying; settles WITH the saucer on stop (user call) |
+| Follow lag | 0.12 s moving → 0.05 s at rest | swing-behind while steering; settles WITH the saucer on stop (user call) |
 | Bank / roll | none — horizon stays flat | user call |
-| Position | always above + behind, never below | look-up tilts the view; look-down orbits the camera up over |
+| Pitch | fixed (falls out of distance/height) | no aim pitch, no mode changes — the one camera the game has |
 | Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
-| Locked framing | frames player + target | Zelda-style |
 | Beam zoom-out | +35% pullback while beaming, blend 3/s | user call — zoom only (no camera tilt) frames the human without throwing off aim/perspective |
-| Combat zoom-out | up to +15% | dense action |
 
-## Aim / weapons — nose-aim + assist
+## Aim / weapons — facing = aim + invisible assist (AIMING_SPEC §4; NO lock-on)
 | Value | Start | Notes |
 |---|---|---|
-| Aim = facing | yes | fire where you look; center crosshair |
-| Aim assist magnetism | 0.25 | look/mouse slows while a target is highlighted |
-| Bullet magnetism | 0.15 | shot dir slerped toward locked/highlighted target at launch |
-| No-lock assist (DEV `dev_no_lock_on`) | slow 0.55 · bullet 0.45 · missile point-and-shoot | stronger profile when lock-on is OFF — manual right-stick aim carries combat, so friction + bullet-bend are turned up and missiles home the crosshair target |
-| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 480 u/s · range 300 (matches lock-on) · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
-| Homing missile (LIFT, now a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · 3/+2/cap6 · cd 0.6s | lift |
+| Aim = facing | yes, HORIZONTAL only | steering aims; fixed crosshair; no vertical axis, no lock-on, no target UI |
+| Assist mark detection | range 300 · cone 12° · LOS-gated | best bearing off the nose wins; **no line of sight = no assist of any kind** (cover is real) |
+| Aim friction | 0.55 within 10° bearing | steering slows while the nose sweeps the mark |
+| Bullet magnetism | 0.45 of bearing error, capped 12°, range 300 | horizontal bend at launch; **elevation to the mark is AUTOMATIC** (tanks below / planes above — no pitch stick) |
+| Generous hitboxes | 0.9u capture pad | player tracers capture near-misses (code-level — physics shapes untouched); enemies keep honest ballistics |
+| Missile point-and-shoot | on | the assist mark is the launch target; pursuit + retarget DROP any target without LOS |
+| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 480 u/s · range 300 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
+| Homing missile (LIFT, a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · 3/+2/cap6 · cd 0.6s | lift; weak on purpose — easily out-manoeuvred |
 
 ## Tractor beam / abduction
 | Value | Start | Notes |

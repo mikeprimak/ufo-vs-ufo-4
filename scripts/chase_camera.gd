@@ -1,22 +1,19 @@
 extends Camera3D
 ## Follow-behind chase camera, LIFTED/adapted from the racer: sits behind the
-## saucer's facing — always above it, never below (user call) — and swings
-## behind on turns via positional lag. No roll, ever: the horizon stays flat.
-## Looking DOWN orbits the camera up and over; looking UP tilts the view only,
-## the camera holds its behind-and-above post. Geometry never blocks the shot.
-## Boost sell (2.1) kept behind a null-guard.
+## saucer's facing at a FIXED pitch (AIMING_SPEC §5 — no vertical aim, no mode
+## changes) and swings behind on turns via positional lag. No roll, ever: the
+## horizon stays flat. Geometry never blocks the shot. Boost sell (2.1) kept
+## behind a null-guard.
 
 @export var target_path: NodePath
 
 var player: CharacterBody3D
 var boost: Node
-var aim: Node
 var beam: Node
 
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
 var _breath_t := 0.0  # slow idle FOV breathing clock
-var _lock_blend := 0.0  # 0..1 eased lock-on framing (zoom out + focus toward target)
-var _beam_blend := 0.0  # 0..1 eased beam dip (orbit up-and-over so the grab stays in frame)
+var _beam_blend := 0.0  # 0..1 eased beam zoom-out (keeps the grab in frame)
 
 
 ## The exponential ease alone has a sharp onset (you can SEE the pull-out
@@ -29,7 +26,6 @@ func _sell_shaped() -> float:
 func _ready() -> void:
 	player = get_node(target_path)
 	boost = player.get_node_or_null("HeatBoost")
-	aim = player.get_node_or_null("AimSystem")
 	beam = player.get_node_or_null("TractorBeam")
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
@@ -41,14 +37,8 @@ func _physics_process(delta: float) -> void:
 	var target_sell: float = boost.cam_sell() if boost else 0.0
 	_sell = lerpf(_sell, target_sell, 1.0 - exp(-Tuning.boost_cam_ease * delta))
 
-	# lock-on framing (§6a): ease toward a slightly pulled-back view whose
-	# focus leans toward the target, so player + target stay readable together
-	var locked_now := aim != null and is_instance_valid(aim.locked_target)
-	_lock_blend = move_toward(_lock_blend, 1.0 if locked_now else 0.0,
-			Tuning.cam_lock_blend * delta)
-
-	# beam dip (playtest call): while dwelling/pulling, ease into an orbit-up
-	# so the human under the saucer is framed instead of lost off the bottom
+	# beam zoom (playtest call): while dwelling/pulling, ease back so the
+	# human under the saucer is framed instead of lost off the bottom
 	var beaming_now: bool = beam != null and beam.is_engaged()
 	_beam_blend = move_toward(_beam_blend, 1.0 if beaming_now else 0.0,
 			Tuning.cam_beam_blend * delta)
@@ -56,7 +46,7 @@ func _physics_process(delta: float) -> void:
 	var speed_frac: float = clampf(
 		Vector2(player.velocity.x, player.velocity.z).length() / Tuning.max_move_speed,
 		0.0, 1.0)
-	var turn_frac: float = clampf(player.look_rate / Tuning.look_yaw_speed_deg, 0.0, 1.0)
+	var turn_frac: float = clampf(player.look_rate / Tuning.turn_rate_deg, 0.0, 1.0)
 
 	# idle breathing: a barely-there slow FOV sway when calm, gone in action
 	_breath_t += delta
@@ -77,10 +67,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _orient() -> void:
+	# fixed framing: look at the saucer from behind-and-above — pitch falls out
+	# of distance/height and never changes mode (AIMING_SPEC §5)
 	look_at(_focus(), Vector3.UP)
-	# looking UP doesn't move the camera below the saucer — it tilts the view
-	# instead, so the crosshair still reaches planes at height
-	rotation.x += maxf(player.look_pitch, 0.0)
 	# never fully overhead (gimbal safety); horizon stays flat — no roll
 	var clamp_rad := deg_to_rad(Tuning.cam_pitch_clamp_deg)
 	rotation.x = clampf(rotation.x, -clamp_rad, clamp_rad)
@@ -88,11 +77,7 @@ func _orient() -> void:
 
 
 func _focus() -> Vector3:
-	var focus := player.global_position + Vector3.UP * 0.5
-	if _lock_blend > 0.0 and aim != null and is_instance_valid(aim.locked_target):
-		focus = focus.lerp(aim.locked_target.global_position,
-				Tuning.cam_lock_focus_bias * _lock_blend)
-	return focus
+	return player.global_position + Vector3.UP * 0.5
 
 
 ## Terrain must never sit between camera and saucer — pull in to just in front
@@ -122,21 +107,13 @@ func snap_behind() -> void:
 
 
 func _desired_position() -> Vector3:
-	# behind the FACING (yaw only). Looking DOWN (negative pitch) orbits the
-	# camera up and over the saucer; looking UP leaves the position alone —
-	# the camera stays above-and-behind, never below (user call).
+	# behind the FACING (yaw only), fixed height — the one camera the game has
 	var back: Vector3 = player.global_transform.basis.z
 	back.y = 0.0
 	back = back.normalized()
-	var right: Vector3 = player.global_transform.basis.x
-	right.y = 0.0
-	right = right.normalized()
 	# beam framing (user call): while beaming, pull the camera BACK only — a
 	# zoom-out brings the human under the saucer into frame without tilting the
 	# view, so the player's aim/perspective stays put (no camera pitch swing)
 	var dist: float = Tuning.cam_distance * (1.0 + Tuning.boost_cam_pullback * _sell_shaped()) \
-			* (1.0 + Tuning.combat_zoom_out * _lock_blend) \
 			* (1.0 + Tuning.cam_beam_zoom_out * _beam_blend)
-	var offset: Vector3 = back * dist + Vector3.UP * Tuning.cam_height
-	var orbit_pitch: float = minf(player.look_pitch, 0.0)
-	return player.global_position + offset.rotated(right, orbit_pitch)
+	return player.global_position + back * dist + Vector3.UP * Tuning.cam_height

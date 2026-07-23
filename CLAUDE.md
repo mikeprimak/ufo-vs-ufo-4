@@ -12,13 +12,13 @@ You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmage
 5. **Simplicity is the product.** Instantly playable. Reject complexity; propose the simpler version. (This game deliberately CUT Carmageddon's credit/repair/upgrade economy for pick-up-and-play — do not reintroduce it.)
 
 ## Load-bearing design (do not break)
-- **Standard dual-stick 3D shooter controls** (Halo/CoD-style on a hovering UFO): left stick = move (fwd/back + strafe relative to facing); right stick = look/aim (turns camera + UFO together — facing = aim, unified); RT gun, LT missile. The UFO HAS a facing. NO free-floating detached reticle (aim is unified with facing; center crosshair). Fixed height + terrain-follow; no manual altitude.
-- **Follow-behind chase camera** turned by the right stick (lift/adapt from `_lift/`).
-- **Lock-on (LB, Zelda Z-target style)** is the combat core: locked → camera frames both, auto-face target, left stick target-relative (fwd/back = distance, left/right = orbit), right stick = switch targets, LB again = release. Keep acquisition generous. Aim assist layered on for lots of kills.
-- **Auto tractor beam** on dwell (no button); creep-and-grab via analog movement; dwell = a vulnerable moment.
+- **CAR-STYLE controls (Twisted-Metal-with-saucers — AIMING_SPEC.md is the authority):** left stick = throttle fwd/reverse + steer left/right; the saucer's **facing IS the aim**, horizontal only. RT = the one fire trigger, LT boost, LB shield. Mouse X steers (mouse Y ignored); WASD = throttle/steer. NO lock-on, NO target-switch input, NO vertical aim axis, NO reticle that moves independently of facing (fixed crosshair). Fixed height + terrain-follow; no manual altitude.
+- **Follow-behind chase camera** behind the facing, fixed pitch, lagged swing-behind — never changes mode.
+- **Invisible aim assist is the combat core** (AIMING_SPEC §4): steering friction over targets, bullet magnetism (horizontal bend capped; elevation to the mark automatic), generous capture-pad hitboxes, missile point-and-shoot. All of it LOS-GATED — **no weapon or assist may reliably hit through/around cover.** Cover breaking line of sight is what makes the arena work.
+- **Auto tractor beam** on dwell (no button); creep-and-grab via analog throttle; dwell = a vulnerable moment.
 - **Can't die:** explode → regen → keep going; cost is time + dropped humans; no game-over, no fade-to-black.
 - **Win = most humans abducted** (shared pool, ends on pool-empty or timer); wrecking a UFO drops its carried humans.
-- NOTE: an earlier omnidirectional-twin-stick + detached-reticle scheme was replaced. Steps 1.1/1.2 are being REVISED to the above, not rebuilt from scratch.
+- NOTE: two earlier schemes were replaced in turn — omnidirectional-twin-stick + detached reticle, then dual-stick look-aim + Zelda lock-on (removed 2026-07-22 per AIMING_SPEC.md; GAME_SPEC §6a's lock-on sections are SUPERSEDED). Do not reintroduce either.
 
 ## Tuning values
 - ALL gameplay numbers live in one autoload (`Tuning.gd`), sourced from NUMBERS.md. **Never hard-code** in gameplay scripts. New tunable → add to `Tuning` AND NUMBERS.md.
@@ -51,7 +51,7 @@ You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmage
 - Do NOT lift: flight model (DKR turn/pitch), chase-cam-follows-facing, courses/splines/forks, pacing, race management, racing-line/boost-gate AI.
 
 ## Guardrails (no approval-free)
-- No deferred features (§19), incl. credit economy/upgrades, tank controls, manual altitude, extra weapons/UFOs/arenas.
+- No deferred features (§19), incl. credit economy/upgrades, manual altitude, extra weapons/UFOs/arenas. (§19's "no tank controls" is REVOKED — car-style steering became the design on 2026-07-22, user call, see AIMING_SPEC.md.)
 - No heavy rendering (realtime shadows everywhere, GI, high-poly) — breaks low-spec.
 - No external plugins without flagging why + low-spec-safe + license-clean (ships commercially).
 - No restructuring/rewriting working systems for elegance alone.

@@ -1,33 +1,31 @@
 extends CharacterBody3D
-## Player saucer — standard dual-stick 3D shooter controls on a hovering disc
-## (CLAUDE.md load-bearing): left stick/WASD = move fwd/back + strafe relative
-## to facing; right stick/mouse = look, turning saucer + camera together
-## (facing = aim, unified). Fixed hover height above terrain, no manual
-## altitude. Revised from the earlier omnidirectional scheme — hover, analog
-## creep, terrain-follow, and cosmetic tilt kept.
+## Player saucer — CAR-STYLE controls on a hovering disc (AIMING_SPEC.md):
+## left stick/WASD = throttle fwd/reverse + steer left/right, Twisted-Metal
+## style. The saucer's facing IS the aim — steering aims, weapons fire along
+## the nose, horizontal only (no vertical aim axis, no lock-on). Mouse X also
+## steers; mouse Y is ignored. Fixed hover height above terrain, no manual
+## altitude. Hover, analog creep, terrain-follow, and cosmetic tilt kept.
 
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
 const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
 
-var look_pitch := 0.0                    # rad; camera/aim pitch (the disc stays level)
 var look_rate := 0.0                     # abs smoothed yaw rate, deg/s — camera reads it
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
-var _look_stick := Vector2.ZERO
 var _knockback := Vector3.ZERO           # shove velocity (rams, missile stagger, wall rebound);
                                          # decays on its own, NEVER locks control (LIFTED §3d)
 var _scrape_cooldown := 0.0              # s between repeated contact taxes while grinding
 var _hard_contact := false               # in a thud-tier contact — one hit per impact, not per tick
 var _contact_gap := 0.0                  # s since we last touched geometry
 var _ram_cooldown := 0.0                 # s between saucer-bump events
-var _look_vel := Vector2.ZERO            # smoothed stick look rate (deg/s) — eases in/out
-var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion
+var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion (X steers; Y ignored)
 var _bob_time := 0.0
 var _wobble_timer := 0.0                 # counts down to the next wobble
 var _wobble_t := 0.0                     # time inside the current wobble
 var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 var _speed_ramp := 1.0                   # rolling re-start after regen/relocate — never a dead stop
+var _turn_vel := 0.0                     # smoothed steering rate (deg/s) — eases in/out
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -93,9 +91,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	# get_vector applies the per-action deadzone and caps magnitude at 1,
-	# so analog creep (small tilt = slow) comes through unmodified.
+	# so analog creep (small throttle = slow) comes through unmodified.
+	# x = steer, y = throttle — one stick drives the whole car.
 	_move_input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	_look_stick = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 
 
 func _physics_process(delta: float) -> void:
@@ -108,30 +106,14 @@ func _physics_process(delta: float) -> void:
 				delta * (1.0 - Tuning.relocate_start_speed_scale)
 				/ maxf(Tuning.relocate_time_cost, 0.001))
 
-	var locked: Node3D = _aim.locked_target
-	var desired := Vector3.ZERO
-	if is_instance_valid(locked):
-		# Z-target mode (GAME_SPEC §6a): auto-face the target; left stick is
-		# TARGET-relative — fwd/back = close/retreat, left/right = orbit
-		_apply_locked_look(locked, delta)
-		var to_t := locked.global_position - global_position
-		to_t.y = 0.0
-		var dist := to_t.length()
-		if dist > 0.01:
-			var fwd := to_t / dist
-			var tangent := fwd.cross(Vector3.UP)  # facing the target, this is "my right"
-			# orbit is an angular rate around the target; cap the linear speed
-			# so far targets don't turn the orbit into a slingshot
-			var tangential := minf(deg_to_rad(Tuning.lock_orbit_speed_deg) * dist,
-					Tuning.strafe_speed)
-			desired = fwd * -_move_input.y * Tuning.max_move_speed \
-					+ tangent * _move_input.x * tangential
-	else:
-		_apply_look(delta)
-		# --- Horizontal: input is facing-relative (x = strafe, y = fwd/back).
-		var flat_basis := Basis(Vector3.UP, rotation.y)
-		desired = flat_basis * Vector3(_move_input.x * Tuning.strafe_speed,
-				0.0, _move_input.y * Tuning.max_move_speed)
+	# --- Steer first (facing = aim), then throttle along the new facing.
+	_apply_steering(delta)
+	# stick up = forward (negative y). Reverse is slower — backing out of a
+	# fight is repositioning, not an escape hatch.
+	var speed: float = Tuning.max_move_speed \
+			if _move_input.y <= 0.0 else Tuning.max_move_speed * Tuning.reverse_speed_scale
+	var desired: Vector3 = Basis(Vector3.UP, rotation.y) \
+			* Vector3(0.0, 0.0, _move_input.y * speed)
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -141,7 +123,7 @@ func _physics_process(delta: float) -> void:
 	# (fwd/strafe/orbit alike — omnidirectional adaptation of the donor's
 	# forward-only boost); the overheat stall rides the same channel (×0.5)
 	var boost_mult: float = _boost.speed_multiplier() if _boost else 1.0
-	if _move_input.length_squared() < 0.001:
+	if absf(_move_input.y) < 0.001:  # zero throttle (steering alone doesn't drive)
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
@@ -178,61 +160,36 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta, flat)
 
 
-## Right stick / mouse: yaw turns the whole body (camera follows behind);
-## pitch is stored for the camera rig + aim — the saucer itself stays level.
-func _apply_look(delta: float) -> void:
-	var curved := Vector2.ZERO
-	if _look_stick.length() > 0.0:
-		curved = _look_stick.normalized() \
-				* pow(_look_stick.length(), Tuning.look_response_exponent)
-	# aim-assist magnetism (1.4): the look slows while a target is under your
-	# sights, so the crosshair "sticks" as it sweeps across — generous free-fire.
-	# In dev_no_lock_on mode the friction is stronger — manual aim is the only aim.
+## Left stick X / mouse X: steering. The saucer yaws like a car — facing is
+## the aim, so the steering rate IS the aiming rate. Mouse Y is ignored: there
+## is no vertical aim axis (AIMING_SPEC §3).
+func _apply_steering(delta: float) -> void:
+	# stick curve: small tilt = fine aim adjustment, full tilt = hard turn
+	var steer := signf(_move_input.x) \
+			* pow(absf(_move_input.x), Tuning.turn_response_exponent)
+	# aim friction (assist §4a): steering slows while the nose sweeps the
+	# assist mark, so the bearing "sticks" as it crosses a target
 	var assist := 1.0
-	if is_instance_valid(_aim.highlighted_target):
-		var magnet: float = Tuning.assist_no_lock_slow if Tuning.dev_no_lock_on \
-				else Tuning.aim_assist_magnetism
-		assist = 1.0 - magnet
-	# settle-lerp on the turn RATE (donor trick, applied to look): the turn
-	# eases up to speed and eases to rest — smooth, controllable, no snap
-	var desired := Vector2(curved.x * Tuning.look_yaw_speed_deg,
-			curved.y * Tuning.look_pitch_speed_deg) * Tuning.aim_sensitivity * assist
-	_look_vel = _look_vel.lerp(desired, 1.0 - exp(-Tuning.look_settle_lerp * delta))
-	look_rate = absf(_look_vel.x)
-	var yaw_delta := -deg_to_rad(_look_vel.x) * delta
-	var pitch_delta := -deg_to_rad(_look_vel.y) * delta
-	# mouse: applied raw — mouse users supply their own smoothing
-	yaw_delta += -_mouse_delta.x * deg_to_rad(Tuning.mouse_look_deg_per_px) \
-			* Tuning.aim_sensitivity * assist
-	pitch_delta += -_mouse_delta.y * deg_to_rad(Tuning.mouse_look_deg_per_px) \
+	var mark: Node3D = _aim.highlighted_target
+	if is_instance_valid(mark):
+		var to_t := mark.global_position - global_position
+		to_t.y = 0.0
+		var fwd := -global_transform.basis.z
+		fwd.y = 0.0
+		if to_t.length() > 0.01 and fwd.normalized().angle_to(to_t.normalized()) \
+				< deg_to_rad(Tuning.aim_friction_angle_deg):
+			assist = 1.0 - Tuning.aim_friction
+	# settle-lerp on the turn RATE (donor trick): the turn eases up to speed
+	# and eases to rest — smooth, controllable, no snap
+	var desired := steer * Tuning.turn_rate_deg * Tuning.aim_sensitivity * assist
+	_turn_vel = lerpf(_turn_vel, desired, 1.0 - exp(-Tuning.turn_settle_lerp * delta))
+	look_rate = absf(_turn_vel)
+	var yaw_delta := -deg_to_rad(_turn_vel) * delta
+	# mouse steers raw — mouse users supply their own smoothing
+	yaw_delta += -_mouse_delta.x * deg_to_rad(Tuning.mouse_turn_deg_per_px) \
 			* Tuning.aim_sensitivity * assist
 	_mouse_delta = Vector2.ZERO
-
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
-	look_pitch = clampf(look_pitch + pitch_delta,
-			deg_to_rad(Tuning.look_pitch_min_deg), deg_to_rad(Tuning.look_pitch_max_deg))
-
-
-## Locked: the saucer turns itself to face the target (yaw + aim pitch) at a
-## snappy-but-not-instant rate. The right stick is the target switcher while
-## locked (AimSystem reads it), so free-look input is paused here.
-func _apply_locked_look(locked: Node3D, delta: float) -> void:
-	var to_t := locked.global_position - global_position
-	var target_yaw := atan2(-to_t.x, -to_t.z)  # facing is -Z
-	var max_step := deg_to_rad(Tuning.lock_auto_face_deg) * delta
-	var prev_yaw := rotation.y
-	rotation.y = rotate_toward(rotation.y, target_yaw, max_step)
-	# camera lag keys off look_rate — feed it the real auto-face turn rate so
-	# the swing-behind still breathes during hard orbits
-	look_rate = rad_to_deg(absf(angle_difference(prev_yaw, rotation.y))) / maxf(delta, 0.001)
-
-	var flat_d := Vector2(to_t.x, to_t.z).length()
-	var target_pitch := clampf(atan2(to_t.y, maxf(flat_d, 0.01)),
-			deg_to_rad(Tuning.look_pitch_min_deg), deg_to_rad(Tuning.look_pitch_max_deg))
-	look_pitch = move_toward(look_pitch, target_pitch, max_step)
-
-	_mouse_delta = Vector2.ZERO  # free-look paused while locked
-	_look_vel = Vector2.ZERO
 
 
 ## Shove impulse (rams, missile stagger, wall rebound). Decays on its own —

@@ -84,19 +84,27 @@ func _fire() -> void:
 	boost.add_heat(Tuning.gun_heat_per_shot)
 
 	var dir: Vector3 = aim.aim_dir
-	# bullet magnetism (aim-assist layer): shots leave slightly bent toward the
-	# locked — or red-highlighted — target, so near-misses connect (GAME_SPEC:
-	# generous hits). Same slerp structure as the donor's stickiness bias.
-	var mark: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) \
-			else aim.highlighted_target
-	if is_instance_valid(mark):
+	# bullet magnetism (AIMING_SPEC §4b): shots leave bent toward the assist
+	# mark so near-misses connect. The mark is LOS-validated by AimSystem, so
+	# magnetism can never curve a shot at a target behind cover (§4b hard
+	# constraint). Horizontal bend is capped; ELEVATION is fully automatic —
+	# facing has no vertical axis, so tanks below and planes above are reached
+	# by the assist, not a pitch stick.
+	var mark: Node3D = aim.highlighted_target
+	if is_instance_valid(mark) and player.global_position.distance_to(
+			mark.global_position) <= Tuning.bullet_magnet_range:
 		var to_target: Vector3 = \
 				(mark.global_position - player.global_position).normalized()
-		# dev_no_lock_on leans on a stronger bend — with no Z-target, magnetism
-		# is what makes a hosed stream reliably connect on a moving saucer
-		var magnet: float = Tuning.assist_no_lock_bullet if Tuning.dev_no_lock_on \
-				else Tuning.bullet_magnetism
-		dir = dir.slerp(to_target, magnet)
+		var flat_to := Vector3(to_target.x, 0.0, to_target.z)
+		if flat_to.length() > 0.01:
+			flat_to = flat_to.normalized()
+			var bearing_err := atan2(dir.cross(flat_to).y, dir.dot(flat_to))
+			var max_bend := deg_to_rad(Tuning.bullet_magnet_angle_deg)
+			var bend := clampf(bearing_err * Tuning.bullet_magnetism, -max_bend, max_bend)
+			var bent := dir.rotated(Vector3.UP, bend)
+			var sin_p := to_target.y
+			var cos_p := sqrt(maxf(1.0 - sin_p * sin_p, 0.0))
+			dir = Vector3(bent.x * cos_p, sin_p, bent.z * cos_p)
 
 	# real-gun spread: each shot smeared inside a narrow cone — reads as a
 	# stream, and at range the scatter gives grazing hits on movers

@@ -1,7 +1,7 @@
 extends Node
-## Missile launcher (LIFTED): fires at the locked target (dumbfire straight if
-## nothing is locked). Pooled missiles + explosion bursts (PERFORMANCE.md).
-## Silent for now — audio waits for 4.2.
+## Missile launcher (LIFTED): fires at the assist mark under the nose
+## (dumbfire straight when nothing is marked). Pooled missiles + explosion
+## bursts (PERFORMANCE.md). Silent for now — audio waits for 4.2.
 ##
 ## A PICKUP weapon, not a second trigger: while it has missiles it owns RT
 ## (the one fire button); at zero it goes quiet and the machine gun takes the
@@ -82,11 +82,11 @@ func _fire() -> void:
 		missiles -= 1
 
 	var dir: Vector3 = aim.aim_dir
-	var target: Node3D = aim.locked_target if is_instance_valid(aim.locked_target) else null
-	# dev_no_lock_on: no Z-target, so the crosshair-highlighted enemy IS the lock
-	# — point at a saucer and the missile homes it (still self-retargets in flight)
-	if target == null and Tuning.dev_no_lock_on and Tuning.assist_no_lock_missile \
-			and is_instance_valid(aim.highlighted_target):
+	# point-and-shoot (AIMING_SPEC §4/§6): the LOS-validated assist mark is the
+	# missile's launch target — no lock-on state, just "what the nose is on".
+	# Homing stays weak and drops the target when cover breaks LOS (missile.gd).
+	var target: Node3D = null
+	if Tuning.missile_point_and_shoot and is_instance_valid(aim.highlighted_target):
 		target = aim.highlighted_target
 	var missile := _next_missile()
 	missile.activate(player.global_position + dir * MUZZLE_OFFSET, dir, target, player)
