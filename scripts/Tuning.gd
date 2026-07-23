@@ -79,7 +79,7 @@ var assist_no_lock_missile := true       # missiles lock the crosshair-highlight
 var gun_damage := 2.0                    # low — reward sustained tracking
 var gun_fire_rate := 18.0                # shots/s
 var gun_spread_deg := 2.5                # per-shot random cone (half-angle)
-var gun_projectile_speed := 220.0        # visible tracers
+var gun_projectile_speed := 480.0        # visible tracers (user retune: was 220 — much faster/snappier)
 var gun_heat_per_shot := 1.2             # the gun's "ammo" IS the energy gauge (~7s of unbroken hosing; bursts are free)
 
 # ---- Homing missile (LIFTED) — now a PICKUP weapon, fired on RT ----
@@ -209,7 +209,7 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
 var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
-var dev_no_lock_on := false              # true = NO lock-on; aim is pure manual right-stick + strong aim assist
+var dev_no_lock_on := true               # true = NO lock-on; aim is pure manual right-stick + strong aim assist
 
 # ---- Pickups (LIFTED) ----
 var infinite_ammo := false               # DEV toggle
