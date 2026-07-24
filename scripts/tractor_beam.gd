@@ -9,8 +9,6 @@ extends Node3D
 ## event, not a state.
 ## Abductables opt in via the "abductable" group (most of the world is NOT).
 
-signal human_carried(total: int)
-
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_DOWN := 120.0       # ground probe for beam length (same span as the player's)
 const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of the capture radius
@@ -27,9 +25,7 @@ var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
 
 @onready var player: CharacterBody3D = get_parent()
-# null on rivals — the beam is shared by every saucer (1.8), only the player has a HUD
-@onready var carried_label: Label = get_node_or_null("../AimSystem/UI/CarriedLabel")
-# null on rivals too — they consume vehicles without gaining items until the
+# null on rivals — they consume vehicles without gaining items until the
 # economy-aware AI lands at 3.6 (denial-by-eating is legitimate meanwhile)
 @onready var _slots: Node = get_node_or_null("../ItemSlots")
 
@@ -51,7 +47,6 @@ func _ready() -> void:
 	_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cone.visible = false
 	add_child(_cone)
-	_update_label()
 	get_node("../Health").died.connect(_on_died)
 	GameState.register(player)  # show every saucer on the scoreboard from t=0
 
@@ -101,10 +96,7 @@ func _on_abducted(obj: Node3D) -> void:
 			if player.has_method("heal"):
 				player.heal(obj.yield_amount())
 			if obj.pool_tracked():
-				carried += 1
-				_update_label()
-				GameState.record_abduction(player)  # pool -1, this saucer's score +1
-				human_carried.emit(carried)
+				carried += 1  # feeds the drop-on-wreck spill; scoring is kills-only since 3.4
 
 
 ## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected
@@ -212,17 +204,15 @@ func receive_stolen(obj: Node3D) -> void:
 	_pulse = 1.0  # transfer flash on the receiving beam too (§4.4 readability)
 
 
-## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a wrecked
-## saucer spills a fraction of its catch back onto the battlefield, grabbable
-## again. Symmetric by design — rivals get the same treatment at 1.8.
-## (Pool accounting retires at 3.4; the spill itself stays a signature moment.)
+## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a killed
+## saucer spills half the abductees it ate back onto the battlefield, grabbable
+## again — the kill site becomes a health bounty for whoever swoops first
+## (usually the killer; contesting it is the point). Symmetric for rivals.
 func _on_died() -> void:
 	var dropped := int(floorf(carried * Tuning.drop_on_wreck_fraction))
+	carried = 0  # a fresh saucer spawns with an empty stomach
 	if dropped <= 0:
 		return
-	carried -= dropped
-	GameState.record_drop(player, dropped)  # spilled off this saucer's score, back into the pool
-	_update_label()
 	for i in dropped:
 		var human: Node3D = HUMAN_SCENE.instantiate()
 		get_tree().current_scene.add_child(human)
@@ -290,8 +280,3 @@ func _probe_ground_y() -> float:
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position.y if hit else NAN
-
-
-func _update_label() -> void:
-	if carried_label:
-		carried_label.text = "CARRIED %d" % carried

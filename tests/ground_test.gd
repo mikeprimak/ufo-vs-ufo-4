@@ -11,8 +11,11 @@ func _ready() -> void:
 			"SHOTGUNNERS (olive, in the crowds): pellet cones up close — GRAB ",
 			"them (they score like humans) or shoot them (dead, no score). ",
 			"PLANES (purple, parked east): rise when you're within ~70u, then ",
-			"strafing passes at your height — lock and shred; they nose-dive. ",
-			"The red rival still contests everything. MISSILE CRATES (orange pillars) are the only way to get missiles — grab one before taking on a tank. Fly far enough out and the invisible boundary sets you back. R = relocate to spawn.")
+			"strafing passes at your height — track and shred; they nose-dive. ",
+			"The red rival still contests everything. NO crates since 3.1 — ",
+			"weapons come from abducting military vehicles (see arena/slots ",
+			"tests). Fly far enough out and the invisible boundary sets you ",
+			"back. R = relocate to spawn.")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

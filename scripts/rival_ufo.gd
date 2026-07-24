@@ -4,8 +4,8 @@ extends CharacterBody3D
 ## shove/slam-window) with a brain on top. Three states re-picked at a slow
 ## think tick: HUNT (fly over the nearest human — the shared TractorBeam does
 ## the dwell-and-grab), FIGHT (orbit the player, burst-fire with aim error,
-## occasional full-speed ram charge), FLEE (low health — run until auto-heal
-## recovers). Moderate skill, beatable, imperfect on purpose (no target
+## occasional full-speed ram charge), FLEE (low health — run for humans to eat;
+## no auto-heal since 3.4). Moderate skill, beatable, imperfect on purpose (no target
 ## leading, slow think tick, aim scatter). Wrecking it spills carried humans —
 ## the beam's own drop-on-wreck (§7 symmetry). If this is fun, the game works.
 
@@ -20,6 +20,7 @@ const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
 const SLOW_RADIUS := 8.0      # arrival ease-in starts here — the creep-over-a-human
+const FLEE_SNACK_CLEARANCE := 25.0  # fleeing food runs skip humans this close to the threat
 
 var _state := State.HUNT
 var _think_cd := 0.0
@@ -54,13 +55,13 @@ func _ready() -> void:
 
 
 ## Body-level contracts (§5b pattern) — weapons, rams, and the beam talk to
-## the body; it forwards to components.
-func take_hit(damage: float) -> void:
+## the body; it forwards to components. `attacker` (3.4) feeds kill credit.
+func take_hit(damage: float, attacker: Node = null) -> void:
 	# provocation: a hit re-arms the fight (clears the bout timer and the
 	# break-off cooldown) — you can't snipe a disengaged rival for free
 	_fight_t = 0.0
 	_reengage_cd = 0.0
-	_health.take_hit(damage)
+	_health.take_hit(damage, attacker)
 
 
 func is_wrecked() -> bool:
@@ -224,7 +225,13 @@ func _think() -> void:
 			_face_target = null
 			_gun.set_target(null)
 			_ram_left = 0.0
-			if player_alive:
+			# no auto-heal (3.4): the only way back up is EATING — run for the
+			# nearest human that isn't at the player's feet, and the shared
+			# beam heals on the way through (recover threshold ends the flee)
+			var snack := _flee_snack(player if player_alive else null)
+			if snack != null:
+				_goal = snack.global_position
+			elif player_alive:
 				var flee_dir := global_position - player.global_position
 				flee_dir.y = 0.0
 				if flee_dir.length() < 0.01:
@@ -252,6 +259,26 @@ func _nearest_human() -> Node3D:
 	for h in get_tree().get_nodes_in_group("humans"):
 		var h3 := h as Node3D
 		if h3 == null:
+			continue
+		var d := global_position.distance_squared_to(h3.global_position)
+		if d < best_d:
+			best = h3
+			best_d = d
+	return best
+
+
+## Fleeing food run (3.4): recovery means abducting now, so pick the nearest
+## human comfortably clear of the threat — a snack at the player's feet is not
+## an escape route.
+func _flee_snack(threat: Node3D) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for h in get_tree().get_nodes_in_group("humans"):
+		var h3 := h as Node3D
+		if h3 == null:
+			continue
+		if threat != null \
+				and h3.global_position.distance_to(threat.global_position) < FLEE_SNACK_CLEARANCE:
 			continue
 		var d := global_position.distance_squared_to(h3.global_position)
 		if d < best_d:
@@ -309,7 +336,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	dir = dir.normalized()
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		other.take_hit(Tuning.ram_damage)
+		other.take_hit(Tuning.ram_damage, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 
@@ -323,6 +350,13 @@ func _on_died() -> void:
 
 
 func _on_regenerated() -> void:
+	# respawn (3.4): come back at the arena point farthest from living enemies,
+	# fresh goals. Legacy scenes (no markers) regen in place, as before.
+	var point := GameState.respawn_point_for(self)
+	if point != Vector3.INF:
+		global_position = point
+		_flat = Vector3.ZERO
+		_goal = point
 	_visual.visible = true
 	_shape.set_deferred("disabled", false)
 	_state = State.HUNT  # fresh saucer, fresh priorities

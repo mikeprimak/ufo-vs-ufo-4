@@ -110,4 +110,4 @@ func _on_tracer_hit(hit_position: Vector3, collider: Object) -> void:
 			break
 	var node := collider as Node
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.gun_damage)
+		node.take_hit(Tuning.gun_damage, body)  # kill credit (3.4)

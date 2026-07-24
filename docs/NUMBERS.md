@@ -57,7 +57,7 @@
 | Abductable flag | group `abductable` | explicit opt-in (ECONOMY §3) — scenery is never in it; beam scans only this group |
 | Beam visual | transient | lit only while something is in transit + capture/voomp flashes; elaborate treatment at Phase 6 |
 | Humans carried cap | none (or high) | you can hoard; risk = dropping on wreck |
-| Drop-on-wreck fraction | 50% | wrecked UFO spills half its carried humans (retires with pool scoring at 3.4) |
+| Drop-on-wreck fraction | 50% | a killed saucer spills half the abductees it ate back out — the kill site is a health bounty (3.4) |
 
 ## Abduction swipe (built at 3.2, anticipation rework same sitting — WEAPONS_SPEC §4)
 | Value | Start | Notes |
@@ -75,21 +75,22 @@
 |---|---|---|
 | Categories | humans/livestock → HEALTH · military vehicle → OFFENSIVE · civilian vehicle → DEFENSIVE | silhouette + color legibility: person/blue · jeep/olive · van/white-red · cow/white |
 | Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
-| Health yield | human +15 hp · livestock +30 hp | the ONLY health source once auto-heal retires at 3.4; rivals heal off the same beam |
+| Health yield | human +15 hp · livestock +30 hp | the ONLY health source (auto-heal died at 3.4); rivals heal off the same beam |
 | Offensive grants | machine gun 150 rounds · missile 3 | military stays RARE (§9 — scarcity is the balancing lever) |
 | Defensive grant | shield | placeholder set; full defensive roster lands in Phase 4 |
 | Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
-| Pool books | humans only | vehicles/livestock live outside the 2.3 pool/score (which retires at 3.4 anyway) |
 
-## Win / scoring
+## Match — timed DEATHMATCH (3.4, 2026-07-24 pivot ruling; replaces the 2.3/2.4 pool-scoring loop)
 | Value | Start | Notes |
 |---|---|---|
-| Humans in pool (Earth) | 40 | whole-match shared reserve; tune per arena |
-| Humans on field at once | 16 | field cap; the rest are reserve the respawn trickles in |
-| Human respawn | slow (1 per 4s) | keeps pool from starving before timer |
-| Match timer | 180 s | backstop; match usually ends on pool-empty |
-| Win | most abducted at end | pool-empty OR timer |
+| Win | MOST KILLS when the timer ends | the one end condition; DRAW on a tie, NOBODY if no one scored |
+| Match timer | 180 s | tune for "one more match" |
+| Respawn delay | 3.0 s | was regen_downtime 1.5 — death should sting; world keeps running |
+| Respawn placement | arena `respawn_point` farthest from living enemies | 6 markers in Sector 51 (one per district edge); legacy scenes respawn in place |
+| Death cost | slots + ammo KEPT · half the eaten abductees spill · relocated across the map | simplest ruling — respawning unarmed into a no-regen arena risked a stalemate; revisit at 3.5 |
+| Kill credit | killing blow's attacker; last aggressor within 4.0 s for wall/terrain deaths | tanks/shotgunners/suicides credit NOBODY (unregistered killers ignored) |
+| Humans on field at once | 16 (arena_test overrides 24) | spawner trickle, 1 per 4s — the health economy's drip until 3.5's diegetic regen; the 2.3 depleting POOL is retired |
 
 ## Combatants
 | Player + rivals | 6 total (5 rivals) | tunable |
@@ -101,9 +102,9 @@
 | Shotgunner | grab OR shoot; short-range fire | archetype, silly |
 | Plane | rises to your height, strafes | track like a rival |
 
-## Damage / regen (LIFTED)
-| Max health 100 · explode 1.0s · regen 1.5s · full on regen · auto-heal when not hit | lift |
-| Auto-heal: delay 3.0 s after last hit · rate 15 hp/s | dials staged at 1.5, built at 1.6 |
+## Health (3.4 — NO regeneration of ANY kind)
+| Max health 150 (was 100 — generous per ECONOMY_V2 §2: running battles, time to disengage and refill) · explode 1.0s · full health on respawn | health comes ONLY from abducting humans/livestock |
+| ~~Auto-heal (1.6): delay 3.0s · 15 hp/s~~ | DEAD at 3.4 — the no-regen ruling |
 
 ## ~~Energy gauge / always-on boost + shield~~ — DEAD at 3.3 (brawler pivot ruling)
 | The shared heat gauge, overheat stall, LT boost and LB shield ABILITIES are all deleted (2.1 system retired). Boost/shield exist only as slot ITEMS — shield built at 3.3 (table above), speed boost lands at 4.4. The boost camera-sell dials (pullback 0.25 / +12° FOV / ease 4) stay in Tuning, pre-wired for the item. | user ruling 2026-07-24 |
@@ -117,7 +118,7 @@
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
 
 ## Rival brawler AI (1.8)
-| Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest, infinite ammo · ram charge every 7s for 1.2s · fight bouts 7s then back to hunting (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until ≥ 70 · wander ring 40u | new |
+| Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest, infinite ammo · ram charge every 7s for 1.2s · fight bouts 7s then back to hunting (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until eating brings it ≥ 70 (3.4: food-run to the nearest human ≥25u clear of the threat — no auto-heal) · wander ring 40u | new |
 
 ## Ground forces (1.9)
 | Tank: 60 hp · range 60u · shell 30 u/s, 15 dmg, every 2.5s · turret 60°/s, 8° fire cone · dead = scorched wreck (area cleared) | new |

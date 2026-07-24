@@ -1,42 +1,36 @@
 extends Node
-## Match-level state (GAME_SPEC §7): the shared, depleting human POOL, each
-## combatant's SCORE, the match TIMER, and the win check. Pool + scores built at
-## 2.3; timer + end-condition + winner added at 2.4.
+## Match-level state — TIMED DEATHMATCH since 3.4 (2026-07-24 pivot ruling):
+## each combatant's KILLS, the match TIMER, and the win check. The 2.3/2.4
+## human-pool scoring is retired — abduction is the item economy, not the
+## objective (ECONOMY_V2 §14).
 ##
-## - Pool (`humans_remaining`): the contested resource — grabbable humans on the
-##   field PLUS the reserve not yet spawned; it does NOT count carried ones.
-##   Any abduction drains it by one; drop-on-wreck refunds what was spilled.
-## - Score: humans a combatant is currently HOLDING. Not a running total —
-##   getting wrecked spills carry, so the number can go DOWN (that is the whole
-##   point of stealing drops). Lazily keyed by the saucer Node.
-## - End (Option 1 + timer backstop): the match ends the instant the pool hits
-##   zero OR the timer expires — whichever first — and the most-carried wins.
+## - Score: kills. Only registered combatants (saucers with a beam) can score;
+##   record_kill ignores anything else, so tank/terrain deaths credit nobody.
+## - End: the timer expires (TIME UP) — the one end condition. Most kills wins.
 ##
 ## Three phases, driven by two flags:
-##   no match  (running=false, over=false): legacy scenes with hand-placed
-##             humans — scores tally, but there's no pool/timer/end.
-##   in match  (running=true):  pool drains, timer ticks, end can fire.
+##   no match  (running=false, over=false): legacy test scenes — kills still
+##             tally on the board, but there's no timer/end.
+##   in match  (running=true):  timer ticks, end can fire.
 ##   over      (over=true):     frozen — scores locked, results showing.
 
-signal changed                              # pool/score/timer moved — HUD repaints
+signal changed                              # score/timer moved — HUD repaints
 signal match_ended(winner: String, reason: String)
 
-var humans_remaining := 0                   # the pool (field + reserve, excludes carried)
 var match_time_left := 0.0
 var match_running := false
 var match_over := false
 
 var _combatants: Array[Node] = []           # registration order (YOU first) — stable scoreboard
-var _scores := {}                           # saucer Node -> humans currently carried
+var _scores := {}                           # saucer Node -> kills
 var _names := {}                            # saucer Node -> display name
 var _last_shown_sec := -1                   # only repaint the HUD when the clock's whole second changes
 
 
-## Called by whoever owns the match setup (the spawner). Order-independent vs
-## saucer registration: it zeroes any scores already registered and resets the
-## pool/timer; saucers that register afterwards simply start at zero.
+## Called by whoever owns the match setup (the arena's spawner).
+## Order-independent vs saucer registration: it zeroes any scores already
+## registered and resets the timer; saucers registering later start at zero.
 func start_match() -> void:
-	humans_remaining = Tuning.human_pool_size
 	match_time_left = Tuning.match_time
 	match_running = true
 	match_over = false
@@ -50,10 +44,6 @@ func _process(delta: float) -> void:
 	if not match_running:
 		return
 	match_time_left = maxf(match_time_left - delta, 0.0)
-	# end the instant either condition trips — pool first, it's the dramatic one
-	if humans_remaining <= 0:
-		_end_match("POOL EMPTY")
-		return
 	if match_time_left <= 0.0:
 		_end_match("TIME UP")
 		return
@@ -64,31 +54,18 @@ func _process(delta: float) -> void:
 
 
 ## Each saucer registers once (via its shared TractorBeam) so it shows on the
-## board from t=0, before it has grabbed anything.
+## board from t=0, before it has killed anything.
 func register(saucer: Node) -> void:
 	_ensure(saucer)
 	changed.emit()
 
 
-func record_abduction(saucer: Node) -> void:
-	if match_over:
-		return  # match's done — the tally is frozen
-	_ensure(saucer)
-	_scores[saucer] += 1
-	if match_running:
-		humans_remaining = maxi(humans_remaining - 1, 0)
-	changed.emit()
-
-
-## Drop-on-wreck (§7): a wrecked saucer spilled `count` of its carry back onto
-## the field — off its score, back into the pool for anyone to re-grab.
-func record_drop(saucer: Node, count: int) -> void:
-	if match_over or count <= 0:
+## A registered combatant wrecked another saucer. Unregistered killers (tanks,
+## shotgunners, the arena itself) are ignored — no credit, by design.
+func record_kill(killer: Node) -> void:
+	if match_over or not _scores.has(killer):
 		return
-	_ensure(saucer)
-	_scores[saucer] = maxi(_scores[saucer] - count, 0)
-	if match_running:
-		humans_remaining += count
+	_scores[killer] += 1
 	changed.emit()
 
 
@@ -100,6 +77,31 @@ func score_of(saucer: Node) -> int:
 ## group-tagging bodies; anything with a beam registered here at _ready.
 func combatants() -> Array[Node]:
 	return _combatants
+
+
+## Respawn placement (3.4): arenas drop "respawn_point" markers; a respawning
+## saucer takes the one farthest from the nearest living enemy saucer (cheap
+## anti-spawn-camp — a handful of points × a handful of saucers). Returns
+## Vector3.INF when the scene has none: legacy scenes respawn in place.
+func respawn_point_for(saucer: Node3D) -> Vector3:
+	var best := Vector3.INF
+	var best_d := -1.0
+	for m in get_tree().get_nodes_in_group("respawn_point"):
+		var m3 := m as Node3D
+		if m3 == null:
+			continue
+		var nearest := INF
+		for c in _combatants:
+			var e := c as Node3D
+			if e == null or e == saucer or not is_instance_valid(e):
+				continue
+			if e.has_method("is_wrecked") and e.is_wrecked():
+				continue
+			nearest = minf(nearest, m3.global_position.distance_to(e.global_position))
+		if nearest > best_d:
+			best_d = nearest
+			best = m3.global_position
+	return best
 
 
 func scoreboard_lines() -> Array[String]:
@@ -115,11 +117,11 @@ func _end_match(reason: String) -> void:
 	match_running = false
 	match_over = true
 	match_time_left = 0.0
-	changed.emit()                      # final POOL/TIME repaint before the banner
+	changed.emit()                      # final TIME repaint before the banner
 	match_ended.emit(_winner(), reason)
 
 
-## Most-carried wins. A shared top score is a DRAW; nobody scoring is NOBODY.
+## Most kills wins. A shared top score is a DRAW; nobody scoring is NOBODY.
 func _winner() -> String:
 	var best := -1
 	var name := "NOBODY"

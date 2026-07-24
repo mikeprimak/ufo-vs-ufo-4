@@ -87,7 +87,7 @@ var missile_retarget_interval := 0.25    # s between cone scans (perf: not per-f
 var beam_capture_radius := 4.0           # horizontal vacuum radius, units — greedy: a strafing run sweeps a swathe (was catch 2.5 under the dwell model)
 var beam_transit_time := 1.0             # s from capture to inside the hull — LOAD-BEARING: this is the swipe steal window (3.2), uniform for every object type
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
-var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans (retires with pool scoring at 3.4)
+var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abductees back out — the kill site becomes a health bounty (3.4)
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
@@ -108,11 +108,12 @@ var swipe_dive_max_s := 2.2              # ...so slow approaches get a long glid
 var swipe_dive_depth := 4.5              # units below hover height at the trough of the dive (user retune: was 3.0 — deeper = clearer steal)
 var swipe_dive_lerp := 12.0              # /s hover follow during the dive — tracks the arc (terrain_follow_lerp is 3.0)
 
-# ---- Win / scoring ----
-var human_pool_size := 40                # Earth start; the whole match's shared reserve; tune per arena
-var human_field_cap := 16                # max humans ON the field at once — the rest are reserve the respawn trickles in
-var human_respawn_interval := 4.0        # s per respawned human — pool shouldn't starve early
-var match_time := 180.0                  # s backstop; match usually ends on pool-empty
+# ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
+var match_time := 180.0                  # s — the one end condition since 3.4
+var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
+var kill_credit_window := 4.0            # s your last aggressor keeps kill credit if the wall/terrain finishes you
+var human_field_cap := 16                # max humans ON the field at once (spawner trickle; diegetic regen is 3.5)
+var human_respawn_interval := 4.0        # s per trickled human — the health economy's drip until 3.5
 
 # ---- Combatants ----
 var rival_count := 5                     # 6 total with the player
@@ -137,8 +138,8 @@ var rival_fight_commit_s := 7.0          # fight bout length — then it remembe
 var rival_reengage_cd := 6.0             # s after breaking off before proximity alone re-engages
 var rival_orbit_jitter := 0.4            # ± fraction of orbit_dist rerolled on each weave
 var rival_orbit_flip_s := 3.5            # ~s between orbit reversals/weaves (randomized ±50%)
-var rival_flee_health := 30.0            # below this → run...
-var rival_recover_health := 70.0         # ...until auto-heal brings it back here
+var rival_flee_health := 30.0            # below this → run for humans to eat (no auto-heal since 3.4)...
+var rival_recover_health := 70.0         # ...back to hunting once eating brings it here
 var rival_wander_radius := 40.0          # loiter ring when no humans are left
 
 # ---- Ground forces (1.9 — below-you threats: don't score, threaten farming) ----
@@ -174,12 +175,11 @@ var shield_reflect_chance := 0.75        # odds a deflected bullet snaps back at
 var shield_reflect_cone_deg := 6.0
 var shield_radius := 2.2
 
-# ---- Health / wreck / regen (LIFTED — can't die; all consequences cost TIME) ----
-var max_health := 100.0
-var crash_anim_time := 1.0               # explosion moment before regen countdown
-var regen_downtime := 1.5                # fast + continuous, no fade-to-black
-var heal_delay := 3.0                    # s without damage before auto-heal starts (built at 1.6)
-var heal_rate := 15.0                    # hp/s once healing
+# ---- Health (3.4 — NO regeneration of ANY kind: health comes ONLY from
+# ---- abducting humans/livestock, ECONOMY_V2 §2; pool generous so fights are
+# ---- running battles, not instant kills) ----
+var max_health := 150.0                  # was 100 — generous per §2: time to disengage, break LOS, refill
+var crash_anim_time := 1.0               # explosion moment before the respawn countdown
 var weapon_hit_speed_penalty := 0.12     # decaying penalty SHAPE lifted; re-decide the
 var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 caveat)
 

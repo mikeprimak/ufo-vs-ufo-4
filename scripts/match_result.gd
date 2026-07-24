@@ -1,9 +1,9 @@
 extends Label
-## Match-over banner (step 2.4). Hidden through the match; on `match_ended` it
-## shows the reason (POOL EMPTY / TIME UP), the verdict, and the final board,
+## Match-over banner. Hidden through the match; on `match_ended` it shows the
+## reason (TIME UP since 3.4), the verdict (most kills), and the final board,
 ## then FREEZES the arena (pauses the tree) so the end reads as an end. The test
 ## scene owns "play again" (it must run while paused — process_mode ALWAYS).
-## Full match flow (menu → results screen → replay) is Phase 5's job; this is
+## Full match flow (menu → results screen → replay) is Phase 7's job; this is
 ## the primitive that proves the win condition fires.
 
 func _ready() -> void:

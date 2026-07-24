@@ -31,7 +31,7 @@ func _ready() -> void:
 
 
 ## Shot = dead, no score for anyone. Grabbing is the scoring route (§9).
-func take_hit(_damage: float) -> void:
+func take_hit(_damage: float, _attacker: Node = null) -> void:
 	if _dead or _beaming:
 		return
 	_dead = true
@@ -86,4 +86,4 @@ func _next_pellet() -> Node3D:
 func _on_pellet_hit(_hit_position: Vector3, collider: Object) -> void:
 	var node := collider as Node
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.shotgunner_pellet_damage)
+		node.take_hit(Tuning.shotgunner_pellet_damage, self)  # unregistered — kills credit nobody

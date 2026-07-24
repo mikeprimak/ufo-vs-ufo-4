@@ -9,10 +9,10 @@ func _ready() -> void:
 			"race it to a cluster and hoover first. Get close (~45u) and it ",
 			"turns to FIGHT: orbits you, burst-fires (scattered — dodgeable), ",
 			"and about every 7s charges a full-speed RAM. Shoot/missile/ram it; ",
-			"below 30 hp it FLEES until auto-heal recovers it. Wreck it while ",
-			"it carries humans and HALF spill out — steal them. It slams into ",
-			"walls like you do: shove it into the east wall for the 30 dmg hit. ",
-			"R = relocate to spawn.")
+			"below 30 hp it FLEES and hunts humans to eat (no auto-heal). Kill ",
+			"it and HALF its eaten humans spill out — hoover the wreck site. It ",
+			"slams into walls like you do: shove it into the east wall for the ",
+			"30 dmg hit. R = relocate to spawn.")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

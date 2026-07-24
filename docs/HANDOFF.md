@@ -2,7 +2,32 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting) — STEP 3.3 YIELDS + TWO ITEM SLOTS BUILT, awaiting playtest verdict
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 2) — STEP 3.4 DEATH + DEATHMATCH WIN BUILT, awaiting playtest verdict
+
+**The game is a timed deathmatch now** (pivot ruling ② executed; ROADMAP 3.4). You CAN die, you respawn, most kills wins — and **NO health regeneration of any kind exists anymore**:
+
+- **Auto-heal DELETED** (health.gd; `heal_delay`/`heal_rate` gone). Health comes ONLY from abduction: humans +15, cows +30. `max_health` 100 → **150** (ECONOMY §2: generous pool = running battles — disengage, break LOS, refill, re-enter).
+- **KILLS scoreboard replaces the pool board** (GameState reworked): `record_kill`, timer-only end (`TIME UP`), most kills wins, DRAW/NOBODY kept. Pool books (`humans_remaining`, `record_abduction`/`record_drop`, `human_pool_size`) deleted; `tests/pool_test` deleted with them (git has it). HUD: TIME + KILLS header + per-saucer counts; CARRIED label gone.
+- **Kill credit:** every `take_hit` carries an optional attacker. Killing blow's attacker scores; anonymous finishes (wall slam, terrain) credit the last aggressor within `kill_credit_window` 4s — so ram-into-wall kills pay. Tanks/shotgunners overwrite that memory but are unregistered → credit NOBODY. Suicide = no credit, no penalty.
+- **Death → respawn** after `respawn_delay` 3.0s (was 1.5 regen) at the Sector 51 `respawn_point` **farthest from living enemies** (6 markers, one per district edge, placed by the arena builder). Legacy scenes without markers still regen in place. **Death cost ruling (open resolved, simplest): slots/ammo KEPT** — unarmed respawns into a no-regen arena risked a stalemate before 3.5; cost = the kill + the spill + the trip back. Revisit at 3.5.
+- **Drop-on-wreck = the kill bounty now:** dying spills half the humans you ate (floor(carried×0.5)) and resets the count — the wreck site is health bait, contested like everything else.
+- **Rival FLEE = food run** (no auto-heal to wait on): low-health rivals run for the nearest human ≥25u clear of the threat and eat their way back to `rival_recover_health`. Spawner decoupled from the dead pool: trickles the field to `human_field_cap` forever (the interim drip until 3.5's diegetic regen).
+- **Practice fixture removed from arena_test** (per the 3.2 note — it would farm the kills board); still standalone in `tests/swipe_test.tscn`.
+- **Verified:** 8 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 9/9 — no-self-heal, direct + window + unregistered kill credit, far-marker respawn with full health, items kept, spill 2-of-4 + stomach reset, TIME UP end frozen.
+- Committed; tag `step-3.4-deathmatch` after your playtest verdict. **NEXT: 3.5 diegetic regen + district economy** (humans walk out of buildings, livestock wanders in, vehicles drive in — never pop; per-district regen_interval/regen_cap; scarcity per ECONOMY §8). Then 3.6 five rivals + economy-aware AI.
+
+## How to playtest 3.4 (main scene tests/arena_test.tscn)
+- **The match:** 3:00 on the clock, KILLS board top-right. Kill a rival (missiles from the test range make it quickest) — your count ticks. Die and you're across the map 3s later, full health, items intact.
+- **No healing:** take tank fire and watch HP sit there. The only way back up is eating — humans +15, cows +30 in the wash. Does the health-run-under-pressure loop feel like the game now?
+- **The kill bounty:** wreck a rival that's been farming and its eaten humans spill out — swoop the wreck site. Watch rivals do the same to you.
+- **Ram credit:** shove a rival into a mesa inside the 0.6s window — the slam kill should credit YOU on the board.
+- **Fleeing rivals:** chip one below 30 hp — it should break for the nearest safe human cluster and eat, not orbit forever. Kill it mid-run or let it come back fat.
+- **Respawn feel:** is 3s downtime + far-side placement the right sting? Dials: `respawn_delay`, `kill_credit_window`, `max_health` (150), `match_time` (180), marker spots in `sector51_arena.gd _place_respawn_points`.
+- **The question worth answering:** does dying MATTER (and killing pay) enough to hang the whole match on, while abduction stays the engine underneath?
+
+---
+
+## Previous (2026-07-24, eleventh sitting, part 1) — STEP 3.3 YIELDS + TWO ITEM SLOTS ✅ (continued to 3.4 = implicit approval), tagged `step-3.3-slots`
 
 **The abduction economy is the item economy now** (ECONOMY_V2 §5/§7, WEAPONS_SPEC §1) — and **the energy/heat gauge is DELETED** (pivot ruling ① executed):
 
@@ -14,7 +39,7 @@
 - **Vehicles/livestock extend human.gd** (`abductable_vehicle.gd` + three scenes in `scenes/ground/`) — full transit/swipe machinery inherited; only `abductable` group (rival hunting + pool books stay humans-only). **A swiped vehicle yields to the THIEF** — routing fires on whoever's beam finishes the draw-up.
 - **Sector 51 populated per district** (§8, in the arena builder): test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 cows + 1 civ · mesa maze nothing. **No regeneration until 3.5 — stripped stays stripped.**
 - **Verified:** 7 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 14/14 — grant/fire-dry/empty-inert/replace/deploy/pop/heals/pool-untouched/steal-lands-in-thief-slot.
-- Committed; tag `step-3.3-slots` after your playtest verdict. **NEXT: 3.4 death + deathmatch win** (kills board, respawns, auto-heal + pool scoring retire; opens: death cost for held items, respawn delay/placement, kill credit). Then 3.5 diegetic regen → 3.6 five rivals + AI.
+- Committed `a8cd702`, tagged `step-3.3-slots` (user continued to 3.4 = implicit approval; the 3.3 playtest checklist below still worth a pass inside a 3.4 match).
 
 ## How to playtest 3.3 (main scene tests/arena_test.tscn; flat sandbox: tests/slots_test.tscn)
 - **You start EMPTY** — bottom-left reads `RB —` / `LB —` and both bumpers do nothing. First stop: the **Test Range** (east) — olive military vehicles parked in the open. Hoover one → `RB MSL 3` or `RB GUN 150` and RB is live. That first armed moment IS the economy.

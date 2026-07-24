@@ -51,8 +51,9 @@ func _ready() -> void:
 
 ## Body-level damage entry (§5b pattern: weapons talk to the body, the body
 ## forwards to its components — they never probe for a Health node).
-func take_hit(damage: float) -> void:
-	_health.take_hit(damage)
+## `attacker` (3.4) is whoever dealt it — Health remembers it for kill credit.
+func take_hit(damage: float, attacker: Node = null) -> void:
+	_health.take_hit(damage, attacker)
 
 
 ## Health yield (3.3): abducting a human/livestock restores health — the only
@@ -313,12 +314,13 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	dir = dir.normalized()
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		other.take_hit(Tuning.ram_damage)
+		other.take_hit(Tuning.ram_damage, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 
-## Wreck: the saucer vanishes into the burst (Health plays it) — collision off
-## so nothing bumps an invisible ghost during the downtime. No fade-to-black.
+## Death (real since 3.4): the saucer vanishes into the burst (Health plays
+## it) — collision off so nothing bumps an invisible ghost while the respawn
+## delay ticks. The world keeps running; no fade-to-black.
 func _on_died() -> void:
 	_knockback = Vector3.ZERO  # a wreck clears any shove (donor _die call)
 	_hard_contact = false
@@ -328,7 +330,13 @@ func _on_died() -> void:
 	_col.set_deferred("disabled", true)
 
 
+## Respawn (3.4): arenas provide "respawn_point" markers — come back at the
+## one farthest from living enemies, full health, slots KEPT (death already
+## cost the kill + the spill + the trip back). Legacy scenes respawn in place.
 func _on_regenerated() -> void:
+	var point := GameState.respawn_point_for(self)
+	if point != Vector3.INF:
+		relocate_to(point)
 	_visual.visible = true
 	_shadow.visible = true
 	_col.set_deferred("disabled", false)

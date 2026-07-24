@@ -122,7 +122,7 @@ func _on_tracer_hit(hit_position: Vector3, collider: Object) -> void:
 	_spawn_spark(hit_position)
 	var node := collider as Node
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.gun_damage)
+		node.take_hit(Tuning.gun_damage, player)  # kill credit (3.4)
 
 
 func _spawn_spark(spark_position: Vector3) -> void:

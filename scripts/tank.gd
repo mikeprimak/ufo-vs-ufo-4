@@ -46,7 +46,7 @@ func _ready() -> void:
 	_fire_cd = randf() * Tuning.tank_fire_interval
 
 
-func take_hit(damage: float) -> void:
+func take_hit(damage: float, _attacker: Node = null) -> void:
 	if dead:
 		return
 	health -= damage
@@ -114,7 +114,9 @@ func _on_shell_hit(hit_position: Vector3, collider: Object) -> void:
 	if node and node.has_method("missile_blocked") and node.missile_blocked():
 		return
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.tank_shell_damage)
+		# attacker = the tank: overwrites any saucer's stale kill credit, and
+		# GameState ignores unregistered killers — a shell kill credits nobody
+		node.take_hit(Tuning.tank_shell_damage, self)
 		if node is Node3D and node.has_method("apply_shove"):
 			# half a missile's stagger — a shell landing should be FELT
 			var away: Vector3 = node.global_position - hit_position

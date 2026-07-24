@@ -62,6 +62,7 @@ func _enter_tree() -> void:
 	_build_dry_wash()
 	_build_outskirts()
 	_populate_abductables()
+	_place_respawn_points()
 	print("[sector51] arena built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -527,6 +528,19 @@ func _populate_abductables() -> void:
 	_yield_prop(LIVESTOCK_SCENE, Vector2(-20, 175))
 	_yield_prop(CIVILIAN_SCENE, Vector2(60, 160))
 	# Mesa Maze (north): nothing — safe retreat, poor loot (§8)
+
+
+## Respawn points (3.4 deathmatch): one per district edge, open ground, at
+## hover height. A respawning saucer takes the one farthest from living
+## enemies (GameState.respawn_point_for) — dying moves you across the map,
+## which is itself the death cost in a scarcity economy.
+func _place_respawn_points() -> void:
+	for at in [Vector2(0, 95), Vector2(120, -5), Vector2(-95, 5),
+			Vector2(20, 150), Vector2(0, -130), Vector2(75, -85)]:
+		var p := Node3D.new()
+		p.position = Vector3(at.x, ground_height(at.x, at.y) + Tuning.hover_height, at.y)
+		p.add_to_group("respawn_point", true)
+		add_child(p)
 
 
 func _yield_prop(scene: PackedScene, at: Vector2, item := "") -> void:

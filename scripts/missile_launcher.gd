@@ -101,7 +101,7 @@ func _on_exploded(explode_position: Vector3, collider: Object) -> void:
 	if node and node.has_method("missile_blocked") and node.missile_blocked():
 		return  # shield ate it — boom played above, nothing gets through
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.missile_damage)
+		node.take_hit(Tuning.missile_damage, player)  # kill credit (3.4)
 		# missile = small stagger + decaying speed dip, damage w/o control loss
 		# (GAME_SPEC); gun stays chip-only. Guards keep bare dummies valid.
 		if node is Node3D and node.has_method("apply_shove"):

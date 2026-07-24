@@ -1,12 +1,14 @@
 extends Node
-## Health / wreck / regen component (LIFTED from the donor per LIFT_MAP §3c —
-## its best structural idea). The model: damage never costs control; at zero
-## you explode and the world KEEPS RUNNING while a downtime ticks — no
-## fade-to-black, no game-over. The cost of dying is time (GAME_SPEC §10).
+## Health / wreck / respawn component (LIFTED shape from the donor per LIFT_MAP
+## §3c, deathmatch semantics since 3.4). The model: damage never costs control;
+## at zero you explode and the world KEEPS RUNNING while the respawn delay
+## ticks — no fade-to-black, no game-over screen. Death is REAL now: it scores
+## a kill for whoever caused it (2026-07-24 deathmatch ruling) and the body
+## relocates on respawn (the parent handles placement via `regenerated`).
 ## Owns the §5a "targets" group contract for its parent entity: in while
 ## alive, out while wrecked — missiles stop chasing a corpse and fly straight.
-## New at 1.6: auto-heal after heal_delay without damage (no repair economy).
-## A component (not inlined like the donor) so rivals reuse it at 1.8.
+## NO auto-heal (retired at 3.4): health comes ONLY from abducting
+## humans/livestock (ECONOMY_V2 §2). heal() is the beam's entry point.
 
 signal died
 signal regenerated
@@ -16,7 +18,8 @@ var health := 0.0
 var wrecked := false
 
 var _regen_left := 0.0
-var _heal_wait := 0.0
+var _last_attacker: Node = null   # most recent damager that could take kill credit
+var _credit_left := 0.0           # s the memory stays valid (shove-into-wall kills)
 var _burst: CPUParticles3D
 
 @onready var entity: Node3D = get_parent()
@@ -29,22 +32,23 @@ func _ready() -> void:
 	add_child(_burst)
 
 
-## Damage without control loss. The donor also taxed forward speed here —
-## racer semantics, NOT ported (LIFT_MAP §1): on a dual-stick a speed dip
-## reads as sluggishness. Hit weight comes from missile stagger at 1.7.
-func take_hit(damage: float) -> void:
+## Damage without control loss. `attacker` (optional) is whoever dealt it —
+## remembered briefly so environment deaths inside the window (shoved into a
+## wall, staggered into a mesa) still credit the aggressor.
+func take_hit(damage: float, attacker: Node = null) -> void:
 	if wrecked:
 		return
 	health -= damage
-	_heal_wait = Tuning.heal_delay
+	if attacker != null and attacker != entity:
+		_last_attacker = attacker
+		_credit_left = Tuning.kill_credit_window
 	health_changed.emit(health)
 	if health <= 0.0:
 		_die()
 
 
 ## Abduction health yield (3.3, ECONOMY_V2 §5): humans/livestock restore this
-## much on the voomp — the only healing that will remain once auto-heal
-## retires at 3.4. Never revives a wreck.
+## much on the voomp — the ONLY healing in the game. Never revives a wreck.
 func heal(amount: float) -> void:
 	if wrecked:
 		return
@@ -58,20 +62,22 @@ func _physics_process(delta: float) -> void:
 		if _regen_left <= 0.0:
 			_regen()
 		return
-	if health < Tuning.max_health:
-		if _heal_wait > 0.0:
-			_heal_wait = maxf(_heal_wait - delta, 0.0)
-		else:
-			health = minf(health + Tuning.heal_rate * delta, Tuning.max_health)
-			health_changed.emit(health)
+	_credit_left = maxf(_credit_left - delta, 0.0)
 
 
 func _die() -> void:
 	wrecked = true
-	_regen_left = Tuning.regen_downtime
+	_regen_left = Tuning.respawn_delay
 	entity.remove_from_group("targets")
 	_burst.global_position = entity.global_position
 	_burst.restart()
+	# kill credit: the killing blow's attacker, or the recent aggressor whose
+	# shove/stagger put us into the wall. Suicides and pure terrain deaths
+	# credit nobody (GameState ignores unregistered killers like tanks).
+	if is_instance_valid(_last_attacker) and _credit_left > 0.0:
+		GameState.record_kill(_last_attacker)
+	_last_attacker = null
+	_credit_left = 0.0
 	died.emit()
 
 

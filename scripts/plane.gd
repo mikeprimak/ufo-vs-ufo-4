@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(_burst)
 
 
-func take_hit(damage: float) -> void:
+func take_hit(damage: float, _attacker: Node = null) -> void:
 	if _dead:
 		return
 	health -= damage

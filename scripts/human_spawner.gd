@@ -1,14 +1,13 @@
 extends Node3D
-## Human pool spawner (step 2.3). Scatters the shared human pool across the
-## arena — data-driven (uniform random within a radius, ray-snapped to the
-## ground), NEVER hand-placed (same discipline as pickup_field). Fills the field
-## to `human_field_cap` up front so the arena isn't empty on spawn, then trickles
-## ONE replacement every `human_respawn_interval`, drawn from the pool's reserve.
-##
-## The field target is capped by the pool itself (`GameState.humans_remaining`),
-## so as abductions outrun drop-on-wreck refunds the reserve drains, the field
-## thins, and the pool heads for empty. Acting on that empty pool (match end) is
-## 2.4's job — here the spawner just keeps the field fed while there's reserve.
+## Human spawner. Scatters humans across the arena — data-driven (uniform
+## random within a radius, ray-snapped to the ground), NEVER hand-placed (same
+## discipline as the arena builder). Fills the field to `human_field_cap` up
+## front so the arena isn't empty on spawn, then trickles ONE replacement every
+## `human_respawn_interval` — the health economy's drip (3.4: health comes ONLY
+## from abduction, so the field must never fully starve). The 2.3 depleting
+## POOL retired with pool scoring; DIEGETIC per-district regeneration (people
+## walking out of buildings, scarcity distribution) replaces this trickle at
+## 3.5. Also owns starting the deathmatch clock (owns_match).
 
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_UP := 100.0
@@ -18,7 +17,7 @@ const SPAWN_TRIES := 8           # rerolls when a point lands on top of hard cov
 
 @export var spawn_radius := 0.0   # 0 = use Tuning.arena_radius
 @export var edge_inset := 8.0     # keep scatter off the very rim
-@export var owns_match := true    # this spawner resets + owns the match pool
+@export var owns_match := true    # this spawner starts the deathmatch clock
 
 var _respawn_cd := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -46,15 +45,13 @@ func _process(delta: float) -> void:
 	if _respawn_cd > 0.0:
 		return
 	_respawn_cd = Tuning.human_respawn_interval
-	# one at a time (slow respawn) and never past what the pool still holds
+	# one at a time — the slow trickle IS the scarcity until 3.5's diegetic regen
 	if _materialized() < _field_target():
 		_spawn_one()
 
 
-## How many humans SHOULD be on the field: the steady-state cap, but never more
-## than the pool has left (so the field shrinks as the pool drains).
 func _field_target() -> int:
-	return mini(Tuning.human_field_cap, GameState.humans_remaining)
+	return Tuning.human_field_cap
 
 
 ## Humans physically present (grabbable, rising, or mid-drop) — all stay in the
