@@ -59,14 +59,16 @@
 | Humans carried cap | none (or high) | you can hoard; risk = dropping on wreck |
 | Drop-on-wreck fraction | 50% | wrecked UFO spills half its carried humans (retires with pool scoring at 3.4) |
 
-## Abduction swipe (built at 3.2 — WEAPONS_SPEC §4: the signature steal)
+## Abduction swipe (built at 3.2, anticipation rework same sitting — WEAPONS_SPEC §4)
 | Value | Start | Notes |
 |---|---|---|
-| Swipe radius | 3.0 u horizontal | saucer-center distance that counts as "the same space"; victim-side check every physics tick while anything is in transit |
-| Height window | 3.0 u vertical | a saucer below the plane (mid-dive, terraced ground) is NOT in the same space |
-| Rules (§4.2) | thief must NOT be abducting | else normal UFO collision, no steal; ALL in-transit objects transfer at once; transit RESTARTS under the thief — fresh ~1s window, so third-party re-swipes stay live (no immunity) |
-| Dive-under (§4.3) | 1.0 s · 4.5 u deep · follow 12/s | user retune after first playtest (was 0.6s/3.0u — steal read muddy); automatic, not player-controlled; mid-dive a saucer can't swipe or BE swiped (kills same-pass ping-pong); NOTE: dive now spans the whole ~1s restarted transit, so re-swiping the THIEF is effectively off — revisit if re-steals should matter |
-| Transfer tells (§4.4) | re-inflate + re-suck · flash on both beams · the dive | sound cue lands with all audio at Phase 6, same as the voomp |
+| Engage range | 12.0 u horizontal | a saucer CLOSING on a mid-transit victim commits to the pass this far out — its dive-under starts there, so the underpass clears the victim's hull instead of bumping it (user retune: the 3u contact trigger read as a collision) |
+| Min closing rate | 4.0 u/s (relative velocity) | slower = not an inbound run, no engage — parked/idle-adjacent saucers never ping-pong; relative, so flying YOUR loot over a parked saucer lets it dip and take it |
+| Steal radius | 3.0 u horizontal | the underpass takes the loot here (thief beneath, up to dive_depth+3 below); a slow same-plane drift into overlap still steals on contact |
+| Height window | 3.0 u vertical | for ENGAGING — terraced saucers aren't in the same space |
+| Dive-under (§4.3) | fitted 2·distance/closing, clamped 0.9–2.2 s · 4.5 u deep · follow 12/s | sin arc timed so the trough lands at the underpass; automatic, not player-controlled; mid-dive a saucer runs no swipe logic and can't be engaged; saucer rams suppressed while either party dives; saucer hulls are EXCLUDED from hover probes (a hull overhead read as ground and yanked the diver up into its victim — harness-caught) |
+| Rules (§4.2) | thief must NOT be abducting | at engage AND at the steal (grabbing loot mid-run aborts the pass); ALL in-transit objects transfer at once; transit RESTARTS under the thief — fresh ~1s window; a surfaced thief can be chased and re-swiped (closing gate applies), no immunity |
+| Transfer tells (§4.4) | the long glide-under · re-inflate + re-suck · flash on both beams | sound cue lands with all audio at Phase 6, same as the voomp |
 
 ## Win / scoring
 | Value | Start | Notes |

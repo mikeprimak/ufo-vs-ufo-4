@@ -20,6 +20,7 @@ const DROP_RING_MAX := 7.0    # ...to this far — spread out, grabbable again
 var carried := 0
 
 var _transit: Array[Node3D] = []  # objects currently in transit (beam stays lit; the swipe's loot)
+var _pending_thief: Node3D = null # inbound swiper we've committed the dive-under for
 var _pulse := 0.0             # flash on capture, on each completed voomp, and on a swipe, decays fast
 
 var _cone: MeshInstance3D
@@ -59,11 +60,13 @@ func _physics_process(delta: float) -> void:
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)
 	for obj in _find_captures():
 		_grab(obj)
-	# mid-dive we neither swipe nor GET swiped — below the plane both ways;
-	# without this the freshly-robbed victim steals straight back on the very
-	# next tick (the thief is still in range) and the loot ping-pongs forever
+	# mid-dive our own catch can't be taken (we're below the plane) and we run
+	# no swipe logic; without this the freshly-robbed victim steals straight
+	# back on the very next tick and the loot ping-pongs forever
 	if not _transit.is_empty() and not player.is_swipe_diving():
 		_try_swipe()
+	else:
+		_pending_thief = null
 	_update_cone(_probe_ground_y())
 
 
@@ -86,13 +89,51 @@ func _on_abducted(obj: Node3D) -> void:
 
 
 ## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected
-## victim-side: while our catch is mid-transit, any other saucer in the same
-## space takes it, IF it isn't abducting itself (§4.2 — that case stays a
-## normal collision) and isn't mid-dive (it's below the plane; also what stops
-## the pair ping-ponging the loot within one pass — a third saucer can still
-## hit the thief the moment it surfaces, so re-swipes stay live).
+## victim-side in two phases. ENGAGE: while our catch is mid-transit, any
+## saucer inside swipe_engage_range whose gap is CLOSING commits to the pass —
+## it starts its dive-under out there, arc fitted to the approach, so the
+## underpass clears our hull instead of bumping it (user retune: the 3u
+## contact-trigger read as a collision). STEAL: when the committed thief
+## passes inside swipe_radius (now beneath us), the loot transfers. A thief
+## that is itself abducting never engages (§4.2 — normal collision instead).
 func _try_swipe() -> void:
 	var p := player.global_position
+	if _pending_thief != null:
+		_update_pending(p)
+		if _pending_thief != null:
+			return  # committed to this pass — no second engagement meanwhile
+	_scan_for_thief(p)
+
+
+## Ride the committed pass: steal at the underpass, or call it off if the
+## thief broke away, got wrecked, or grabbed its own loot on the way in.
+func _update_pending(p: Vector3) -> void:
+	var thief := _pending_thief
+	if not is_instance_valid(thief) \
+			or (thief.has_method("is_wrecked") and thief.is_wrecked()):
+		_pending_thief = null
+		return
+	var d := Vector2(thief.global_position.x - p.x,
+			thief.global_position.z - p.z).length()
+	if d > Tuning.swipe_engage_range * 1.25:
+		_pending_thief = null  # broke off — its dive just plays out, a feint
+		return
+	var thief_beam := thief.get_node_or_null("TractorBeam")
+	if thief_beam == null or thief_beam.is_engaged():
+		_pending_thief = null  # started abducting mid-run — §4.2, no steal
+		return
+	var dy := thief.global_position.y - p.y
+	if d <= Tuning.swipe_radius and dy < Tuning.swipe_height_window \
+			and dy > -(Tuning.swipe_dive_depth + 3.0):
+		_robbed_by(thief_beam, thief)
+		_pending_thief = null
+
+
+## Look for an inbound swiper. Closing rate uses RELATIVE velocity, so flying
+## your loot over a parked saucer counts as an approach too (it dips and takes
+## it). A slow same-plane drift into overlap still steals via the old contact
+## radius — you can't creep through a beam untouched.
+func _scan_for_thief(p: Vector3) -> void:
 	for s in GameState.combatants():
 		var thief := s as Node3D
 		if thief == null or thief == player or not is_instance_valid(thief):
@@ -100,17 +141,31 @@ func _try_swipe() -> void:
 		if thief.has_method("is_wrecked") and thief.is_wrecked():
 			continue
 		if thief.has_method("is_swipe_diving") and thief.is_swipe_diving():
-			continue
+			continue  # already mid-pass on someone — not available
 		if absf(thief.global_position.y - p.y) > Tuning.swipe_height_window:
 			continue
-		var d := Vector2(thief.global_position.x - p.x,
-				thief.global_position.z - p.z).length()
-		if d > Tuning.swipe_radius:
+		var to_t := Vector2(thief.global_position.x - p.x,
+				thief.global_position.z - p.z)
+		var d := to_t.length()
+		if d > Tuning.swipe_engage_range:
 			continue
 		var thief_beam := thief.get_node_or_null("TractorBeam")
 		if thief_beam == null or thief_beam.is_engaged():
 			continue  # thief mid-abduction → no steal, normal UFO collision (§4.2)
-		_robbed_by(thief_beam, thief)
+		if d <= Tuning.swipe_radius:
+			_robbed_by(thief_beam, thief)  # already on top of us — contact steal
+			return
+		var closing := 0.0
+		if d > 0.01 and thief is CharacterBody3D:
+			var rel_v: Vector3 = (thief as CharacterBody3D).velocity - player.velocity
+			closing = -(to_t / d).dot(Vector2(rel_v.x, rel_v.z))
+		if closing < Tuning.swipe_min_closing:
+			continue  # not actually coming for it
+		# commit: fit the dive so its trough lands at the underpass (time to
+		# cross ≈ d/closing; the arc's trough sits at half its duration)
+		thief.swipe_dive(clampf(2.0 * d / closing,
+				Tuning.swipe_dive_min_s, Tuning.swipe_dive_max_s))
+		_pending_thief = thief
 		return
 
 

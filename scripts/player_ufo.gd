@@ -28,7 +28,8 @@ var _wobble_t := 0.0                     # time inside the current wobble
 var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 var _speed_ramp := 1.0                   # rolling re-start after regen/relocate — never a dead stop
 var _turn_vel := 0.0                     # smoothed steering rate (deg/s) — eases in/out
-var _swipe_dive_t := 0.0                 # counts down; > 0 = auto dive-under after a swipe (3.2)
+var _swipe_dive_t := 0.0                 # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
+var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted to the pass)
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -142,10 +143,10 @@ func _physics_process(delta: float) -> void:
 		var target_y := ground_y + Tuning.hover_height
 		var follow := Tuning.terrain_follow_lerp
 		if _swipe_dive_t > 0.0:
-			# swipe dive-under (WEAPONS_SPEC §4.3): automatic duck beneath the
-			# victim and back up — a sin arc on the hover target, chased at a
-			# much faster follow rate so the duck actually clears the other hull
-			var arc := sin(PI * (1.0 - _swipe_dive_t / Tuning.swipe_dive_time))
+			# swipe dive-under (WEAPONS_SPEC §4.3): automatic glide beneath the
+			# victim and back up — a sin arc on the hover target, its duration
+			# fitted to the pass so the trough lands at the underpass
+			var arc := sin(PI * (1.0 - _swipe_dive_t / _swipe_dive_len))
 			target_y -= Tuning.swipe_dive_depth * arc
 			follow = Tuning.swipe_dive_lerp
 		lift = (target_y - global_position.y) * follow
@@ -209,11 +210,15 @@ func apply_shove(impulse: Vector3) -> void:
 	_knockback += impulse
 
 
-## Swipe dive-under (3.2): brief automatic maneuver after stealing — the
-## saucer ducks beneath the victim and pops back up. Not player-controlled
-## (§4.3); horizontal movement stays live throughout.
-func swipe_dive() -> void:
-	_swipe_dive_t = Tuning.swipe_dive_time
+## Swipe dive-under (3.2): automatic maneuver for the pass — the saucer
+## glides beneath the victim and rises on the far side. Not player-controlled
+## (§4.3); horizontal movement stays live throughout. Idempotent mid-arc so
+## two beaming victims can't restart an in-progress dive.
+func swipe_dive(duration: float = -1.0) -> void:
+	if _swipe_dive_t > 0.0:
+		return
+	_swipe_dive_len = duration if duration > 0.0 else Tuning.swipe_dive_min_s
+	_swipe_dive_t = _swipe_dive_len
 
 
 func is_swipe_diving() -> bool:
@@ -338,9 +343,21 @@ func _probe_ground_y() -> float:
 	var from := global_position + Vector3.UP * RAY_UP
 	var to := global_position + Vector3.DOWN * RAY_DOWN
 	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = [get_rid()]
+	query.exclude = _probe_excludes()
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position.y if hit else NAN
+
+
+## Saucers never count as ground: the probe ray starts above us, and during a
+## swipe pass the victim's hull sits directly overhead — read as terrain it
+## would yank the diving thief up into the saucer it's stealing from.
+func _probe_excludes() -> Array[RID]:
+	var out: Array[RID] = [get_rid()]
+	for s in GameState.combatants():
+		var b := s as CollisionObject3D
+		if b != null and b != self and is_instance_valid(b):
+			out.append(b.get_rid())
+	return out
 
 
 func _update_visual(delta: float, flat_vel: Vector3) -> void:

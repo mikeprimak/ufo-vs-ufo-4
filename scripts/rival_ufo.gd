@@ -36,7 +36,8 @@ var _flat := Vector3.ZERO           # intent velocity (knockback rides separatel
 var _knockback := Vector3.ZERO
 var _ram_window := 0.0              # s in which a wall contact = slammed (1.7 rule)
 var _ram_hit_cd := 0.0              # s between rams WE deal (mirror of player's)
-var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under after a swipe (3.2)
+var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
+var _swipe_dive_len := 1.0          # this dive's full arc duration (fitted to the pass)
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -71,10 +72,13 @@ func apply_shove(impulse: Vector3) -> void:
 	_ram_window = Tuning.ram_kill_window  # any shove opens the slam window (1.7)
 
 
-## Swipe dive-under (3.2, mirror of the player's): automatic duck-and-rise
-## after stealing a mid-transit catch. Steering/AI goals stay live throughout.
-func swipe_dive() -> void:
-	_swipe_dive_t = Tuning.swipe_dive_time
+## Swipe dive-under (3.2, mirror of the player's): automatic glide-under for
+## the pass, duration fitted to it. Steering/AI goals stay live throughout.
+func swipe_dive(duration: float = -1.0) -> void:
+	if _swipe_dive_t > 0.0:
+		return
+	_swipe_dive_len = duration if duration > 0.0 else Tuning.swipe_dive_min_s
+	_swipe_dive_t = _swipe_dive_len
 
 
 func is_swipe_diving() -> bool:
@@ -119,8 +123,8 @@ func _physics_process(delta: float) -> void:
 		var target_y := ground_y + Tuning.hover_height
 		var follow := Tuning.terrain_follow_lerp
 		if _swipe_dive_t > 0.0:
-			# swipe dive-under (§4.3) — same sin-arc duck as the player's
-			var arc := sin(PI * (1.0 - _swipe_dive_t / Tuning.swipe_dive_time))
+			# swipe dive-under (§4.3) — same fitted sin-arc glide as the player's
+			var arc := sin(PI * (1.0 - _swipe_dive_t / _swipe_dive_len))
 			target_y -= Tuning.swipe_dive_depth * arc
 			follow = Tuning.swipe_dive_lerp
 		lift = (target_y - global_position.y) * follow
@@ -322,6 +326,17 @@ func _probe_ground_y() -> float:
 	var from := global_position + Vector3.UP * RAY_UP
 	var to := global_position + Vector3.DOWN * RAY_DOWN
 	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = [get_rid()]
+	query.exclude = _probe_excludes()
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position.y if hit else NAN
+
+
+## Mirror of the player's: saucer hulls never read as ground, or the hover
+## would yank a diving thief up into the victim it's passing under.
+func _probe_excludes() -> Array[RID]:
+	var out: Array[RID] = [get_rid()]
+	for s in GameState.combatants():
+		var b := s as CollisionObject3D
+		if b != null and b != self and is_instance_valid(b):
+			out.append(b.get_rid())
+	return out

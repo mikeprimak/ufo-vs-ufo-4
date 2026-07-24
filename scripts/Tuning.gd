@@ -93,12 +93,15 @@ var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on
 var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans (retires with pool scoring at 3.4)
 
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
-# ---- passing through a mid-transit saucer takes the in-transit catch) ----
-var swipe_radius := 3.0                  # horizontal saucer-center distance that counts as "the same space"
-var swipe_height_window := 3.0           # max vertical separation — a saucer below the plane (diving/terraced) is NOT in the same space
-var swipe_dive_time := 1.0               # s of automatic dive-under after a steal; mid-dive a saucer can't swipe or be swiped (user retune: was 0.6 — read too fast)
+# ---- passing under a mid-transit saucer takes the in-transit catch) ----
+var swipe_engage_range := 12.0           # a closing saucer starts its dive-under this far out (anticipation — user retune: the 3u bump-trigger read as a collision)
+var swipe_min_closing := 4.0             # u/s the gap must be shrinking to count as an inbound swipe run (parked/drifting saucers never engage)
+var swipe_radius := 3.0                  # horizontal distance where the underpass actually takes the loot
+var swipe_height_window := 3.0           # vertical band for ENGAGING (terraced saucers aren't in the same space); the diving thief steals from below
+var swipe_dive_min_s := 0.9              # dive arc duration is fitted to the pass (2·distance/closing), clamped here...
+var swipe_dive_max_s := 2.2              # ...so slow approaches get a long glide and fast runs still trough under the victim
 var swipe_dive_depth := 4.5              # units below hover height at the trough of the dive (user retune: was 3.0 — deeper = clearer steal)
-var swipe_dive_lerp := 12.0              # /s hover follow during the dive — fast duck + pop-back (terrain_follow_lerp is 3.0)
+var swipe_dive_lerp := 12.0              # /s hover follow during the dive — tracks the arc (terrain_follow_lerp is 3.0)
 
 # ---- Win / scoring ----
 var human_pool_size := 40                # Earth start; the whole match's shared reserve; tune per arena
