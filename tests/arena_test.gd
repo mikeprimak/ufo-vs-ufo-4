@@ -13,15 +13,15 @@ func _ready() -> void:
 	# run input while the tree is paused, so "play again" works on the frozen result
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_snap_to_terrain()
-	print("[arena_test] ready — SECTOR 51 DEATHMATCH + LIVING ECONOMY (3.5). ",
-			"3:00, most kills wins; no auto-heal (humans +15, cows +30). Every ",
-			"abductable is a district REGEN SLOT now: eat one and its ",
-			"replacement WALKS/DRIVES IN — investigators crawl from the crater ",
-			"wreck, scientists exit the barracks, soldiers step from bunkers, ",
-			"cows amble off the south rim, vehicles drive in on the east road ",
-			"and runway. Slow on purpose (humans ~20s, cows ~30s, vans ~60s, ",
-			"military ~90s + travel): a stripped district STAYS thin — range ",
-			"elsewhere. R = relocate; R = play again once it ends.")
+	print("[arena_test] ready — SECTOR 51: THE FULL BRAWL (3.6). 6 saucers, ",
+			"3:00, most kills wins. FIVE rivals live under your economy: they ",
+			"spawn unarmed, race you to the military vehicles, eat the same ",
+			"humans/cows (no auto-heal for anyone), bank + pop shields from ",
+			"vans, fire missiles when loaded, fight EACH OTHER, dive for any ",
+			"beam mid-transit within ~35u (guard your catch!), and steer ",
+			"around mesas instead of grinding. The living economy underneath: ",
+			"eaten abductables walk/drive back in on slow district clocks. ",
+			"F3 = FPS overlay (perf check!). R = relocate; R = play again.")
 
 
 ## Hand-placed actors ride the terrain: snap each to the ground under it.
@@ -35,7 +35,7 @@ func _snap_to_terrain() -> void:
 	for s in $Shotgunners.get_children():
 		s.position.y = arena.ground_height(s.position.x, s.position.z) + 0.06
 	for saucer in [$PlayerUFO, $Rivals/Rival1, $Rivals/Rival2, $Rivals/Rival3,
-			$Rivals/Rival4]:
+			$Rivals/Rival4, $Rivals/Rival5]:
 		saucer.position.y = arena.ground_height(saucer.position.x, saucer.position.z) \
 				+ Tuning.hover_height
 

@@ -1,10 +1,11 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://tests/rival_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
 [ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
 [ext_resource type="PackedScene" path="res://scenes/ground/human.tscn" id="5_human"]
+[ext_resource type="PackedScene" path="res://scenes/ground/military_vehicle.tscn" id="6_military"]
 
 [sub_resource type="BoxShape3D" id="ground_shape"]
 size = Vector3(400, 1, 400)
@@ -116,6 +117,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.06, 22)
 
 [node name="H14" parent="Humans" instance=ExtResource("5_human")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.06, 18)
+
+[node name="MilitaryGun" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0.05, -35)
+
+[node name="MilitaryMissile" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0.05, 25)
+item_id = "missile"
 
 [node name="RivalUFO" parent="." instance=ExtResource("4_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 9, -25)

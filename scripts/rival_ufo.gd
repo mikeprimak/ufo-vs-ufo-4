@@ -1,13 +1,14 @@
 extends CharacterBody3D
-## Rival brawler (step 1.8 — GAME_SPEC §14): hunts the shared human pool AND
-## fights, built on the 1.7 dummy-saucer physical skeleton (hover + Health +
-## shove/slam-window) with a brain on top. Three states re-picked at a slow
-## think tick: HUNT (fly over the nearest human — the shared TractorBeam does
-## the dwell-and-grab), FIGHT (orbit the player, burst-fire with aim error,
-## occasional full-speed ram charge), FLEE (low health — run for humans to eat;
-## no auto-heal since 3.4). Moderate skill, beatable, imperfect on purpose (no target
-## leading, slow think tick, aim scatter). Wrecking it spills carried humans —
-## the beam's own drop-on-wreck (§7 symmetry). If this is fun, the game works.
+## Rival brawler (1.8, full brawl AI at 3.6 — GAME_SPEC §14): lives under the
+## SAME economy as the player — spawns unarmed, arms itself only by abducting
+## vehicles (ItemSlots + the shared beam's yield routing), eats humans for its
+## only healing, and steals from beams on purpose. Three states re-picked at a
+## slow think tick: HUNT (need-driven: steal chance > food when low > weapon
+## when dry > defense > graze), FIGHT (nearest saucer — player OR rival — when
+## armed: orbit, slot-gated gun bursts / occasional missiles, ram charges),
+## FLEE (run for food). Whisker avoidance steers around walls instead of
+## grinding (the 3.6 nav fix). Moderate skill, beatable, imperfect on purpose
+## (no target leading, slow think tick, aim scatter).
 
 enum State { HUNT, FIGHT, FLEE }
 
@@ -21,30 +22,37 @@ const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
 const SLOW_RADIUS := 8.0      # arrival ease-in starts here — the creep-over-a-human
 const FLEE_SNACK_CLEARANCE := 25.0  # fleeing food runs skip humans this close to the threat
+const AVOID_ANGLES := [0.7, 1.4]    # whisker fallback angles, radians (tried ± each)
 
 var _state := State.HUNT
 var _think_cd := 0.0
 var _goal := Vector3.ZERO           # xz goal the steering flies toward
 var _face_target: Node3D = null     # face this while set (FIGHT); else face travel
-var _orbit_sign := 1.0              # strafe direction around the player
+var _enemy: Node3D = null           # current duel opponent (player or rival)
+var _orbit_sign := 1.0              # strafe direction around the opponent
 var _orbit_dist := 0.0              # current weave radius (rerolled around rival_orbit_dist)
 var _orbit_flip_cd := 0.0           # counts down to the next weave/reversal
 var _fight_t := 0.0                 # s spent in the current fight bout
 var _reengage_cd := 0.0             # after breaking off, proximity alone won't re-engage
 var _ram_cd := 0.0                  # counts down to the next ram charge
 var _ram_left := 0.0                # > 0 = mid-lunge at full speed
+var _missile_cd := 0.0              # counts down to the next AI missile shot
 var _flat := Vector3.ZERO           # intent velocity (knockback rides separately)
 var _knockback := Vector3.ZERO
 var _ram_window := 0.0              # s in which a wall contact = slammed (1.7 rule)
 var _ram_hit_cd := 0.0              # s between rams WE deal (mirror of player's)
 var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
 var _swipe_dive_len := 1.0          # this dive's full arc duration (fitted to the pass)
+var _avoid_sign := 1.0              # preferred dodge side — sticky so whiskers don't jitter
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _health: Node = $Health
 @onready var _gun: Node = $RivalGun
 @onready var _beam: Node3D = $TractorBeam
+@onready var _slots: Node = $ItemSlots
+@onready var _missiles: Node = $MissileLauncher
+@onready var _shield: Node = get_node_or_null("ShieldItem")
 
 
 func _ready() -> void:
@@ -62,6 +70,12 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	_fight_t = 0.0
 	_reengage_cd = 0.0
 	_health.take_hit(damage, attacker)
+	# banked shield judgement (3.6): getting hurt while it matters = pop it
+	if not _health.wrecked and _shield and not _shield.active \
+			and _health.health <= Tuning.rival_shield_health \
+			and _slots.defensive_id == "shield":
+		_slots.take_defensive()
+		_shield.activate()
 
 
 func is_wrecked() -> bool:
@@ -72,6 +86,16 @@ func is_wrecked() -> bool:
 ## the player — symmetric economy.
 func heal(amount: float) -> void:
 	_health.heal(amount)
+
+
+## Shield contracts (§5b, mirrored from the player at 3.6): projectiles ask
+## the body before connecting. Null-guarded — shieldless setups just connect.
+func bullet_deflect(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
+	return _shield.deflect_dir(hit_pos, shooter_pos) if _shield else Vector3.ZERO
+
+
+func missile_blocked() -> bool:
+	return _shield.absorb_missile() if _shield else false
 
 
 func apply_shove(impulse: Vector3) -> void:
@@ -108,6 +132,7 @@ func _physics_process(delta: float) -> void:
 	_ram_left = maxf(_ram_left - delta, 0.0)
 	_ram_window = maxf(_ram_window - delta, 0.0)
 	_ram_hit_cd = maxf(_ram_hit_cd - delta, 0.0)
+	_missile_cd = maxf(_missile_cd - delta, 0.0)
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 
 	# steer toward the goal with arrival ease (the creep that lets dwell build)
@@ -120,6 +145,7 @@ func _physics_process(delta: float) -> void:
 	var desired := Vector3.ZERO
 	if dist > ARRIVE_RADIUS:
 		desired = to_goal / dist * max_speed * clampf(dist / SLOW_RADIUS, 0.2, 1.0)
+	desired = _avoid(desired)  # nav fix (3.6): whiskers bend intent around walls
 	_flat = _flat.move_toward(desired, Tuning.rival_accel * delta)
 
 	# hover: hold height above terrain, same probe as the player
@@ -149,15 +175,16 @@ func _physics_process(delta: float) -> void:
 ## Brain tick — cheap and infrequent (5 Hz). Imperfection is the design:
 ## decisions lag, aim scatters, and there is no target leading.
 func _think() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	var player_alive: bool = is_instance_valid(player) \
-			and player.has_method("is_wrecked") and not player.is_wrecked()
-	var player_dist := global_position.distance_to(player.global_position) \
-			if player_alive else INF
+	_enemy = _nearest_enemy()
+	var enemy_alive := _enemy != null
+	var enemy_dist := global_position.distance_to(_enemy.global_position) \
+			if enemy_alive else INF
 
 	_reengage_cd = maxf(_reengage_cd - Tuning.rival_think_interval, 0.0)
 
-	# state pick, with hysteresis on both the fight range and the flee health
+	# state pick, with hysteresis on both the fight range and the flee health.
+	# Since 3.6 a rival only PICKS fights it can shoot in — unarmed, it works
+	# the economy instead (rams still answer anyone who corners it).
 	if _health.health <= Tuning.rival_flee_health:
 		_state = State.FLEE
 	elif _state == State.FLEE:
@@ -165,16 +192,16 @@ func _think() -> void:
 			_state = State.HUNT
 	elif _state == State.FIGHT:
 		_fight_t += Tuning.rival_think_interval
-		if not player_alive or player_dist > Tuning.rival_disengage_range:
-			_state = State.HUNT
-		elif _fight_t >= Tuning.rival_fight_commit_s and _nearest_human() != null:
-			# the bout is over — this is an abduction race, not a deathmatch:
-			# break off and go steal humans (fights resolve instead of orbiting
-			# forever; getting hit re-provokes via take_hit)
+		if not enemy_alive or enemy_dist > Tuning.rival_disengage_range \
+				or not _slots.has_offensive():
+			_state = State.HUNT  # ran dry mid-duel → go find another weapon
+		elif _fight_t >= Tuning.rival_fight_commit_s:
+			# the bout is over — break off and work the economy (fights resolve
+			# instead of orbiting forever; getting hit re-provokes via take_hit)
 			_state = State.HUNT
 			_reengage_cd = Tuning.rival_reengage_cd
-	elif player_alive and player_dist < Tuning.rival_engage_range \
-			and _reengage_cd == 0.0:
+	elif enemy_alive and enemy_dist < Tuning.rival_engage_range \
+			and _reengage_cd == 0.0 and _slots.has_offensive():
 		_state = State.FIGHT
 		_fight_t = 0.0
 		_orbit_sign = 1.0 if randf() < 0.5 else -1.0
@@ -185,15 +212,9 @@ func _think() -> void:
 		State.HUNT:
 			_face_target = null
 			_gun.set_target(null)
-			var human := _nearest_human()
-			if human:
-				_goal = human.global_position
-			elif global_position.distance_to(_goal) < SLOW_RADIUS:
-				# pool empty near us — loiter somewhere new
-				var a := randf() * TAU
-				_goal = Vector3(cos(a), 0.0, sin(a)) * Tuning.rival_wander_radius
+			_goal = _hunt_goal()
 		State.FIGHT:
-			_face_target = player
+			_face_target = _enemy
 			# weave: reroll the ring radius + sometimes reverse direction, so
 			# the duel breathes instead of settling into a fixed circle
 			_orbit_flip_cd -= Tuning.rival_think_interval
@@ -203,8 +224,8 @@ func _think() -> void:
 						1.0 - Tuning.rival_orbit_jitter, 1.0 + Tuning.rival_orbit_jitter)
 				if randf() < 0.5:
 					_orbit_sign = -_orbit_sign
-			# duel ring: hold orbit distance, drifting sideways around the player
-			var away := global_position - player.global_position
+			# duel ring: hold orbit distance, drifting sideways around the enemy
+			var away := global_position - _enemy.global_position
 			away.y = 0.0
 			if away.length() < 0.01:
 				away = Vector3.FORWARD
@@ -212,79 +233,195 @@ func _think() -> void:
 			var tangent := away.cross(Vector3.UP) * _orbit_sign
 			var orbit_step := deg_to_rad(Tuning.rival_orbit_deg) \
 					* Tuning.rival_think_interval * _orbit_dist
-			_goal = player.global_position + away * _orbit_dist \
+			_goal = _enemy.global_position + away * _orbit_dist \
 					+ tangent * orbit_step
 			if _ram_left > 0.0:
-				_goal = player.global_position  # mid-lunge: straight at them
+				_goal = _enemy.global_position  # mid-lunge: straight at them
 			elif _ram_cd == 0.0:
 				_ram_cd = Tuning.rival_ram_interval
 				_ram_left = Tuning.rival_ram_charge_s
-			# shoot only when roughly facing the player, in range, with clear air
-			_gun.set_target(player if _can_shoot(player, player_dist) else null)
+			# shoot only when roughly facing the enemy, in range, with clear air —
+			# through whichever engine the slot is loaded with (3.6)
+			var can_shoot := _can_shoot(_enemy, enemy_dist)
+			_gun.set_target(_enemy if can_shoot
+					and _slots.offensive_is("machine_gun") else null)
+			if can_shoot and _slots.offensive_is("missile") and _missile_cd == 0.0:
+				_missile_cd = Tuning.rival_missile_interval
+				_missiles.try_fire(_enemy)
 		State.FLEE:
 			_face_target = null
 			_gun.set_target(null)
 			_ram_left = 0.0
 			# no auto-heal (3.4): the only way back up is EATING — run for the
-			# nearest human that isn't at the player's feet, and the shared
-			# beam heals on the way through (recover threshold ends the flee)
-			var snack := _flee_snack(player if player_alive else null)
+			# nearest food that isn't at the threat's feet
+			var snack := _flee_snack(_enemy if enemy_alive else null)
 			if snack != null:
 				_goal = snack.global_position
-			elif player_alive:
-				var flee_dir := global_position - player.global_position
+			elif enemy_alive:
+				var flee_dir := global_position - _enemy.global_position
 				flee_dir.y = 0.0
 				if flee_dir.length() < 0.01:
 					flee_dir = Vector3.FORWARD
 				_goal = global_position + flee_dir.normalized() * 30.0
 
 
-func _can_shoot(player: Node3D, dist: float) -> bool:
+## Need-driven hunting (3.6 — "work the economy"): a steal beats everything
+## (someone else did the finding), then food when hurt, a weapon when dry, a
+## defensive when empty-handed, then grazing; loiter when the map is bare.
+func _hunt_goal() -> Vector3:
+	var victim := _swipe_target()
+	if victim != null:
+		return victim.global_position  # fly through them — the beam does the rest
+	if _health.health < Tuning.rival_food_health:
+		var food := _nearest_yield("health")
+		if food != null:
+			return food.global_position
+	if not _slots.has_offensive():
+		var weapon := _nearest_yield("offensive")
+		if weapon != null:
+			return weapon.global_position
+	if _slots.defensive_id == "":
+		var item := _nearest_yield("defensive")
+		if item != null:
+			return item.global_position
+	var graze := _nearest_yield("health")
+	if graze != null:
+		return graze.global_position
+	if global_position.distance_to(_goal) < SLOW_RADIUS:
+		var a := randf() * TAU
+		return Vector3(cos(a), 0.0, sin(a)) * Tuning.rival_wander_radius
+	return _goal
+
+
+## Deliberate swipe-seeking (3.6, WEAPONS_SPEC §4): an enemy beam mid-transit
+## nearby is the best loot on the map. §4.2 gate: not while we're abducting.
+func _swipe_target() -> Node3D:
+	if _beam.is_engaged():
+		return null
+	for c in GameState.combatants():
+		var e := c as Node3D
+		if e == null or e == self or not is_instance_valid(e):
+			continue
+		if e.has_method("is_wrecked") and e.is_wrecked():
+			continue
+		if global_position.distance_to(e.global_position) > Tuning.rival_swipe_seek_range:
+			continue
+		var b := e.get_node_or_null("TractorBeam")
+		if b != null and b.is_engaged():
+			return e
+	return null
+
+
+## Nearest living enemy saucer — player or rival, everyone is a target in a
+## deathmatch (3.6; was player-only through 3.5).
+func _nearest_enemy() -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for c in GameState.combatants():
+		var e := c as Node3D
+		if e == null or e == self or not is_instance_valid(e):
+			continue
+		if e.has_method("is_wrecked") and e.is_wrecked():
+			continue
+		var d := global_position.distance_squared_to(e.global_position)
+		if d < best_d:
+			best = e
+			best_d = d
+	return best
+
+
+func _can_shoot(enemy: Node3D, dist: float) -> bool:
 	if dist > Tuning.rival_gun_range:
 		return false
-	var to_p := player.global_position - global_position
+	var to_e := enemy.global_position - global_position
 	var fwd := -transform.basis.z
-	if fwd.angle_to(to_p) > deg_to_rad(Tuning.rival_fire_cone_deg):
+	if fwd.angle_to(to_e) > deg_to_rad(Tuning.rival_fire_cone_deg):
 		return false
 	# clear air: don't hose a wall between us (checked at think rate, not per shot)
 	var query := PhysicsRayQueryParameters3D.create(
-			global_position, player.global_position, 0xFFFFFFFF, [get_rid()])
+			global_position, enemy.global_position, 0xFFFFFFFF, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.is_empty() or hit.collider == player
+	return hit.is_empty() or hit.collider == enemy
 
 
-func _nearest_human() -> Node3D:
+## Nearest abductable of a yield category (3.6 economy senses). Walk-in
+## entrants count — meeting the cow halfway is smart play.
+func _nearest_yield(kind: String) -> Node3D:
 	var best: Node3D = null
 	var best_d := INF
-	for h in get_tree().get_nodes_in_group("humans"):
-		var h3 := h as Node3D
-		if h3 == null:
+	for a in get_tree().get_nodes_in_group("abductable"):
+		var a3 := a as Node3D
+		if a3 == null or not a3.has_method("yield_kind") or a3.yield_kind() != kind:
 			continue
-		var d := global_position.distance_squared_to(h3.global_position)
+		var d := global_position.distance_squared_to(a3.global_position)
 		if d < best_d:
-			best = h3
+			best = a3
 			best_d = d
 	return best
 
 
 ## Fleeing food run (3.4): recovery means abducting now, so pick the nearest
-## human comfortably clear of the threat — a snack at the player's feet is not
+## food comfortably clear of the threat — a snack at the threat's feet is not
 ## an escape route.
 func _flee_snack(threat: Node3D) -> Node3D:
 	var best: Node3D = null
 	var best_d := INF
-	for h in get_tree().get_nodes_in_group("humans"):
-		var h3 := h as Node3D
-		if h3 == null:
+	for a in get_tree().get_nodes_in_group("abductable"):
+		var a3 := a as Node3D
+		if a3 == null or not a3.has_method("yield_kind") or a3.yield_kind() != "health":
 			continue
 		if threat != null \
-				and h3.global_position.distance_to(threat.global_position) < FLEE_SNACK_CLEARANCE:
+				and a3.global_position.distance_to(threat.global_position) < FLEE_SNACK_CLEARANCE:
 			continue
-		var d := global_position.distance_squared_to(h3.global_position)
+		var d := global_position.distance_squared_to(a3.global_position)
 		if d < best_d:
-			best = h3
+			best = a3
 			best_d = d
 	return best
+
+
+## Whisker avoidance (3.6 — the mesa-grind fix): if the intended line is
+## blocked inside the lookahead, bend it toward the first clear whisker,
+## preferring the last side that worked (sticky, so the steer doesn't jitter).
+## Saucers are excluded — dodging THEM would neuter rams and swipe passes.
+## Cheap: 1 ray when clear, ≤5 when cornered; no pathfinding, imperfect on
+## purpose (a truly boxed-in rival backs out and re-rolls).
+func _avoid(desired: Vector3) -> Vector3:
+	var speed := desired.length()
+	if speed < 0.5:
+		return desired
+	var dir := desired / speed
+	var hit := _cast(dir)
+	if hit.is_empty():
+		return desired
+	# how deep we already are into the obstacle's space (1 = touching): the
+	# closer we are, the harder the wall's normal pushes us back to a standoff —
+	# without this, a whisker that slides parallel still creeps into the face
+	# and the rival ends up thrashing against it (harness-caught)
+	var press := 1.0 - global_position.distance_to(hit.position) \
+			/ Tuning.rival_avoid_lookahead
+	var wall_out: Vector3 = hit.normal
+	wall_out.y = 0.0
+	wall_out = wall_out.normalized() if wall_out.length() > 0.01 else -dir
+	# SIDE-major search: exhaust the committed side's angles before trying the
+	# other side. Angle-major pendulummed (harness-caught): as the slide-along
+	# progressed, the goal bearing tilted until the small RETURN-side whisker
+	# cleared first and yanked the rival back — an oscillating local minimum.
+	# Committing to one side until it's truly blocked walks around the corner.
+	for side in [_avoid_sign, -_avoid_sign]:
+		for ang in AVOID_ANGLES:
+			var d := dir.rotated(Vector3.UP, ang * side)
+			if _cast(d).is_empty():
+				_avoid_sign = side
+				return (d + wall_out * press).normalized() * speed
+	return wall_out * speed * 0.7  # boxed in — back off the wall and re-roll
+
+
+func _cast(dir: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(global_position,
+			global_position + dir * Tuning.rival_avoid_lookahead)
+	query.exclude = _probe_excludes()
+	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
 ## Facing: toward the duel target while fighting (the gun needs it), else

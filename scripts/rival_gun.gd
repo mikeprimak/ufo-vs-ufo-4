@@ -2,8 +2,11 @@ extends Node
 ## Rival machine gun (1.8) — same pooled tracers and activate() contract as the
 ## player's gun (LIFT_MAP §5d/§5e), driven by the brain instead of input: the
 ## rival script hands it a target (or null = hold fire) and it fires in bursts
-## with deliberate aim error — moderate, misses often (GAME_SPEC §14). Rivals
-## have infinite ammo (donor call, kept for 1.8). Silent — audio waits for 4.2.
+## with deliberate aim error — moderate, misses often (GAME_SPEC §14).
+## Since 3.6: if the owner has an ItemSlots sibling (rival saucers), the gun is
+## slot-gated and pays ammo per shot — rivals arm themselves by abduction,
+## same economy as the player. PLANES have no slots and keep infinite ammo
+## (ground forces live outside the item economy). Silent — audio waits for 4.2.
 
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 12
@@ -19,6 +22,7 @@ var _tracers: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
 
 @onready var body: CharacterBody3D = get_parent()
+@onready var _slots: Node = get_parent().get_node_or_null("ItemSlots")
 
 
 func _ready() -> void:
@@ -66,6 +70,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if not is_instance_valid(_target):
 		return
+	if _slots != null and not _slots.offensive_is("machine_gun"):
+		return  # slot-gated (3.6): dry or holding something else = no fire
 
 	if _burst_left > 0.0:
 		_burst_left -= delta
@@ -81,6 +87,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _fire() -> void:
+	if _slots != null:
+		_slots.consume_offensive()
 	var dir: Vector3 = (_target.global_position - body.global_position).normalized()
 	# deliberate scatter ON TOP of the gun's own spread — the rival's whole
 	# accuracy model; no target leading, so movers dodge naturally

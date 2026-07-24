@@ -127,10 +127,8 @@ var human_walk_speed := 2.5              # u/s — entry travel is part of the r
 var livestock_walk_speed := 2.2
 var vehicle_drive_speed := 9.0
 
-# ---- Combatants ----
-var rival_count := 5                     # 6 total with the player
-
-# ---- Rival brawler AI (1.8 — moderate skill, beatable, imperfect on purpose) ----
+# ---- Rival brawler AI (1.8, economy-aware since 3.6 — moderate skill,
+# ---- beatable, imperfect on purpose; 5 rivals + the player in arena_test) ----
 var rival_speed_scale := 0.85            # of max_move_speed — the player can outrun them
 var rival_accel := 40.0                  # units/s² — a little softer than the player
 var rival_turn_deg := 140.0              # °/s facing turn (slower than player look)
@@ -153,6 +151,11 @@ var rival_orbit_flip_s := 3.5            # ~s between orbit reversals/weaves (ra
 var rival_flee_health := 30.0            # below this → run for humans to eat (no auto-heal since 3.4)...
 var rival_recover_health := 70.0         # ...back to hunting once eating brings it here
 var rival_wander_radius := 40.0          # loiter ring when no humans are left
+var rival_avoid_lookahead := 14.0        # u of forward whisker ray — steer around walls instead of grinding (3.6 nav fix)
+var rival_swipe_seek_range := 35.0       # sees an enemy beam mid-transit inside this → flies through it (deliberate steal, 3.6)
+var rival_food_health := 80.0            # below this, eating outranks arming on the hunt list
+var rival_shield_health := 90.0          # hit while below this with a shield banked → pops it
+var rival_missile_interval := 3.0        # s between AI missile shots — dangerous, not a turret
 
 # ---- Ground forces (1.9 — below-you threats: don't score, threaten farming) ----
 var tank_health := 60.0                  # tough — rewards missiles (25) over gun chip

@@ -5,14 +5,14 @@ extends Node3D
 
 
 func _ready() -> void:
-	print("[rival_test] ready — the red saucer HUNTS the same humans you do: ",
-			"race it to a cluster and hoover first. Get close (~45u) and it ",
-			"turns to FIGHT: orbits you, burst-fires (scattered — dodgeable), ",
-			"and about every 7s charges a full-speed RAM. Shoot/missile/ram it; ",
-			"below 30 hp it FLEES and hunts humans to eat (no auto-heal). Kill ",
-			"it and HALF its eaten humans spill out — hoover the wreck site. It ",
-			"slams into walls like you do: shove it into the east wall for the ",
-			"30 dmg hit. R = relocate to spawn.")
+	print("[rival_test] ready — the red saucer lives under YOUR economy now ",
+			"(3.6): it spawns unarmed, beelines an olive military vehicle to ",
+			"ARM ITSELF, then hunts and fights. Race it to the jeeps — eating ",
+			"both is denial. Armed + close (~45u) it duels: orbits, slot-gated ",
+			"gun bursts or MISSILES (it runs dry like you), rams every ~7s. It ",
+			"steers AROUND the wall and pillars now instead of grinding. Below ",
+			"30 hp it flees for food (no auto-heal). Kill it: half its eaten ",
+			"humans spill — hoover the wreck. R = relocate to spawn.")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

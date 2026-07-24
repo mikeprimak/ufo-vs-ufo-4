@@ -102,7 +102,7 @@
 | Walker pathing | straight lines down authored open routes | no nav — walkers are ambient props; occasional clip through seeded debris accepted at primitive stage |
 
 ## Combatants
-| Player + rivals | 6 total (5 rivals) | tunable |
+| Player + rivals | 6 total (5 rivals, hand-placed per district in arena_test) | the `rival_count` dial was never wired — deleted 3.6 |
 
 ## Ground forces
 | Value | Start | Notes |
@@ -126,8 +126,9 @@
 ## Collision / ram (LIFTED)
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |
 
-## Rival brawler AI (1.8)
-| Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest, infinite ammo · ram charge every 7s for 1.2s · fight bouts 7s then back to hunting (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until eating brings it ≥ 70 (3.4: food-run to the nearest human ≥25u clear of the threat — no auto-heal) · wander ring 40u | new |
+## Rival brawler AI (1.8, economy-aware full brawl since 3.6)
+| Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest · ram charge every 7s for 1.2s · fight bouts 7s then back to the economy (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until eating brings it ≥ 70 (food ≥25u clear of the threat) · wander ring 40u | new |
+| **3.6 economy + brawl:** spawns UNARMED — slot-gated gun/missiles with real ammo (ItemSlots, fed by the shared beam; ~~infinite ammo~~ dead; planes keep theirs) · missile shot every 3s when loaded · banks a shield from vans, pops it when hit below 90 hp · hunt priority: steal (enemy beam mid-transit ≤ 35u) → food when < 80 hp → weapon when dry → defensive when empty → graze · fights the NEAREST saucer, player or rival — rivals kill each other · whisker avoidance, lookahead 14u (1 ray clear / ≤5 cornered — no pathfinding, backs out when boxed) | the mesa-grind fix + "work the economy" |
 
 ## Ground forces (1.9)
 | Tank: 60 hp · range 60u · shell 30 u/s, 15 dmg, every 2.5s · turret 60°/s, 8° fire cone · dead = scorched wreck (area cleared) | new |

@@ -2,7 +2,31 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 3) — STEP 3.5 DIEGETIC REGEN + DISTRICT ECONOMY BUILT, awaiting playtest verdict
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 4) — STEP 3.6 FULL FIELD: 5 RIVALS + BRAWL AI BUILT — PHASE 3 CODE-COMPLETE, awaiting playtest verdict
+
+**The full brawl** (ROADMAP 3.6 — the last Phase 3 step): SIX saucers in Sector 51, and every rival lives under the same economy you do:
+
+- **Rivals spawn UNARMED and arm themselves by abduction** (`rival_slots.gd`, named "ItemSlots" so the shared beam's yield routing lands unchanged — the 3.3 "eats weapons without gaining them" interim is closed): slot-gated gun with real ammo (infinite rival ammo is DEAD; planes keep theirs), **missiles** when loaded (new `rival_missile_launcher.gd`, one shot per 3s), **shields** banked from vans and popped when hit below 90 hp, full deflect/absorb body contracts.
+- **Everyone fights everyone:** FIGHT targets the nearest saucer, player or rival — rivals kill (and credit) each other on the board. A rival only picks fights while armed; unarmed it works the economy (rams still answer contact). Runs dry mid-duel → breaks off to re-arm.
+- **Need-driven hunting:** steal chance (any enemy beam mid-transit within 35u → it flies through the victim, the 3.2 swipe machinery does the rest — **guard your catch now**) → food when under 80 hp → weapon when dry → defensive when empty → graze → wander.
+- **The mesa-grind fix:** whisker avoidance (14u lookahead, ±0.7/±1.4 rad, sticky SIDE-major search — angle-major pendulummed in the harness; press-off standoff at walls). No pathfinding — 1 ray when clear, ≤5 when cornered, imperfect on purpose.
+- **5 rivals** placed per district in arena_test (never-wired `rival_count` dial deleted); `rival_test` gained two jeeps so its rival arms itself.
+- **Verified:** throwaway harness (deleted) 7/7 — unarmed-never-fights, around-a-40u-wall in ~5.5s, self-arms via beam in 2s, marks a mid-transit beam for stealing, pops banked shield on hit, fights when armed, gun pays slot ammo. arena_test + rival_test 600-frame headless exit 0, zero SCRIPT ERROR. **Perf: headless can't measure FPS — F3 in the editor run is YOUR check this playtest** (6 saucers × [hover ray + ≤5 whiskers + 5Hz brain] + ground forces + regen walkers; all scans are group walks, no physics-shape growth).
+- Committed; tag `step-3.6-ai` after your playtest verdict. **PHASE 3 COMPLETE pending this verdict → Phase 4 (WEAPONS_SPEC set, one at a time: 4.1 homing missile + mg as the proven pair, then radial blast + drones, sniper laser, defensive set, distribution table).**
+
+## How to playtest 3.6 (main scene tests/arena_test.tscn)
+- **Perf FIRST (F3):** 6 saucers brawling + tanks/planes/shotgunners + walkers regenerating. Integrated graphics must hold ~60 — if it dips, note when (mass fight? many beams?).
+- **The arms race:** at 0:00 everyone is unarmed. Race the reds to the Test Range — watch a rival hoover a jeep and START SHOOTING YOU with its ammo. Kill it before it arms = denial; it breaks off when dry.
+- **Rival vs rival:** stand back and watch two reds duel each other over the crater. Kills between rivals tick THEIR board rows — you can lose the match to a farmer you never fought.
+- **Guard the catch:** grab a human with a red nearby — it should notice the dangling transit and dive through you for it. The swipe is now something done TO you by AI. Symmetrically: fly at a beaming rival and take theirs.
+- **Navigation:** herd a rival into the mesa maze — it should thread slots and round corners instead of grinding a wall face. It won't path like a human; it should just never STICK.
+- **Shield read:** wing a healthy rival that's eaten a van — bubble pops up mid-burst, your tracers come back at you.
+- **Dials:** `rival_avoid_lookahead`, `rival_swipe_seek_range`, `rival_food_health`, `rival_shield_health`, `rival_missile_interval` + the whole 1.8 `rival_*` block.
+- **The question worth answering:** is a 6-saucer match over a living economy the GAME — fun enough to widen the weapon set on (Phase 4), and is moderate-skill AI beatable but pushy?
+
+---
+
+## Previous (2026-07-24, eleventh sitting, part 3) — STEP 3.5 DIEGETIC REGEN + DISTRICT ECONOMY ✅ (continued to 3.6 = implicit approval), tagged `step-3.5-regen`
 
 **The arena is a living economy now** (ECONOMY_V2 §8/§9/§10; ROADMAP 3.5). Every abductable is a district REGEN SLOT — eat it and, after a slow per-category interval, its replacement **enters the world visibly and travels to its spot. Nothing ever pops in** (§10 acceptance test 8):
 
@@ -12,7 +36,7 @@
 - **The global scatter-spawner is RETIRED:** `human_spawner.gd` deleted, `human_field_cap`/`human_respawn_interval` dropped — humans live in district slots now (crater 8, facility 5, test range 3, maze 3 = 19 + spill extras), so §8's uneven-population rule finally holds for people too.
 - **No pathfinding for walkers** (deliberate): routes are authored down open lanes; occasional clip through seeded debris accepted at primitive stage. Nav is 3.6's problem.
 - **Verified:** 6 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 6/6 — instant initial fill at spots, replacement appears AT the source, provably travels (mid-route sample), arrives + settles abductable, vehicle slot keeps its item_id, entrant abducted mid-drive.
-- Committed; tag `step-3.5-regen` after your playtest verdict. **NEXT: 3.6 full field — 5 rivals + brawl AI** (arena navigation/mesa-grind fix, economy-aware AI: seek health/weapons by district, swipe-seeking, contest the crater; perf check 6 saucers + ground forces on integrated graphics).
+- Committed `329a102`, tagged `step-3.5-regen` (user continued to 3.6 = implicit approval; the 3.5 checklist below still worth a pass).
 
 ## How to playtest 3.5 (main scene tests/arena_test.tscn)
 - **Strip and watch:** hoover the crater's investigators dry, then hold the area — one by one (20s ± jitter apart) replacements crawl out of the half-buried wreck and walk to their posts. Camp the wreck door and you can eat them as they emerge — farming has a face now, and a cost (§10's "stays thin" rule: does the thin period push you to range elsewhere?).

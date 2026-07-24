@@ -36,6 +36,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 15, 60)
 [node name="Rival4" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 15, 120)
 
+[node name="Rival5" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15, -100)
+
 [node name="Tanks" type="Node3D" parent="."]
 
 [node name="Tank1" parent="Tanks" instance=ExtResource("6_tank")]
