@@ -11,6 +11,11 @@ extends CharacterBody3D
 
 enum State { HUNT, FIGHT, FLEE }
 
+## TEST scaffolding (swipe_test): park at spawn — the brain never runs, so no
+## hunting, no gun, no rams. Hover, the shared beam, and the swipe dive stay
+## live: a stationary abduction dummy to practice the steal on.
+@export var hold_position := false
+
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -82,10 +87,11 @@ func _physics_process(delta: float) -> void:
 		_gun.set_target(null)
 		return
 
-	_think_cd -= delta
-	if _think_cd <= 0.0:
-		_think_cd = Tuning.rival_think_interval
-		_think()
+	if not hold_position:
+		_think_cd -= delta
+		if _think_cd <= 0.0:
+			_think_cd = Tuning.rival_think_interval
+			_think()
 
 	_ram_cd = maxf(_ram_cd - delta, 0.0)
 	_ram_left = maxf(_ram_left - delta, 0.0)
