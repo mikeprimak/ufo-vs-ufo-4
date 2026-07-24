@@ -2,18 +2,19 @@
 
 > **Placeholder starting values.** All live in `Tuning.gd`. Never hard-code. Many are LIFTED from the racer build's Tuning — reuse those proven feel numbers as starting points and re-tune for the arena.
 
-## Movement (CAR-STYLE, AIMING_SPEC.md: left stick = throttle + steer; fixed height)
+## Movement (TWIN-STICK, AIMING_SPEC §3: left = move + strafe, right = rotate; fixed height)
 | Value | Start | Notes |
 |---|---|---|
-| Max move speed | 20 units/s | full throttle forward (stick up / W) |
-| Reverse speed | 0.6× forward | backing up is repositioning, not racing |
+| Max move speed | 20 units/s | left stick fwd/back at full tilt |
+| Strafe speed | 20 units/s | FULL speed — circle-strafing is the combat fantasy (§3) |
 | Creep threshold | stick < 0.4 | slow precise creep for grabbing |
 | Acceleration | 50 units/s² | floaty drift-away starts (user call, was 80) |
-| Turn rate (left stick X / A-D) | 140°/s | steering IS aiming — facing = aim, horizontal only |
+| Turn rate (right stick X / mouse X) | 140°/s | rotating IS aiming — facing = aim, horizontal only |
 | Turn settle smoothing | 8/s | turn rate eases in/out — smooth, no snap (donor settle-lerp) |
 | Turn stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
-| Mouse steer sensitivity | 0.12°/px | mouse X steers; mouse Y IGNORED (no vertical aim) |
+| Mouse sensitivity | 0.12°/px | mouse X rotates; mouse Y IGNORED (no vertical aim) |
 | Sensitivity slider | 0.4×–2.0× | player-facing |
+| Fire button | **RB** (+ LMB) | user call; LT boost, LB shield, RT free |
 | Stop decel | 50 u/s² linear | smooth ease to rest, no crawl-then-snap (user call) |
 | Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
 | Terrain-follow lerp | 3.0/s | gentle swell over hills (user call, was 5) |

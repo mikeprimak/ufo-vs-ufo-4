@@ -5,10 +5,10 @@ extends Node
 ## Sections lifted from the racer donor keep its play-tested numbers unless
 ## NUMBERS.md overrides them (NUMBERS.md wins).
 
-# ---- Movement (CAR-STYLE, AIMING_SPEC.md: left stick = throttle + steer;
-# ---- facing IS the aim; fixed height; no strafe, no manual altitude) ----
-var max_move_speed := 20.0               # units/s at full throttle forward
-var reverse_speed_scale := 0.6           # reverse is slower — backing up is repositioning, not racing
+# ---- Movement (TWIN-STICK, AIMING_SPEC §3: left stick = fwd/back + strafe
+# ---- relative to facing; right stick rotates; fixed height, no altitude) ----
+var max_move_speed := 20.0               # units/s at full stick, forward/back
+var strafe_speed := 20.0                 # FULL speed — circle-strafing is the combat fantasy (§3)
 var creep_threshold := 0.4               # stick magnitude below this = precise creep
 var move_accel := 50.0                   # units/s² — floaty drift-away starts (user call)
 var stop_decel := 50.0                   # units/s² linear ease to rest — smooth, no snap
@@ -40,9 +40,9 @@ var cam_beam_zoom_out := 0.35            # +35% pullback while the beam is engag
 var cam_beam_blend := 3.0                # under you comes into frame WITHOUT tilting the camera
                                          # (zoom only keeps the player's aim/perspective steady — user call)
 
-# ---- Steering / aim (car-style: the left stick steers, facing IS the aim;
+# ---- Rotation / aim (right stick rotates the saucer, facing IS the aim;
 # ---- HORIZONTAL ONLY — there is no vertical aim axis, AIMING_SPEC §3) ----
-var turn_rate_deg := 140.0               # full-stick yaw rate — steering doubles as aiming
+var turn_rate_deg := 140.0               # full-stick yaw rate — rotating IS aiming
 var turn_settle_lerp := 8.0              # /s ease of the turn rate — lower = floatier
 var turn_response_exponent := 2.0        # stick curve: small tilt = fine aim
 var mouse_turn_deg_per_px := 0.12        # mouse X steers; mouse Y is IGNORED (no vertical aim)

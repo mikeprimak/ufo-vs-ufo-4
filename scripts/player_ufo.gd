@@ -1,10 +1,11 @@
 extends CharacterBody3D
-## Player saucer — CAR-STYLE controls on a hovering disc (AIMING_SPEC.md):
-## left stick/WASD = throttle fwd/reverse + steer left/right, Twisted-Metal
-## style. The saucer's facing IS the aim — steering aims, weapons fire along
-## the nose, horizontal only (no vertical aim axis, no lock-on). Mouse X also
-## steers; mouse Y is ignored. Fixed hover height above terrain, no manual
-## altitude. Hover, analog creep, terrain-follow, and cosmetic tilt kept.
+## Player saucer — TWIN-STICK controls on a hovering disc (AIMING_SPEC §3):
+## left stick/WASD = move fwd/back + strafe left/right relative to facing
+## (full-speed circle-strafe); right stick/mouse X = rotate the saucer. The
+## facing IS the aim — weapons fire along the nose, horizontal only (no
+## vertical aim axis, no lock-on). Mouse Y is ignored. Fixed hover height
+## above terrain, no manual altitude. Hover, analog creep, terrain-follow,
+## and cosmetic tilt kept.
 
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
@@ -13,8 +14,9 @@ const CONTACT_LINGER := 0.12             # s of no contact before an impact coun
 var look_rate := 0.0                     # abs smoothed yaw rate, deg/s — camera reads it
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
+var _steer_input := 0.0                  # right stick X — rotation only (no vertical axis)
 var _knockback := Vector3.ZERO           # shove velocity (rams, missile stagger, wall rebound);
-                                         # decays on its own, NEVER locks control (LIFTED §3d)
+										 # decays on its own, NEVER locks control (LIFTED §3d)
 var _scrape_cooldown := 0.0              # s between repeated contact taxes while grinding
 var _hard_contact := false               # in a thud-tier contact — one hit per impact, not per tick
 var _contact_gap := 0.0                  # s since we last touched geometry
@@ -91,9 +93,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	# get_vector applies the per-action deadzone and caps magnitude at 1,
-	# so analog creep (small throttle = slow) comes through unmodified.
-	# x = steer, y = throttle — one stick drives the whole car.
+	# so analog creep (small tilt = slow) comes through unmodified.
+	# Left stick = movement (x strafe, y fwd/back); right stick = rotation.
 	_move_input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	_steer_input = Input.get_axis("aim_left", "aim_right")
 
 
 func _physics_process(delta: float) -> void:
@@ -106,14 +109,12 @@ func _physics_process(delta: float) -> void:
 				delta * (1.0 - Tuning.relocate_start_speed_scale)
 				/ maxf(Tuning.relocate_time_cost, 0.001))
 
-	# --- Steer first (facing = aim), then throttle along the new facing.
+	# --- Rotate first (facing = aim), then move relative to the new facing:
+	# x = strafe, y = fwd/back — full-speed circle-strafe (AIMING_SPEC §3).
 	_apply_steering(delta)
-	# stick up = forward (negative y). Reverse is slower — backing out of a
-	# fight is repositioning, not an escape hatch.
-	var speed: float = Tuning.max_move_speed \
-			if _move_input.y <= 0.0 else Tuning.max_move_speed * Tuning.reverse_speed_scale
 	var desired: Vector3 = Basis(Vector3.UP, rotation.y) \
-			* Vector3(0.0, 0.0, _move_input.y * speed)
+			* Vector3(_move_input.x * Tuning.strafe_speed,
+					0.0, _move_input.y * Tuning.max_move_speed)
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -123,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	# (fwd/strafe/orbit alike — omnidirectional adaptation of the donor's
 	# forward-only boost); the overheat stall rides the same channel (×0.5)
 	var boost_mult: float = _boost.speed_multiplier() if _boost else 1.0
-	if absf(_move_input.y) < 0.001:  # zero throttle (steering alone doesn't drive)
+	if _move_input.length_squared() < 0.001:  # no movement input (rotation doesn't drive)
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
@@ -160,13 +161,13 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta, flat)
 
 
-## Left stick X / mouse X: steering. The saucer yaws like a car — facing is
-## the aim, so the steering rate IS the aiming rate. Mouse Y is ignored: there
-## is no vertical aim axis (AIMING_SPEC §3).
+## Right stick X / mouse X: rotation. The saucer yaws toward the stick —
+## facing is the aim, so the rotation rate IS the aiming rate. Mouse Y is
+## ignored: there is no vertical aim axis (AIMING_SPEC §3).
 func _apply_steering(delta: float) -> void:
 	# stick curve: small tilt = fine aim adjustment, full tilt = hard turn
-	var steer := signf(_move_input.x) \
-			* pow(absf(_move_input.x), Tuning.turn_response_exponent)
+	var steer := signf(_steer_input) \
+			* pow(absf(_steer_input), Tuning.turn_response_exponent)
 	# aim friction (assist §4a): steering slows while the nose sweeps the
 	# assist mark, so the bearing "sticks" as it crosses a target
 	var assist := 1.0

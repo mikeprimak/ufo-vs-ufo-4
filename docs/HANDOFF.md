@@ -8,25 +8,25 @@
 - `dev_no_lock_on` is GONE — no-lock stopped being a toggle and became the game (see the aiming banner below). Lock-on code no longer exists to toggle back.
 - Abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35). Committed `f4f6921`.
 
-## ⚑ CURRENT STATE (2026-07-22, ninth sitting, part 2) — CAR CONTROLS + FACING-AIM MIGRATION (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-22, ninth sitting, part 3) — TWIN-STICK CONTROLS (awaiting playtest)
 
-**The control scheme is replaced per `AIMING_SPEC.md` (root folder) with one user redirect: instead of the spec's twin-stick §3, the saucer drives like a CAR (Twisted Metal proper).** Lock-on is gone from the codebase, not toggled off.
+**The control scheme is now AIMING_SPEC §3 twin-stick, as written.** The car scheme (part 2, committed `2e6fcea`) was played once ("feels good") and immediately revised by user call to twin-stick; lock-on remains gone from the codebase.
 
-- **Controls:** left stick / WASD = throttle fwd/reverse (reverse 0.6×) + steer left/right (140°/s, eased, response-curved — steering IS aiming). Facing = aim, HORIZONTAL only. Mouse X steers, mouse Y ignored. RT fire · LT boost · LB shield. **Right stick does nothing** (aim actions removed from the input map). RB free.
-- **Removed:** lock-on state/brackets/ring HUD, target switching (flick + wheel), locked orbit movement, lock camera framing, vertical aim (`look_pitch`), `strafe_speed`, `dev_no_lock_on` + the `assist_no_lock_*` profile, `lock_on`/`switch_target_*`/`aim_*` actions, `tests/lockon_test.*`. HUD is a fixed dot+ticks crosshair — no target UI at all.
+- **Controls:** left stick / WASD = move fwd/back + strafe left/right RELATIVE TO FACING, full speed both axes (`strafe_speed` 20 = max — circle-strafe); right stick X / mouse X = rotate the saucer (140°/s, eased, response-curved — rotating IS aiming). Facing = aim, HORIZONTAL only; mouse Y ignored. **RB fire (user call, was RT)** + LMB · LT boost · LB shield · RT free.
+- **Removed (aiming pivot, still true):** lock-on state/brackets/ring HUD, target switching (flick + wheel), locked orbit movement, lock camera framing, vertical aim (`look_pitch`), `dev_no_lock_on` + the `assist_no_lock_*` profile, `lock_on`/`switch_target_*` actions, `tests/lockon_test.*`. (`aim_left`/`aim_right` were re-added for the right rotation stick — X only.) HUD is a fixed dot+ticks crosshair — no target UI at all.
 - **The assist mark** (invisible) replaces the lock: best horizontal bearing off the nose (12° cone, 300u, **LOS-validated once in AimSystem for all consumers**) drives steering friction (0.55 in 10°), bullet magnetism (0.45 of bearing error, capped 12°, **elevation to the mark automatic** — tanks below/planes above get hit by bearing skill alone), 0.9u tracer capture pad (player-only, routed through shield deflect), and missile point-and-shoot. **No LOS = no assist; missiles DROP targets that break LOS** — mesas now genuinely shed pursuit.
 - **Camera:** one mode — behind facing, fixed pitch, lag swing-behind; beam zoom + boost sell kept; lock framing/combat zoom deleted.
 - **Docs updated:** CLAUDE.md load-bearing section + guardrails (GAME_SPEC §6a lock-on and §19 "no tank controls" SUPERSEDED), NUMBERS.md movement/camera/aim tables rewritten, DECISIONS has the full block.
 - **Verified:** all 8 test scenes exit 0 with ZERO script errors (headless exit code does NOT catch parse errors — a throwaway input-simulating fire/steer harness caught a broken `aim_system.gd` that "clean" smoke runs missed; harness deleted, smoke greps now count `SCRIPT ERROR`).
 - **NOT committed yet** — pending playtest. AIMING_SPEC.md itself is still untracked; commit it with this change set.
 
-## How to playtest the car controls (main scene tests/arena_test.tscn)
-- **Drive it:** stick up = throttle, stick left/right = steer, stick down = slower reverse. The saucer should read as a hovering muscle car — turn-in eases, momentum drifts wide on hard turns (accel 50 chasing a rotated facing).
-- **Steer onto a rival and hold fire:** as the nose sweeps them the steering should go slightly heavy (friction), the stream should visibly bend that last few degrees (magnetism), and near-misses should still spark (capture pad). It should feel like being a crack shot, not like automation.
-- **Shoot a tank / a plane:** point the compass bearing at it and fire — elevation is automatic. If it feels like shots "know" too much, dial `bullet_magnetism` / `bullet_magnet_angle_deg`.
-- **Cover check (the whole point):** duel a rival, then put a mesa between you — incoming fire AND any chasing missile should go dumb the instant LOS breaks. If anything tracks you through rock, that's a bug.
-- **Missiles:** grab a crate, nose onto a rival, RT — the missile should chase THAT rival (weak, dodgeable) and give up when it loses sight.
-- **The questions worth answering:** is 140°/s steering fast enough to fight with, is reverse 0.6× useful, does aiming-by-steering in the mesa slots feel tense or clumsy, and do you miss the right stick?
+## How to playtest twin-stick (main scene tests/arena_test.tscn)
+- **The circle-strafe (the fantasy §3 protects):** right stick nose onto a rival, hold left stick sideways — you should orbit them at full speed with guns on target the whole way around. Strafe = forward speed now (both 20).
+- **Rotate onto a rival and hold RB:** as the nose sweeps them rotation should go slightly heavy (friction), the stream should bend the last few degrees (magnetism), near-misses should still spark (capture pad). Crack shot, not automation.
+- **Shoot a tank / a plane:** put the bearing on it and fire — elevation is automatic. Dial `bullet_magnetism` / `bullet_magnet_angle_deg` if shots "know" too much.
+- **Cover check (the whole point):** duel, then put a mesa between you — incoming fire AND chasing missiles must go dumb the instant LOS breaks.
+- **Missiles:** crate → nose onto a rival → RB. Chases that rival weakly, gives up on lost sight.
+- **The questions worth answering:** does strafe-while-rotating beat car steering in the mesa slots, is 140°/s rotation right for the aim stick, and is RB comfortable as the fire button?
 
 ## Previous (2026-07-22, ninth sitting, part 1) — SECTOR 51 ARENA BUILT + APPROVED (committed `fce4ab0`, tagged `arena-sector51`)
 
