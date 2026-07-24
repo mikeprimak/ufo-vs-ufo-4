@@ -96,6 +96,12 @@ func score_of(saucer: Node) -> int:
 	return _scores.get(saucer, 0)
 
 
+## Every registered saucer — the swipe scan (3.2) walks this instead of
+## group-tagging bodies; anything with a beam registered here at _ready.
+func combatants() -> Array[Node]:
+	return _combatants
+
+
 func scoreboard_lines() -> Array[String]:
 	var out: Array[String] = []
 	for c in _combatants:

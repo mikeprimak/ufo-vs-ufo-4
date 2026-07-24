@@ -31,6 +31,7 @@ var _flat := Vector3.ZERO           # intent velocity (knockback rides separatel
 var _knockback := Vector3.ZERO
 var _ram_window := 0.0              # s in which a wall contact = slammed (1.7 rule)
 var _ram_hit_cd := 0.0              # s between rams WE deal (mirror of player's)
+var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under after a swipe (3.2)
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -65,6 +66,16 @@ func apply_shove(impulse: Vector3) -> void:
 	_ram_window = Tuning.ram_kill_window  # any shove opens the slam window (1.7)
 
 
+## Swipe dive-under (3.2, mirror of the player's): automatic duck-and-rise
+## after stealing a mid-transit catch. Steering/AI goals stay live throughout.
+func swipe_dive() -> void:
+	_swipe_dive_t = Tuning.swipe_dive_time
+
+
+func is_swipe_diving() -> bool:
+	return _swipe_dive_t > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if _health.wrecked:
 		velocity = Vector3.ZERO
@@ -95,11 +106,18 @@ func _physics_process(delta: float) -> void:
 	_flat = _flat.move_toward(desired, Tuning.rival_accel * delta)
 
 	# hover: hold height above terrain, same probe as the player
+	_swipe_dive_t = maxf(_swipe_dive_t - delta, 0.0)
 	var ground_y := _probe_ground_y()
 	var lift := 0.0
 	if not is_nan(ground_y):
-		lift = (ground_y + Tuning.hover_height - global_position.y) \
-				* Tuning.terrain_follow_lerp
+		var target_y := ground_y + Tuning.hover_height
+		var follow := Tuning.terrain_follow_lerp
+		if _swipe_dive_t > 0.0:
+			# swipe dive-under (§4.3) — same sin-arc duck as the player's
+			var arc := sin(PI * (1.0 - _swipe_dive_t / Tuning.swipe_dive_time))
+			target_y -= Tuning.swipe_dive_depth * arc
+			follow = Tuning.swipe_dive_lerp
+		lift = (target_y - global_position.y) * follow
 
 	velocity = Vector3(_flat.x, lift, _flat.z) + _knockback
 	var pre_slide_speed := Vector3(velocity.x, 0.0, velocity.z).length()
@@ -258,6 +276,10 @@ func _handle_contacts(speed: float) -> void:
 func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if _ram_hit_cd > 0.0:
 		return
+	# a swipe pass is NOT a collision (§4.2/§4.3) — mirror of the player's guard
+	if _swipe_dive_t > 0.0 \
+			or (other.has_method("is_swipe_diving") and other.is_swipe_diving()):
+		return
 	var frac := clampf(speed / Tuning.max_move_speed, 0.0, 1.0)
 	if frac < Tuning.ram_min_speed_frac:
 		return
@@ -279,6 +301,7 @@ func _on_died() -> void:
 	_knockback = Vector3.ZERO
 	_ram_window = 0.0
 	_ram_left = 0.0
+	_swipe_dive_t = 0.0
 	_visual.visible = false
 	_shape.set_deferred("disabled", true)
 

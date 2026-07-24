@@ -42,6 +42,17 @@ func begin_abduct(puller: Node3D) -> void:
 	_transit_t = 0.0
 
 
+## Abduction swipe hand-off (WEAPONS_SPEC §4, 3.2): mid-transit theft. The
+## transit RESTARTS under the thief — the body re-inflates from its shrink and
+## gets re-sucked, which is the visible "item changed hands" tell, and every
+## steal re-opens the full ~1s window so third-party re-swipes stay possible
+## (no immunity, §4.2).
+func swipe_to(thief: Node3D) -> void:
+	_puller = thief
+	_grab_from = global_position
+	_transit_t = 0.0
+
+
 ## Drop-on-wreck spill (§7): tumble visibly out of the wreck point and fall to
 ## a landing spot — the spill has to READ (playtest call; it's a signature
 ## moment). Not grabbable until landed.

@@ -28,6 +28,7 @@ var _wobble_t := 0.0                     # time inside the current wobble
 var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
 var _speed_ramp := 1.0                   # rolling re-start after regen/relocate — never a dead stop
 var _turn_vel := 0.0                     # smoothed steering rate (deg/s) — eases in/out
+var _swipe_dive_t := 0.0                 # counts down; > 0 = auto dive-under after a swipe (3.2)
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -134,11 +135,20 @@ func _physics_process(delta: float) -> void:
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)
 
 	# --- Vertical: hold hover_height above whatever terrain is below (contour-follow).
+	_swipe_dive_t = maxf(_swipe_dive_t - delta, 0.0)
 	var ground_y := _probe_ground_y()
 	var lift := 0.0
 	if not is_nan(ground_y):
 		var target_y := ground_y + Tuning.hover_height
-		lift = (target_y - global_position.y) * Tuning.terrain_follow_lerp
+		var follow := Tuning.terrain_follow_lerp
+		if _swipe_dive_t > 0.0:
+			# swipe dive-under (WEAPONS_SPEC §4.3): automatic duck beneath the
+			# victim and back up — a sin arc on the hover target, chased at a
+			# much faster follow rate so the duck actually clears the other hull
+			var arc := sin(PI * (1.0 - _swipe_dive_t / Tuning.swipe_dive_time))
+			target_y -= Tuning.swipe_dive_depth * arc
+			follow = Tuning.swipe_dive_lerp
+		lift = (target_y - global_position.y) * follow
 
 	velocity = Vector3(flat.x, lift, flat.z) + _knockback
 	# impact angle must come from the PRE-slide direction — after move_and_slide
@@ -197,6 +207,17 @@ func _apply_steering(delta: float) -> void:
 ## pushes us around without ever taking the stick away (LIFTED §3d, verbatim).
 func apply_shove(impulse: Vector3) -> void:
 	_knockback += impulse
+
+
+## Swipe dive-under (3.2): brief automatic maneuver after stealing — the
+## saucer ducks beneath the victim and pops back up. Not player-controlled
+## (§4.3); horizontal movement stays live throughout.
+func swipe_dive() -> void:
+	_swipe_dive_t = Tuning.swipe_dive_time
+
+
+func is_swipe_diving() -> bool:
+	return _swipe_dive_t > 0.0
 
 
 ## Three-feel collision (LIFTED §3a — play-tested feel, tiers preserved
@@ -267,6 +288,12 @@ func _deflect(normal: Vector3) -> void:
 func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if _ram_cooldown > 0.0:
 		return
+	# a swipe pass is NOT a collision (§4.2/§4.3): while either saucer is in
+	# the dive-under, an incidental clip must not shove/damage — it would
+	# garble the signature moment
+	if _swipe_dive_t > 0.0 \
+			or (other.has_method("is_swipe_diving") and other.is_swipe_diving()):
+		return
 	var frac := clampf(speed / Tuning.max_move_speed, 0.0, 1.0)
 	if frac < Tuning.ram_min_speed_frac:
 		return
@@ -289,6 +316,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 func _on_died() -> void:
 	_knockback = Vector3.ZERO  # a wreck clears any shove (donor _die call)
 	_hard_contact = false
+	_swipe_dive_t = 0.0
 	_visual.visible = false
 	_shadow.visible = false
 	_col.set_deferred("disabled", true)

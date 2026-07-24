@@ -4,8 +4,9 @@ extends Node3D
 ## beam instantly at ANY speed — capture is immediate, then the object is drawn
 ## up into the hull over ~beam_transit_time (~1s). That in-transit second is
 ## LOAD-BEARING: it is the abduction swipe's steal window (WEAPONS_SPEC §4,
-## built at 3.2). The beam visual is transient — lit only while something is
-## in transit, so it reads as an event, not a state.
+## detected + resolved in this script — see _try_swipe). The beam visual is
+## transient — lit only while something is in transit, so it reads as an
+## event, not a state.
 ## Abductables opt in via the "abductable" group (most of the world is NOT).
 
 signal human_carried(total: int)
@@ -18,8 +19,8 @@ const DROP_RING_MAX := 7.0    # ...to this far — spread out, grabbable again
 
 var carried := 0
 
-var _rising := 0              # objects currently in transit (beam stays lit for them)
-var _pulse := 0.0             # flash on capture and on each completed voomp, decays fast
+var _transit: Array[Node3D] = []  # objects currently in transit (beam stays lit; the swipe's loot)
+var _pulse := 0.0             # flash on capture, on each completed voomp, and on a swipe, decays fast
 
 var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
@@ -58,6 +59,11 @@ func _physics_process(delta: float) -> void:
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)
 	for obj in _find_captures():
 		_grab(obj)
+	# mid-dive we neither swipe nor GET swiped — below the plane both ways;
+	# without this the freshly-robbed victim steals straight back on the very
+	# next tick (the thief is still in range) and the loot ping-pongs forever
+	if not _transit.is_empty() and not player.is_swipe_diving():
+		_try_swipe()
 	_update_cone(_probe_ground_y())
 
 
@@ -65,18 +71,71 @@ func _physics_process(delta: float) -> void:
 ## group, so a grab can never double-fire even with several beams overhead.
 func _grab(obj: Node3D) -> void:
 	obj.begin_abduct(player)
-	obj.abducted.connect(_on_abducted)
-	_rising += 1
+	obj.abducted.connect(_on_abducted.bind(obj))
+	_transit.append(obj)
 	_pulse = maxf(_pulse, 0.6)  # capture flash — one blink per object, reads on a strafing run
 
 
-func _on_abducted() -> void:
-	_rising -= 1
+func _on_abducted(obj: Node3D) -> void:
+	_transit.erase(obj)
 	carried += 1
 	_pulse = 1.0
 	_update_label()
 	GameState.record_abduction(player)  # pool -1, this saucer's score +1
 	human_carried.emit(carried)
+
+
+## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected
+## victim-side: while our catch is mid-transit, any other saucer in the same
+## space takes it, IF it isn't abducting itself (§4.2 — that case stays a
+## normal collision) and isn't mid-dive (it's below the plane; also what stops
+## the pair ping-ponging the loot within one pass — a third saucer can still
+## hit the thief the moment it surfaces, so re-swipes stay live).
+func _try_swipe() -> void:
+	var p := player.global_position
+	for s in GameState.combatants():
+		var thief := s as Node3D
+		if thief == null or thief == player or not is_instance_valid(thief):
+			continue
+		if thief.has_method("is_wrecked") and thief.is_wrecked():
+			continue
+		if thief.has_method("is_swipe_diving") and thief.is_swipe_diving():
+			continue
+		if absf(thief.global_position.y - p.y) > Tuning.swipe_height_window:
+			continue
+		var d := Vector2(thief.global_position.x - p.x,
+				thief.global_position.z - p.z).length()
+		if d > Tuning.swipe_radius:
+			continue
+		var thief_beam := thief.get_node_or_null("TractorBeam")
+		if thief_beam == null or thief_beam.is_engaged():
+			continue  # thief mid-abduction → no steal, normal UFO collision (§4.2)
+		_robbed_by(thief_beam, thief)
+		return
+
+
+## Hand the whole in-transit catch to the thief. Their transit restarts (the
+## re-inflate + re-suck is the transfer tell), our beam flashes as it dies,
+## and the thief plays the automatic dive-under (§4.3 — the primary visual
+## tell; sound cue lands with all audio at Phase 6, same as the voomp).
+func _robbed_by(thief_beam: Node3D, thief: Node3D) -> void:
+	for obj in _transit:
+		if not is_instance_valid(obj):
+			continue
+		obj.abducted.disconnect(_on_abducted.bind(obj))
+		thief_beam.receive_stolen(obj)
+	_transit.clear()
+	_pulse = 1.0  # the robbed flash — your beam blinks out as the loot leaves
+	if thief.has_method("swipe_dive"):
+		thief.swipe_dive()
+
+
+## Thief side of the hand-off: adopt the object as if freshly grabbed.
+func receive_stolen(obj: Node3D) -> void:
+	obj.abducted.connect(_on_abducted.bind(obj))
+	_transit.append(obj)
+	obj.swipe_to(player)
+	_pulse = 1.0  # transfer flash on the receiving beam too (§4.4 readability)
 
 
 ## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a wrecked
@@ -113,8 +172,9 @@ func _snap_to_ground(pos: Vector3) -> Vector3:
 
 
 ## Camera hook: something in transit = the camera's brief beam zoom-out.
+## Also the swipe's thief test (§4.2): engaged = "currently abducting".
 func is_engaged() -> bool:
-	return _rising > 0
+	return not _transit.is_empty()
 
 
 ## Everything abductable inside the horizontal vacuum radius, below the
@@ -137,7 +197,7 @@ func _find_captures() -> Array[Node3D]:
 ## transit, flash on capture and on the voomp, gone otherwise. The elaborate
 ## treatment (reserved acid-green, decal pool) lands at Phase 6.
 func _update_cone(ground_y: float) -> void:
-	var active := _rising > 0 or _pulse > 0.0
+	var active := not _transit.is_empty() or _pulse > 0.0
 	if not active or is_nan(ground_y):
 		_cone.visible = false
 		return
@@ -146,7 +206,7 @@ func _update_cone(ground_y: float) -> void:
 	_cone.visible = true
 	_cone.scale = Vector3(radius, length, radius)
 	_cone.position = Vector3(0.0, -length * 0.5, 0.0)
-	_cone_mat.albedo_color.a = (0.26 if _rising > 0 else 0.10) + 0.30 * _pulse
+	_cone_mat.albedo_color.a = (0.26 if not _transit.is_empty() else 0.10) + 0.30 * _pulse
 
 
 func _probe_ground_y() -> float:

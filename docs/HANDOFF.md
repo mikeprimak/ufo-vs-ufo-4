@@ -2,14 +2,33 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 2) — STEP 3.1 BEAM REWORK BUILT (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 3) — STEP 3.2 ABDUCTION SWIPE BUILT (awaiting playtest)
+
+**The signature steal is in** (WEAPONS_SPEC §4). 3.1 was playtest-approved ("approved. keep building") and tagged `step-3.1-beam`.
+- **`tractor_beam.gd`**: victim-side detection — while anything is in transit, the beam scans `GameState.combatants()` (new accessor); another saucer within `swipe_radius` (3.0) + height window (3.0), not wrecked, not mid-dive, **not itself abducting** (§4.2) → ALL in-transit objects transfer to its beam. Both beams flash. Thief-abducting overlap = normal collision, no steal.
+- **`human.gd` `swipe_to()`**: transit RESTARTS (~1s) under the thief — the shrunk figure re-inflates and re-sucks (the visible hand-off) and every steal re-opens a full steal window (no immunity; third-party re-swipes live).
+- **Dive-under (§4.3)** on both bodies (`swipe_dive()`): automatic sin-arc duck 3.0u over 0.6s at fast hover-follow (12/s); horizontal control/AI stays live. **Mid-dive = can't swipe, can't be swiped, doesn't scan** (stops same-pass ping-pong — first build looped, harness caught it). Saucer rams suppressed while either party dives.
+- Rivals swipe and get swiped symmetrically (shared beam); deliberate swipe-SEEKING AI is 3.6. Swipe sound = Phase 6 with all audio (voomp precedent).
+- **Verified:** 4 scenes exit 0 / zero SCRIPT ERROR; throwaway harness (deleted): scripted fly-through stole at 0.33s into transit, thief dove to 2.8u below hover, stolen human completed into the THIEF (victim scored 0), both-abducting overlap = no theft, own catches completed.
+- Committed; tag `step-3.2-swipe` after your playtest verdict.
+
+## How to playtest 3.2 (main scene tests/arena_test.tscn)
+- **Be the thief:** wait near a human cluster, let a rival's beam light up, fly THROUGH the rival while its catch dangles — you should duck under it, surface on the far side, and see the figure re-inflate and rise into YOUR beam. Carried counter credits you.
+- **Be the victim:** grab with a rival close by — it can take yours the same way (incidental for now; rivals don't hunt swipes until 3.6). Your beam flashes out as the loot leaves.
+- **The §4.2 rule:** while YOUR beam is mid-transit, flying through another mid-transit saucer must feel like a normal bump, not a steal.
+- **Readability check (the point of §4.4):** at full speed, is the steal unmistakable — the dive, the double flash, the re-suck? If it reads muddy, dials: `swipe_radius`, `swipe_dive_time`, `swipe_dive_depth`.
+- **The question worth answering:** is the swipe a *moment* — would you clip it?
+
+---
+
+## Previous (2026-07-24, tenth sitting, part 2) — STEP 3.1 BEAM REWORK (APPROVED, tagged `step-3.1-beam`)
 
 **The dwell beam is gone.** Per ECONOMY_V2 §1/§4 + ADDENDUM §1:
 - **`tractor_beam.gd`**: no charge/dwell/decay — every abductable inside `beam_capture_radius` (4.0, was 2.5 nearest-only) below the saucer is captured INSTANTLY at any speed, ALL at once (greedy — a strafing run vacuums a swathe). Beam visual is **transient**: lit only while something is in transit, flash per capture + per voomp. `is_engaged()` (camera zoom hook) = something in transit.
 - **`human.gd`**: transit is a fixed-DURATION draw-up — `_transit_t` runs on `beam_transit_time` (1.0s, LOAD-BEARING: it's the 3.2 swipe window), position lerps from the static grab point to the live under-hull point, so a full-speed saucer drags its catch along and lands it at exactly t=1. Dwell shiver/`feed_beam_charge` deleted. New group **`abductable`** = the explicit ECONOMY §3 opt-in flag (kept alongside `humans`/`human`; begin_abduct/begin_drop manage all; shotgunners inherit).
 - **Crates REMOVED everywhere** (ECONOMY §13): `MissileCrates` nodes deleted from sector51/pickup_test/pool_test/ground_test; `weapon_pickup.gd` + `pickup_field.gd` deleted; `beam_dwell/beam_radius/beam_dwell_decay/beam_rise_time/missile_crate_refill/pickup_respawn_s/pickup_trigger_radius` dropped from Tuning (NUMBERS.md rewritten to match). **Missiles are unobtainable until 3.3 — deliberate gap**; the gun (still gauge-fed until 3.3) is the only weapon.
 - **Verified:** all four main scenes exit 0 / zero SCRIPT ERROR; throwaway harness (deleted): 8/8 humans captured at a constant 20 u/s, transits 0.98–1.00s, 3-wide cluster swept in one pass.
-- **NOT committed-as-approved yet** — commit lands now, tag `step-3.1-beam` after your playtest verdict.
+- Committed `3610471`, playtest-approved, tagged `step-3.1-beam`.
 
 ## How to playtest 3.1 (main scene tests/arena_test.tscn)
 - **The vacuum run:** fly full speed through a human cluster — captures should fire instantly as you pass (no hover, no slowdown), each figure trailing up under you for the ~1s draw-up while you keep flying. *Voomp* rhythm on a good run = the fantasy.

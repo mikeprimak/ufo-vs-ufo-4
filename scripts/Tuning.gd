@@ -92,6 +92,14 @@ var beam_transit_time := 1.0             # s from capture to inside the hull —
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
 var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans (retires with pool scoring at 3.4)
 
+# ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
+# ---- passing through a mid-transit saucer takes the in-transit catch) ----
+var swipe_radius := 3.0                  # horizontal saucer-center distance that counts as "the same space"
+var swipe_height_window := 3.0           # max vertical separation — a saucer below the plane (diving/terraced) is NOT in the same space
+var swipe_dive_time := 0.6               # s of automatic dive-under after a steal; mid-dive a saucer can't swipe or be swiped
+var swipe_dive_depth := 3.0              # units below hover height at the trough of the dive
+var swipe_dive_lerp := 12.0              # /s hover follow during the dive — fast duck + pop-back (terrain_follow_lerp is 3.0)
+
 # ---- Win / scoring ----
 var human_pool_size := 40                # Earth start; the whole match's shared reserve; tune per arena
 var human_field_cap := 16                # max humans ON the field at once — the rest are reserve the respawn trickles in
