@@ -65,7 +65,7 @@
 | Swipe radius | 3.0 u horizontal | saucer-center distance that counts as "the same space"; victim-side check every physics tick while anything is in transit |
 | Height window | 3.0 u vertical | a saucer below the plane (mid-dive, terraced ground) is NOT in the same space |
 | Rules (§4.2) | thief must NOT be abducting | else normal UFO collision, no steal; ALL in-transit objects transfer at once; transit RESTARTS under the thief — fresh ~1s window, so third-party re-swipes stay live (no immunity) |
-| Dive-under (§4.3) | 0.6 s · 3.0 u deep · follow 12/s | automatic, not player-controlled; mid-dive a saucer can't swipe or BE swiped (kills same-pass ping-pong — a surfaced thief is fair game); saucer rams suppressed while either party is diving |
+| Dive-under (§4.3) | 1.0 s · 4.5 u deep · follow 12/s | user retune after first playtest (was 0.6s/3.0u — steal read muddy); automatic, not player-controlled; mid-dive a saucer can't swipe or BE swiped (kills same-pass ping-pong); NOTE: dive now spans the whole ~1s restarted transit, so re-swiping the THIEF is effectively off — revisit if re-steals should matter |
 | Transfer tells (§4.4) | re-inflate + re-suck · flash on both beams · the dive | sound cue lands with all audio at Phase 6, same as the voomp |
 
 ## Win / scoring

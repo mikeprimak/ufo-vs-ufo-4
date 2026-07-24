@@ -96,8 +96,8 @@ var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried h
 # ---- passing through a mid-transit saucer takes the in-transit catch) ----
 var swipe_radius := 3.0                  # horizontal saucer-center distance that counts as "the same space"
 var swipe_height_window := 3.0           # max vertical separation — a saucer below the plane (diving/terraced) is NOT in the same space
-var swipe_dive_time := 0.6               # s of automatic dive-under after a steal; mid-dive a saucer can't swipe or be swiped
-var swipe_dive_depth := 3.0              # units below hover height at the trough of the dive
+var swipe_dive_time := 1.0               # s of automatic dive-under after a steal; mid-dive a saucer can't swipe or be swiped (user retune: was 0.6 — read too fast)
+var swipe_dive_depth := 4.5              # units below hover height at the trough of the dive (user retune: was 3.0 — deeper = clearer steal)
 var swipe_dive_lerp := 12.0              # /s hover follow during the dive — fast duck + pop-back (terrain_follow_lerp is 3.0)
 
 # ---- Win / scoring ----
