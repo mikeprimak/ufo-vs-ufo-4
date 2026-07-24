@@ -40,8 +40,10 @@ func _snap_to_terrain() -> void:
 		plane.position.y = arena.ground_height(plane.position.x, plane.position.z) + 1.2
 	for s in $Shotgunners.get_children():
 		s.position.y = arena.ground_height(s.position.x, s.position.z) + 0.06
+	$PracticeHuman.position.y = arena.ground_height(
+			$PracticeHuman.position.x, $PracticeHuman.position.z) + 0.06
 	for saucer in [$PlayerUFO, $Rivals/Rival1, $Rivals/Rival2, $Rivals/Rival3,
-			$Rivals/Rival4]:
+			$Rivals/Rival4, $PracticeUFO]:
 		saucer.position.y = arena.ground_height(saucer.position.x, saucer.position.z) \
 				+ Tuning.hover_height
 

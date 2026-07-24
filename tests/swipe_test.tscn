@@ -1,6 +1,6 @@
 [gd_scene load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://tests/swipe_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://tests/human_respawn_point.gd" id="1_respawn"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
 [ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
@@ -15,7 +15,6 @@ albedo_color = Color(0.22, 0.32, 0.24, 1)
 size = Vector3(400, 1, 400)
 
 [node name="SwipeTest" type="Node3D"]
-script = ExtResource("1_test")
 
 [node name="Ground" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
@@ -30,6 +29,10 @@ surface_material_override/0 = SubResource("ground_mat")
 [node name="RivalUFO" parent="." instance=ExtResource("4_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, -20)
 hold_position = true
+
+[node name="PracticeHuman" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -20)
+script = ExtResource("1_respawn")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)

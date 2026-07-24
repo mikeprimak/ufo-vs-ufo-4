@@ -13,7 +13,7 @@
 - Committed; tag `step-3.2-swipe` after your playtest verdict.
 
 ## How to playtest 3.2 (main scene tests/arena_test.tscn)
-- **Practice sandbox: `tests/swipe_test.tscn`** — a parked rival (`hold_position`, new test-only export: no brain/gun, hover + beam + dive live) hovers over a human that respawns 2s after every abduction. It grabs each fresh spawn instantly; fly through it mid-transit to steal, forever. Hover over the spawn point yourself while it's beaming and IT takes yours — both sides of the swipe on demand.
+- **Practice fixture IN THE ARENA: the PracticeUFO** — a parked rival (`hold_position`, test-only export: no brain/gun/rams; hover + beam + dive live) sits in the open at (96, 18), between the two Test Range tanks, over a human that respawns 2s after every abduction (`human_respawn_point.gd`, pool-refunding so the match isn't drained). Beam lights every ~3s — fly through it mid-transit to steal, loop, repeat. Tanks will shell YOU while you practice; the parked rival is ignored (tanks only target the player). Same fixture also standalone in `tests/swipe_test.tscn` (flat ground, no distractions).
 - **Be the thief:** wait near a human cluster, let a rival's beam light up, fly THROUGH the rival while its catch dangles — you should duck under it, surface on the far side, and see the figure re-inflate and rise into YOUR beam. Carried counter credits you.
 - **Be the victim:** grab with a rival close by — it can take yours the same way (incidental for now; rivals don't hunt swipes until 3.6). Your beam flashes out as the loot leaves.
 - **The §4.2 rule:** while YOUR beam is mid-transit, flying through another mid-transit saucer must feel like a normal bump, not a steal.
