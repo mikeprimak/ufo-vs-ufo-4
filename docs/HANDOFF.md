@@ -5,14 +5,15 @@
 ## ⚡ CURRENT STATE (2026-07-24, tenth sitting) — BRAWLER PIVOT ADOPTED (docs done, build starts at step 3.1)
 
 **User call: "full pivot."** Five new root specs (`PROJECT_BRIEF.md`, `ABDUCTION_ECONOMY_SPEC_V2.md`, `ABDUCTION_ECONOMY_ADDENDUM.md`, `WEAPONS_SPEC.md`, `ART_DIRECTION_SPEC.md`) re-found the game as Twisted-Metal-with-saucers. Full decision block in DECISIONS.md (2026-07-24). Headlines:
-- **Win = last saucer flying; you CAN die; NO health regen** — health only from abducting humans/livestock. Pool scoring/timer/can't-die (2.3/2.4) superseded.
+- **Win = timed DEATHMATCH: you CAN die → respawn, highest kills wins** (user ruling, supersedes the specs' last-saucer-flying — specs amended in place). **NO health regen** — health only from abducting humans/livestock. Pool scoring/can't-die (2.3/2.4) superseded.
+- **Energy/heat battery is DEAD** (user ruling): gauge, overheat, LT boost + LB shield abilities all retire at 3.3 — boost/shield exist only as items.
 - **No crates.** Two item slots: RB offensive / LB defensive, filled only by abducting military/civilian vehicles, **empty = nothing**, machine gun = a regular ammo-limited item. Heat-gauge gun economy retired.
 - **Beam auto-triggers** over abductables at any speed (no dwell); ~1s draw-up; the in-transit item is **swipeable** by a saucer flying through you — the signature mechanic.
 - Camera one-mode rule has ONE approved exception: Sniper Laser zoom (WEAPONS_SPEC §2.5).
 - **Twin-stick controls PLAYTESTED + APPROVED** this sitting ("good to go") — committed `c86f5ac`, tagged `twin-stick-approved`. Aiming/camera/arena all survive the pivot unchanged.
 - Docs updated: CLAUDE.md (load-bearing + guardrails), ROADMAP (Phases 3–8 rewritten; old 2.2/2.3/2.4 marked superseded), GAME_SPEC (supersession banner), this file.
 
-**OPEN QUESTIONS for the user before/at step 3.3** (flagged in DECISIONS): ① fate of always-available LT boost + the heat gauge — specs are silent and Speed Boost is now a defensive *item*; ② respawn rules for dead saucers (none assumed = pure last-man-standing); ③ decoy-swipe behaviour (spec recommends not swipeable); ④ Beam Jammer commit/cut.
+**All four pivot open questions RULED same sitting** (DECISIONS "pivot rulings" block): energy system dead · timed deathmatch/respawn/most-kills · decoy = pure patrol dummy (no abducting, no firing — spec amended) · Beam Jammer cut. Remaining small opens for 3.4: death cost (items dropped/kept?), respawn delay/placement, kill-credit edge cases.
 
 **NEXT: ROADMAP step 3.1 — beam rework** (auto-trigger at full speed, ~1s transit, crates removed). Then 3.2 swipe → 3.3 slots/yields → 3.4 last-saucer-flying → 3.5 diegetic regen → 3.6 five rivals + AI. Nothing implemented yet — Phase 3 code untouched this sitting.
 

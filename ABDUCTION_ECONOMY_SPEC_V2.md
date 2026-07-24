@@ -184,7 +184,7 @@ Abduction is the signature action and must feel good:
 - No abduction of scenery (trees, rocks, buildings, cover objects).
 - No weight tiers or speed requirements — everything captures at full speed.
 - No human sub-type yield differentiation — all humans yield health.
-- No abduction-based scoring or win condition. Abduction is the **item economy only**; win condition remains last saucer flying.
+- No abduction-based scoring or win condition. Abduction is the **item economy only**; the win condition is combat-based (**[AMENDED 2026-07-24]** timed deathmatch with respawns, highest kills wins — was "last saucer flying").
 
 ---
 

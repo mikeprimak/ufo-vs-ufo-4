@@ -40,9 +40,11 @@ This one-second window is not incidental. It is the foundation of the game's sig
 
 ---
 
-## 3. DECOY INTERACTION
+## 3. DECOY INTERACTION — SUPERSEDED
 
-The Decoy defensive item (`WEAPONS_SPEC.md` §3.6) mimics abduction behaviour:
+> **[SUPERSEDED 2026-07-24, user call]** Decoys no longer interact with abductables at all (no fake abductions — see `WEAPONS_SPEC.md` §3.6 amendment). This section and its open question are moot; kept for the record.
+
+The Decoy defensive item (`WEAPONS_SPEC.md` §3.6) ~~mimics~~ mimicked abduction behaviour:
 
 - The decoy flies an autonomous patrol and **plays the full abduction animation** over abductable objects.
 - **It does not consume them.** Objects it "abducts" **disappear for a few seconds, then return** to the arena.
@@ -52,9 +54,11 @@ The Decoy defensive item (`WEAPONS_SPEC.md` §3.6) mimics abduction behaviour:
 
 ---
 
-## 4. BEAM JAMMER (candidate item)
+## 4. BEAM JAMMER — CUT
 
-Held as a candidate in `WEAPONS_SPEC.md` §3.7. If committed, it is the only item that attacks the **economy layer** rather than the player:
+> **[RESOLVED 2026-07-24, user call]** Cut (`WEAPONS_SPEC.md` §3.7). Kept for the record.
+
+Was held as a candidate. If committed, it would have been the only item attacking the **economy layer** rather than the player:
 
 - Disables abduction beams of nearby saucers for a few seconds.
 - Denies the yield rather than the health.
@@ -66,7 +70,7 @@ Economy note: a jam during a contested crater fight would be extremely powerful.
 
 ## 5. OPEN
 
-1. Whether decoy abductions are swipeable (§3).
+1. ~~Whether decoy abductions are swipeable (§3).~~ **[MOOT 2026-07-24]** — decoys no longer abduct.
 2. Whether the ~1s transit time varies by object type or by character beam-strength stat. Current assumption: **uniform**, per the "one tier, simplicity" principle.
 3. Whether a swiped item shows any feedback to the victim beyond the visual/audio cue — e.g. a brief HUD flash.
 4. Interaction of the swipe with the Shield/Deflector — does a shielded saucer resist being swiped? Recommended **no**; the shield is a projectile defence, not a collision defence.

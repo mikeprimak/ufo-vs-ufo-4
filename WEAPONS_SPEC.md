@@ -111,16 +111,13 @@ Six items. Note the deliberate spread across survival, mobility, denial, and man
 ### 3.6 Decoy
 - Spawns a **visually identical copy of the player's saucer**, including identity colour.
 - The decoy **flies its own patrol** around the arena autonomously — it does not remain stationary.
-- It **mimics abduction behaviour**: it flies over abductable objects and plays the full abduction animation.
-- **It does not actually consume abductables.** Objects it "abducts" **disappear for a few seconds and then return**, selling the illusion without stripping the arena's economy.
+- **[AMENDED 2026-07-24, user call — simplicity]** The decoy does **NOT interact with abductables at all**: no fake abductions, no pickups. It just flies around. (The earlier fake-abduction behaviour may return later if wanted; cut for simplicity.)
 - The decoy **never fires weapons.**
 
 **Why this is high value for low cost:** it uses the player's existing mesh (no new asset), absorbs homing missiles and sniper charges, and — most importantly — **pollutes the information layer.** Players can no longer trust that a saucer working a district is a real player. It combos strongly with Cloak.
 
-### 3.7 Candidate — Beam Jammer (not yet committed)
-- Disables the abduction beams of nearby saucers for a few seconds.
-- Attacks the **economy** rather than the player. Nothing else in the game does this, and no competitor has an equivalent.
-- Held as a seventh option pending set-size decisions.
+### 3.7 Beam Jammer — CUT
+- **[RESOLVED 2026-07-24, user call]** Cut from the set. Was a candidate that disabled nearby abduction beams; not built. Do not revisit without new user reasoning.
 
 ---
 
@@ -190,8 +187,8 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 
 ## 7. OPEN
 
-1. **Set size.** Currently 5 offensive, 6 defensive (+1 candidate). Twisted Metal's roster was smaller than remembered; every addition is a balance problem plus an asset plus FX budget.
-2. **Beam Jammer** — commit or cut.
+1. **Set size.** Currently 5 offensive, 6 defensive. Twisted Metal's roster was smaller than remembered; every addition is a balance problem plus an asset plus FX budget.
+2. ~~**Beam Jammer** — commit or cut.~~ **[RESOLVED 2026-07-24: CUT]** (§3.7)
 3. **Anti-camping.** With the lob cut, no weapon currently punishes a player hiding behind cover. May need a different solution.
 4. **Sniper camera** — true zoom is specified, but interaction with the chase camera's facing-lag and level horizon (`AIMING_SPEC.md`) needs resolving in-engine.
 5. **Swipe edge cases** — behaviour when two mid-abduction saucers collide is defined (normal collision), but simultaneous multi-saucer overlap is not.

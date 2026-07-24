@@ -8,7 +8,7 @@
 
 **UFO vs UFO** — a 3D arena vehicular combat game. Essentially **Twisted Metal with flying saucers**.
 
-Five saucers fight in an open-air arena over a caricatured Earth location. Last saucer flying wins. Weapons, defensive items, and health are acquired exclusively by abducting things from the environment with a tractor beam.
+Five saucers fight in an open-air arena over a caricatured Earth location. **[AMENDED 2026-07-24, user call]** The match is a **timed deathmatch with respawns — highest kills wins** (replaces the last-saucer-flying assumption used elsewhere in this doc). Weapons, defensive items, and health are acquired exclusively by abducting things from the environment with a tractor beam.
 
 **Reference points:** Twisted Metal (primary), Mario Kart (roster differentiation, pick-up-and-play accessibility), arena shooters (health scarcity, map knowledge).
 
@@ -107,7 +107,7 @@ This matters as a design constraint: the title promises **symmetrical competitiv
 
 1. **Weapon set** — what the offensive weapons and defensive items actually are, tuned to the arena's sightline profile (long at Test Range, short in Mesa Maze). Probably the highest-value next item.
 2. **Character roster** — how many saucers, and their stat profiles now that specials are cut. Suggested spread: Classic (balanced), Mothership (slow/tanky/huge beam), Scout (fast/fragile/small beam), plus one or two more.
-3. **Win condition** — last saucer flying is assumed throughout but not formally specced. Match length, respawn rules (if any), player/AI count beyond the 5-saucer default.
+3. **Win condition** — **[RESOLVED 2026-07-24, user call]** timed deathmatch with respawns, highest kills wins. Match length and respawn timing/placement still to tune in-engine.
 4. **AI behaviour** — how AI saucers navigate the arena, use cover, contest the centre, and manage the abduction economy.
 5. **Asset manifest** — enumerated list of every visual asset needed (saucer variants, vehicle types, human types, livestock, arena props, terrain pieces).
 6. **Audio design** — sound effect list and approach. Note: audio is free on a potato (no GPU cost), so it's an area to invest disproportionately for quality-per-effort.
