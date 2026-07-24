@@ -2,9 +2,16 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 3) — STEP 3.2 ABDUCTION SWIPE BUILT (awaiting playtest)
+## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 3) — STEP 3.2 ABDUCTION SWIPE ✅ APPROVED ("ok its good"), tagged `step-3.2-swipe`
 
-**The signature steal is in** (WEAPONS_SPEC §4). 3.1 was playtest-approved ("approved. keep building") and tagged `step-3.1-beam`.
+**NEXT: ROADMAP step 3.3 — yields + two item slots** (humans/livestock → health · military vehicles → offensive · civilian vehicles → defensive; RB/LB, replace-on-abduct, empty = nothing; machine gun becomes a regular ammo item; **the energy/heat gauge + always-on boost/shield abilities DIE here**). Then 3.4 death + deathmatch → 3.5 diegetic regen → 3.6 five rivals + AI.
+
+**The playtest shaped the mechanic hard — three user-driven iterations this sitting:**
+1. First build: steal + dive worked but read muddy → dive deepened/slowed (4.5u).
+2. "Only engages when you bump into the other UFO" → **anticipation rework** (the current model below): engage at 12u when closing, fitted glide-under, steal from beneath, collision avoided.
+3. Practice fixture added on request: parked `hold_position` rival + `human_respawn_point.gd` between the Test Range tanks in arena_test (+ standalone `tests/swipe_test.tscn`). **Consider removing/relocating the fixture before real match playtests** — it farms the scoreboard.
+
+**The signature steal is in** (WEAPONS_SPEC §4). 3.1 was playtest-approved and tagged `step-3.1-beam`.
 - **`tractor_beam.gd`**: victim-side detection — while anything is in transit, the beam scans `GameState.combatants()` (new accessor); another saucer within `swipe_radius` (3.0) + height window (3.0), not wrecked, not mid-dive, **not itself abducting** (§4.2) → ALL in-transit objects transfer to its beam. Both beams flash. Thief-abducting overlap = normal collision, no steal.
 - **`human.gd` `swipe_to()`**: transit RESTARTS (~1s) under the thief — the shrunk figure re-inflates and re-sucks (the visible hand-off) and every steal re-opens a full steal window (no immunity; third-party re-swipes live).
 - **Dive-under (§4.3)** on both bodies (`swipe_dive()`): automatic sin-arc glide 4.5u deep, **duration fitted to the pass** (2·d/closing, 0.9–2.2s) so the trough lands at the underpass; horizontal control/AI stays live. **Mid-dive = runs no swipe logic, can't be engaged** (stops same-pass ping-pong — first build looped, harness caught it). Saucer rams suppressed while either party dives. **ANTICIPATION rework (user playtest call):** the pass ENGAGES at `swipe_engage_range` 12u when the gap is closing ≥4 u/s (relative) — the thief dips from out there and steals from BENEATH at 3u, collision avoided; saucer hulls are excluded from hover ground-probes (overhead hull read as terrain and yanked the diver up — harness-caught).
