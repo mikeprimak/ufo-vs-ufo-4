@@ -24,6 +24,9 @@ var _puller: Node3D = null
 var _grab_from := Vector3.ZERO # where the beam caught it — the transit path start
 var _transit_t := 0.0          # 0..1 over Tuning.beam_transit_time
 var _t := 0.0
+var _walking := false          # diegetic entry (3.5) — en route from source to spot
+var _walk_to := Vector3.ZERO
+var _walk_speed := 2.0
 
 @onready var _body: Node3D = $Body
 @onready var _sway_phase := randf() * TAU
@@ -52,10 +55,26 @@ func pool_tracked() -> bool:
 	return true
 
 
+## Diegetic entry (3.5, ECONOMY_V2 §10): appear at `from` (a doorway, a road
+## mouth, the map edge) and travel to `to` on the ground — never pop into
+## place. Abductable the whole way (catching a vehicle on the road in is
+## legitimate greed); abduction simply interrupts the trip.
+func walk_in(from: Vector3, to: Vector3, speed: float) -> void:
+	global_position = from
+	_walk_to = to
+	_walk_speed = speed
+	_walking = true
+	var dir := to - from
+	dir.y = 0.0
+	if dir.length() > 0.01:
+		rotation.y = atan2(-dir.x, -dir.z)  # face where you're headed (fwd is -Z)
+
+
 func begin_abduct(puller: Node3D) -> void:
 	remove_from_group("abductable")  # claimed — no beam can double-grab it
 	if is_in_group("humans"):        # vehicles (3.3) were never huntable
 		remove_from_group("humans")
+	_walking = false                 # the trip ends here
 	_beaming = true
 	_puller = puller
 	_grab_from = global_position
@@ -105,6 +124,8 @@ func _process(delta: float) -> void:
 			add_to_group("humans")
 		return
 	if not _beaming:
+		if _walking:
+			_walk_step(delta)
 		if idle_sway:
 			_body.rotation.z = 0.04 * sin(_t * 1.7 + _sway_phase)
 		return
@@ -129,3 +150,22 @@ func _process(delta: float) -> void:
 	if _transit_t >= 1.0:
 		abducted.emit()
 		queue_free()
+
+
+## Straight-line ground travel — no pathing (walkers are ambient props; route
+## sources are chosen down open lanes). Ray-snapped so hills are climbed.
+func _walk_step(delta: float) -> void:
+	var to := _walk_to - global_position
+	to.y = 0.0
+	var step := _walk_speed * delta
+	if to.length() <= step:
+		global_position = Vector3(_walk_to.x, global_position.y, _walk_to.z)
+		_walking = false
+	else:
+		global_position += to.normalized() * step
+	var query := PhysicsRayQueryParameters3D.create(
+			global_position + Vector3.UP * 12.0,
+			global_position + Vector3.DOWN * 60.0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit:
+		global_position.y = hit.position.y + 0.05

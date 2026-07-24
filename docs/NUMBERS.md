@@ -90,7 +90,16 @@
 | Respawn placement | arena `respawn_point` farthest from living enemies | 6 markers in Sector 51 (one per district edge); legacy scenes respawn in place |
 | Death cost | slots + ammo KEPT · half the eaten abductees spill · relocated across the map | simplest ruling — respawning unarmed into a no-regen arena risked a stalemate; revisit at 3.5 |
 | Kill credit | killing blow's attacker; last aggressor within 4.0 s for wall/terrain deaths | tanks/shotgunners/suicides credit NOBODY (unregistered killers ignored) |
-| Humans on field at once | 16 (arena_test overrides 24) | spawner trickle, 1 per 4s — the health economy's drip until 3.5's diegetic regen; the 2.3 depleting POOL is retired |
+
+## Diegetic regen + district economy (3.5 — ECONOMY_V2 §8/§9/§10)
+| Value | Start | Notes |
+|---|---|---|
+| Model | one REGEN SLOT per abductable | eaten → interval (± 40% jitter) → the replacement ENTERS from its source and travels to the spot — never pops (§10); caps = authored slot counts (§9) |
+| Entry | humans walk out of buildings · livestock wanders in off the rim · vehicles drive in on roads/runway | abductable EN ROUTE — catching a vehicle on the road in is legitimate greed |
+| Intervals | human 20s (maze ×2) · livestock 30s · civilian 60s · military 90s | + travel time; vs the 180s match, military ≈ one restock per slot per match — weapons stay a prize |
+| Entry speeds | human 2.5 u/s · livestock 2.2 · vehicle 9.0 | the walk back is part of the scarcity (a stripped wash takes ~min to look alive again) |
+| Sector 51 population | test range 3 mil + 3 soldiers (bunker doors) · facility 1 mil + 2 civ + 5 scientists (barracks) · crater 1 + 1 + 8 investigators (the wreck) · wash 5 cows + 1 civ (south rim) · maze 3 wanderers (killbox lane) | humans moved OFF the retired global scatter-spawner into district slots — population is authored geography, uneven on purpose (§8) |
+| Walker pathing | straight lines down authored open routes | no nav — walkers are ambient props; occasional clip through seeded debris accepted at primitive stage |
 
 ## Combatants
 | Player + rivals | 6 total (5 rivals) | tunable |

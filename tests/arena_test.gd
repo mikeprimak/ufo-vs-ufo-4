@@ -9,25 +9,19 @@ extends Node3D
 const SPAWN := Vector3(0.0, 0.0, 95.0)   # south crater rim; y snapped at ready
 
 
-func _enter_tree() -> void:
-	# TEST SCAFFOLDING: the full arena is ~7.5x the old pool_test disc — 16
-	# humans would be a ghost town. Scaled up so density per district feels
-	# honest; the canonical number stays in NUMBERS.md.
-	Tuning.human_field_cap = 24
-
-
 func _ready() -> void:
 	# run input while the tree is paused, so "play again" works on the frozen result
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_snap_to_terrain()
-	print("[arena_test] ready — SECTOR 51 DEATHMATCH (3.4). 3:00 on the clock, ",
-			"most kills wins; dying respawns you across the map after ",
-			str(Tuning.respawn_delay), "s. NO auto-heal: humans +",
-			str(int(Tuning.yield_health_human)), " hp, cows +",
-			str(int(Tuning.yield_health_livestock)), " hp (dry wash south). ",
-			"Weapons: military vehicles (test range east); shield: vans ",
-			"(facility west). Kills spill the victim's eaten abductees — ",
-			"swoop the wreck. R = relocate; R = play again once it ends.")
+	print("[arena_test] ready — SECTOR 51 DEATHMATCH + LIVING ECONOMY (3.5). ",
+			"3:00, most kills wins; no auto-heal (humans +15, cows +30). Every ",
+			"abductable is a district REGEN SLOT now: eat one and its ",
+			"replacement WALKS/DRIVES IN — investigators crawl from the crater ",
+			"wreck, scientists exit the barracks, soldiers step from bunkers, ",
+			"cows amble off the south rim, vehicles drive in on the east road ",
+			"and runway. Slow on purpose (humans ~20s, cows ~30s, vans ~60s, ",
+			"military ~90s + travel): a stripped district STAYS thin — range ",
+			"elsewhere. R = relocate; R = play again once it ends.")
 
 
 ## Hand-placed actors ride the terrain: snap each to the ground under it.

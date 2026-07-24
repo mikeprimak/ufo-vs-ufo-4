@@ -2,7 +2,28 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 2) — STEP 3.4 DEATH + DEATHMATCH WIN BUILT, awaiting playtest verdict
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 3) — STEP 3.5 DIEGETIC REGEN + DISTRICT ECONOMY BUILT, awaiting playtest verdict
+
+**The arena is a living economy now** (ECONOMY_V2 §8/§9/§10; ROADMAP 3.5). Every abductable is a district REGEN SLOT — eat it and, after a slow per-category interval, its replacement **enters the world visibly and travels to its spot. Nothing ever pops in** (§10 acceptance test 8):
+
+- **`district_regen.gd`** (new, built + fed by the arena builder): one slot per abductable — spot, entry SOURCE, interval (±40% jitter so a stripped district refills raggedly, not in a wave), travel speed. Initial fill is instant (the arena starts stocked); regen is what's diegetic. Caps fall out of the model — one object per slot, scarcity = slot count × interval (§9). It also inherits the retired spawner's `owns_match` job (starts the deathmatch clock).
+- **Entries are authored geography:** investigators crawl out of the crater wreck · scientists exit the two barracks doors · soldiers step from the bunkers · cows amble in off the south rim · vehicles drive in on the east road and the runway · maze wanderers walk the killbox lane. `walk_in()` lives in human.gd (vehicles/livestock inherit): straight-line, terrain-snapped, faces travel, **abductable en route** — catching a van on the road in is legitimate greed; abduction interrupts the trip.
+- **Intervals** (Tuning): human 20s (maze ×2) · livestock 30s · civilian 60s · **military 90s ≈ one restock per slot per 180s match** — weapons stay a prize. Entry speeds: human 2.5 / cow 2.2 / vehicle 9.0 u/s — travel time is part of the cost (a stripped wash takes ~a minute to look alive again).
+- **The global scatter-spawner is RETIRED:** `human_spawner.gd` deleted, `human_field_cap`/`human_respawn_interval` dropped — humans live in district slots now (crater 8, facility 5, test range 3, maze 3 = 19 + spill extras), so §8's uneven-population rule finally holds for people too.
+- **No pathfinding for walkers** (deliberate): routes are authored down open lanes; occasional clip through seeded debris accepted at primitive stage. Nav is 3.6's problem.
+- **Verified:** 6 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 6/6 — instant initial fill at spots, replacement appears AT the source, provably travels (mid-route sample), arrives + settles abductable, vehicle slot keeps its item_id, entrant abducted mid-drive.
+- Committed; tag `step-3.5-regen` after your playtest verdict. **NEXT: 3.6 full field — 5 rivals + brawl AI** (arena navigation/mesa-grind fix, economy-aware AI: seek health/weapons by district, swipe-seeking, contest the crater; perf check 6 saucers + ground forces on integrated graphics).
+
+## How to playtest 3.5 (main scene tests/arena_test.tscn)
+- **Strip and watch:** hoover the crater's investigators dry, then hold the area — one by one (20s ± jitter apart) replacements crawl out of the half-buried wreck and walk to their posts. Camp the wreck door and you can eat them as they emerge — farming has a face now, and a cost (§10's "stays thin" rule: does the thin period push you to range elsewhere?).
+- **The road watch:** eat a test-range military vehicle, then loiter ~90s — its replacement drives in from the east boundary road. You can beam it mid-drive. Same on the runway (facility) and the south rim (cows ambling in).
+- **Never a pop:** keep an eye on any district you strip — everything that returns should be SEEN arriving. If anything blinks into place, that's a bug.
+- **Scarcity feel:** 3-minute match vs human 20s / cow 30s / van 60s / military 90s + travel. Too starved? Too generous? Dials: `regen_*_s`, `regen_jitter`, entry speeds, slot counts in `sector51_arena.gd _populate_abductables`.
+- **The question worth answering:** does the arena feel ALIVE — and does "where do I fly next" stay a live question every ~30 seconds (§8) now that districts recover on their own clocks?
+
+---
+
+## Previous (2026-07-24, eleventh sitting, part 2) — STEP 3.4 DEATH + DEATHMATCH WIN ✅ (continued to 3.5 = implicit approval), tagged `step-3.4-deathmatch`
 
 **The game is a timed deathmatch now** (pivot ruling ② executed; ROADMAP 3.4). You CAN die, you respawn, most kills wins — and **NO health regeneration of any kind exists anymore**:
 
@@ -14,7 +35,7 @@
 - **Rival FLEE = food run** (no auto-heal to wait on): low-health rivals run for the nearest human ≥25u clear of the threat and eat their way back to `rival_recover_health`. Spawner decoupled from the dead pool: trickles the field to `human_field_cap` forever (the interim drip until 3.5's diegetic regen).
 - **Practice fixture removed from arena_test** (per the 3.2 note — it would farm the kills board); still standalone in `tests/swipe_test.tscn`.
 - **Verified:** 8 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 9/9 — no-self-heal, direct + window + unregistered kill credit, far-marker respawn with full health, items kept, spill 2-of-4 + stomach reset, TIME UP end frozen.
-- Committed; tag `step-3.4-deathmatch` after your playtest verdict. **NEXT: 3.5 diegetic regen + district economy** (humans walk out of buildings, livestock wanders in, vehicles drive in — never pop; per-district regen_interval/regen_cap; scarcity per ECONOMY §8). Then 3.6 five rivals + economy-aware AI.
+- Committed `d79873f`, tagged `step-3.4-deathmatch` (user continued to 3.5 = implicit approval; the 3.4 checklist below still worth a pass).
 
 ## How to playtest 3.4 (main scene tests/arena_test.tscn)
 - **The match:** 3:00 on the clock, KILLS board top-right. Kill a rival (missiles from the test range make it quickest) — your count ticks. Die and you're across the map 3s later, full health, items intact.

@@ -20,10 +20,13 @@ extends Node3D
 
 const SEED := 51                  # fixed: the arena is deterministic, rebuilt identically every load
 
-# abductable yield props (3.3) — placed per district by _populate_abductables
+# abductable population (3.3 yields, 3.5 diegetic regen) — slot table built
+# by _populate_abductables, run by a DistrictRegen child
 const MILITARY_SCENE := preload("res://scenes/ground/military_vehicle.tscn")
 const CIVILIAN_SCENE := preload("res://scenes/ground/civilian_vehicle.tscn")
 const LIVESTOCK_SCENE := preload("res://scenes/ground/livestock.tscn")
+const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
+const REGEN_SCRIPT := preload("res://scripts/district_regen.gd")
 
 # ---- Terrain field (north = -Z; all in world units) ----
 const CELL := 4.0                 # heightfield cell — low-detail on purpose (PERFORMANCE.md)
@@ -500,34 +503,71 @@ func _build_outskirts() -> void:
 		_decor(mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p), _mat_mountain)
 
 
-# -------------------------------------------- abductable yield props (3.3) ----
+# ------------------- abductable population (3.3 yields → 3.5 regen slots) ----
 
 ## District economies per ECONOMY_V2 §8 — deliberately UNEVEN: test range =
-## offensive weapons (very exposed), facility = mixed, crater = best of both
-## (max risk), dry wash = health + a stray defensive, mesa maze = nothing but
-## the spawner's thin humans. Military stays rare (§9 — scarcity is the
-## balancing lever); no regeneration until 3.5, so a stripped district STAYS
-## stripped this step.
+## offensive weapons (very exposed), facility = mixed + scientists, crater =
+## investigators + best vehicle mix (max risk), dry wash = the health run,
+## mesa maze = a few stray wanderers (safe retreat, poor loot). Since 3.5
+## every entry is a REGEN SLOT (district_regen.gd): eaten → interval → the
+## replacement WALKS/DRIVES IN from its source (a doorway, a road mouth, the
+## map edge) — §10, never a pop. Humans moved off the retired global
+## scatter-spawner into district slots, so population is authored geography
+## now, not an even sprinkle (§9).
 func _populate_abductables() -> void:
-	# Test Range (east) — the weapons district; parked in the open on purpose
-	_yield_prop(MILITARY_SCENE, Vector2(120, 10), "missile")
-	_yield_prop(MILITARY_SCENE, Vector2(150, 32), "missile")
-	_yield_prop(MILITARY_SCENE, Vector2(100, -20), "machine_gun")
-	# Facility (west) — mixed military/utility around the apron
-	_yield_prop(MILITARY_SCENE, Vector2(-100, -20), "machine_gun")
-	_yield_prop(CIVILIAN_SCENE, Vector2(-92, 30))
-	_yield_prop(CIVILIAN_SCENE, Vector2(-100, -55))
-	# Crater (centre) — one of each near the rim: maximum risk, best mix
-	_yield_prop(MILITARY_SCENE, Vector2(35, -38), "missile")
-	_yield_prop(CIVILIAN_SCENE, Vector2(-48, 22))
-	# Dry Wash (south) — the health run: livestock down the chase lanes
-	_yield_prop(LIVESTOCK_SCENE, Vector2(0, 100))
-	_yield_prop(LIVESTOCK_SCENE, Vector2(-55, 120))
-	_yield_prop(LIVESTOCK_SCENE, Vector2(10, 145))
-	_yield_prop(LIVESTOCK_SCENE, Vector2(50, 130))
-	_yield_prop(LIVESTOCK_SCENE, Vector2(-20, 175))
-	_yield_prop(CIVILIAN_SCENE, Vector2(60, 160))
-	# Mesa Maze (north): nothing — safe retreat, poor loot (§8)
+	var mil := Tuning.regen_military_s
+	var civ := Tuning.regen_civilian_s
+	var cow := Tuning.regen_livestock_s
+	var hum := Tuning.regen_human_s
+	var drive := Tuning.vehicle_drive_speed
+	var amble := Tuning.livestock_walk_speed
+	var walk := Tuning.human_walk_speed
+	var slots: Array[Dictionary] = []
+
+	# Test Range (east) — the weapons district; restocks drive in off the east
+	# road, soldiers step out of the bunkers
+	slots.append(_slot(MILITARY_SCENE, Vector2(120, 10), Vector2(205, 10), mil, drive, "missile"))
+	slots.append(_slot(MILITARY_SCENE, Vector2(150, 32), Vector2(205, 32), mil, drive, "missile"))
+	slots.append(_slot(MILITARY_SCENE, Vector2(100, -20), Vector2(205, -40), mil, drive, "machine_gun"))
+	slots.append(_slot(HUMAN_SCENE, Vector2(88, -32), Vector2(96, -38), hum, walk))
+	slots.append(_slot(HUMAN_SCENE, Vector2(130, -5), Vector2(138, -11), hum, walk))
+	slots.append(_slot(HUMAN_SCENE, Vector2(100, 58), Vector2(108, 49), hum, walk))
+
+	# Facility (west) — mixed: vehicles enter along the runway, scientists
+	# from the two barracks doors
+	slots.append(_slot(MILITARY_SCENE, Vector2(-100, -20), Vector2(-92, -70), mil, drive, "machine_gun"))
+	slots.append(_slot(CIVILIAN_SCENE, Vector2(-92, 30), Vector2(-92, -70), civ, drive))
+	slots.append(_slot(CIVILIAN_SCENE, Vector2(-100, -55), Vector2(-92, -70), civ, drive))
+	for spot in [Vector2(-120, -5), Vector2(-105, -30), Vector2(-112, 18)]:
+		slots.append(_slot(HUMAN_SCENE, spot, Vector2(-146, -2), hum, walk))
+	for spot in [Vector2(-125, 30), Vector2(-110, 42)]:
+		slots.append(_slot(HUMAN_SCENE, spot, Vector2(-148, 32), hum, walk))
+
+	# Crater (centre) — max risk, best mix: investigators crawl out of the
+	# half-buried wreck
+	slots.append(_slot(MILITARY_SCENE, Vector2(35, -38), Vector2(110, -70), mil, drive, "missile"))
+	slots.append(_slot(CIVILIAN_SCENE, Vector2(-48, 22), Vector2(-75, 40), civ, drive))
+	for spot in [Vector2(-10, -30), Vector2(14, 8), Vector2(-24, -6), Vector2(36, 6),
+			Vector2(-2, 28), Vector2(-30, 24), Vector2(12, -38), Vector2(-16, -44)]:
+		slots.append(_slot(HUMAN_SCENE, spot, Vector2(2, -16), hum, walk))
+
+	# Dry Wash (south) — the health run: livestock wanders in off the south rim
+	# (the long amble back is part of the scarcity)
+	for spot in [Vector2(0, 100), Vector2(-55, 120), Vector2(10, 145),
+			Vector2(50, 130), Vector2(-20, 175)]:
+		slots.append(_slot(LIVESTOCK_SCENE, spot, Vector2(spot.x, 200), cow, amble))
+	slots.append(_slot(CIVILIAN_SCENE, Vector2(60, 160), Vector2(60, 200), civ, drive))
+
+	# Mesa Maze (north) — thin on purpose (§8): a few wanderers down the
+	# killbox lane (|x|<6 is guaranteed clear of mesas), doubled interval
+	slots.append(_slot(HUMAN_SCENE, Vector2(0, -95), Vector2(0, -75), hum * 2.0, walk))
+	slots.append(_slot(HUMAN_SCENE, Vector2(4, -140), Vector2(0, -200), hum * 2.0, walk))
+	slots.append(_slot(HUMAN_SCENE, Vector2(-4, -170), Vector2(0, -200), hum * 2.0, walk))
+
+	var regen: Node = REGEN_SCRIPT.new()
+	regen.name = "DistrictRegen"
+	regen.slots = slots
+	add_child(regen)
 
 
 ## Respawn points (3.4 deathmatch): one per district edge, open ground, at
@@ -543,15 +583,20 @@ func _place_respawn_points() -> void:
 		add_child(p)
 
 
-func _yield_prop(scene: PackedScene, at: Vector2, item := "") -> void:
-	var prop: Node3D = scene.instantiate()
-	if item != "":
-		prop.item_id = item
-	var x := at.x + _rng.randf_range(-2.0, 2.0)
-	var z := at.y + _rng.randf_range(-2.0, 2.0)
-	prop.transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU),
-			Vector3(x, ground_height(x, z) + 0.05, z))
-	add_child(prop)
+## One regen slot (3.5): spot jittered by the seeded rng (same discipline as
+## the 3.3 props), both ends snapped to the terrain.
+func _slot(scene: PackedScene, spot: Vector2, source: Vector2,
+		interval: float, speed: float, item := "") -> Dictionary:
+	var x := spot.x + _rng.randf_range(-2.0, 2.0)
+	var z := spot.y + _rng.randf_range(-2.0, 2.0)
+	return {
+		scene = scene,
+		spot = Vector3(x, ground_height(x, z) + 0.05, z),
+		source = Vector3(source.x, ground_height(source.x, source.y) + 0.05, source.y),
+		interval = interval,
+		speed = speed,
+		item = item,
+	}
 
 
 # ---------------------------------------------------------------- helpers ----
