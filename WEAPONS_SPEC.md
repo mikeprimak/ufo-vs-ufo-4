@@ -1,0 +1,199 @@
+# WEAPONS & ITEMS SPEC — UFO vs UFO
+
+> **Purpose:** defines the offensive weapon set and defensive item set. Companion to `PROJECT_BRIEF.md`, `ARENA_SECTOR_51.md`, `AIMING_SPEC.md`, `ABDUCTION_ECONOMY_SPEC_V2.md`, `ART_DIRECTION_SPEC.md`.
+>
+> **Engine:** Godot 4.x. **Target:** integrated graphics, no discrete GPU.
+
+---
+
+## 1. STRUCTURE
+
+- **Two slots only.** Right bumper = offensive weapon. Left bumper = defensive item.
+- One of each carried at a time. Abducting the matching vehicle type **replaces** the current item.
+- Weapons are not chosen — they are handed to you by the arena. **Distribution by district does as much design work as the weapons themselves** (see §5).
+- All weapons obey the hard constraint from `AIMING_SPEC.md`: **no weapon may reliably hit a target that has broken line of sight.**
+
+---
+
+## 2. OFFENSIVE WEAPONS
+
+Five weapons, each with a distinct skill demand.
+
+### 2.1 Homing Missile
+**Skill demand:** prediction, cover-reading. **The core weapon of the game.**
+
+- Soft lock, curving flight, leads the target.
+- **Must lose tracking when line of sight breaks.** This is what makes arena geometry meaningful.
+- Reference feel: Twisted Metal / Mario Kart — the joy is in watching it travel and seeing whether it connects.
+
+### 2.2 Machine Gun
+**Skill demand:** sustained tracking.
+
+- Hold to fire. Chip damage, rewards steady aim over time.
+- **Secondary role: anti-drone.** Drone swarms have very low HP, making the machine gun their natural counter. Weapons that interact with other weapons deepen the set without adding items.
+
+### 2.3 Drone Swarm
+**Skill demand:** positioning, aggression.
+
+- Releases **four mini-UFOs** that are visually **scaled-down copies of the player's own saucer**, retaining the player's emissive identity colour.
+- Drones **follow the player** — they do not fly off or hold position. Damage travels with you, so bringing them to bear requires closing distance.
+- They fire **simple lasers** at nearby enemy saucers. They do not use any other weapon.
+- **Very low HP.** Destroyed by weapon fire OR by **ramming** — an enemy saucer making contact destroys a drone. This gives high-durability saucers a natural counter without needing a special ability.
+
+**Entity budget controls (both required):**
+1. **Global cap of two.** Only two players in the arena may hold this weapon at once. While two players hold it, the drone swarm cannot be granted by any pickup. *Holding the item unfired counts against the cap* — simpler and more predictable than counting only active swarms.
+2. **Limited lifetime.** Drones expire after a set duration (~15s) so they cannot accumulate.
+
+*Rationale: 4 drones × 5 players = 20 additional firing entities. This is the most expensive weapon in the set on integrated graphics. Both controls are load-bearing.*
+
+### 2.4 Radial Blast
+**Skill demand:** timing under pressure.
+
+- Instant. Damages and **propels outward** all saucers within a radius of the user.
+- The panic button — escape tool as much as damage tool.
+- Short range, no aim required. The skill is entirely in *when*.
+
+### 2.5 Sniper Laser
+**Skill demand:** nerve.
+
+The long-range execution weapon. Converts an aim test into a commitment test.
+
+**Activation — single button, tap to start, tap to cancel:**
+- Press offensive fire once → camera transitions to a **true zoomed forward view** from the saucer along the firing axis. Reticle centred and locked to screen centre.
+- On-screen countdown: **3 → 2 → 1**, then fires automatically.
+- **Press again during countdown to cancel.** Weapon is retained, camera returns.
+
+*Rationale for tap-not-hold: a hold gesture pins the right thumb to a bumper while the right stick still steers — awkward on a controller. Tap-to-start also means a player who taps it not knowing what it does gets the full intended experience: the camera lurches, a countdown appears, the mechanic teaches itself in one use. Serves the no-tutorial pillar.*
+
+**Required behaviours:**
+- **Camera transition ~0.2s** — fast, but visibly *happening to you*, so an accidental trigger is legible rather than instant.
+- **Movement while charging: slowed to ~40%.** Full speed is too safe; frozen is a death sentence in a five-way fight.
+- **Telegraph is mandatory.** A thin bright beam paints the target for the full three seconds, visible to everyone. This is what makes the weapon fair — the target gets a chance to break line of sight, honouring the cover-is-king constraint. Without a telegraph it is an unavoidable execution.
+- **On break:** if the target leaves the reticle or breaks LOS, the weapon **fires anyway and misses.** More honest and more dramatic than fizzling.
+- **On hit:** obliterates. This is the highest-damage weapon in the game.
+
+**Cost of the mechanic:** during the three seconds the player cannot see the rest of the arena. Four other saucers may be converging. That blindness is the tension and should not be mitigated.
+
+---
+
+## 3. DEFENSIVE ITEMS
+
+Six items. Note the deliberate spread across survival, mobility, denial, and manipulation.
+
+### 3.1 Shield / Deflector
+- Surrounds the craft. **Invisible to enemies** — they cannot tell the player has it.
+- **Deflects incoming projectiles back at the firer.**
+- **Persistent until it takes damage.** On activation the defensive slot empties immediately, so the player can pick up another defensive item while the shield is still active.
+- The invisibility makes it a **bluff mechanic**: an enemy emptying a machine gun into a shielded target receives it all back.
+
+### 3.2 Speed Boost
+- Mario Kart mushroom analogue.
+- Temporary speed increase. **While boosting, contact with an enemy saucer deals high damage.**
+- Offensive use of a defensive slot — escape or ram, player's choice.
+
+### 3.3 Mine
+- Dropped in place; **hovers** and remains stationary.
+- Detonates when an enemy saucer comes near.
+- **Clearly visible — deliberately not deceptive.** Readable from a distance.
+- *Design consequence:* because they are obvious, mines must be used tactically — around corners, in the Mesa Maze, on likely approach lines. They are area denial, not ambush.
+
+*Note: an earlier idea to disguise mines as pedestrians is rejected. Humans carry a warm amber emissive light as the "health pickup" tell (see `ART_DIRECTION_SPEC.md` §4.3). A mine disguised as a human would poison that signal, which is doing significant readability work.*
+
+### 3.4 Cloak
+- Player becomes **completely invisible** to other players.
+- **Firing a weapon raises the player to ~50% transparency for the duration of firing**, returning to full invisibility on ceasing fire.
+- Duration ~10s.
+
+### 3.5 Chaff
+- Homing missiles lose lock within a radius of the user.
+- Narrow but deliberate: it is a **specific counter to the game's signature weapon.** Specific counters make a set feel considered rather than arbitrary.
+
+### 3.6 Decoy
+- Spawns a **visually identical copy of the player's saucer**, including identity colour.
+- The decoy **flies its own patrol** around the arena autonomously — it does not remain stationary.
+- It **mimics abduction behaviour**: it flies over abductable objects and plays the full abduction animation.
+- **It does not actually consume abductables.** Objects it "abducts" **disappear for a few seconds and then return**, selling the illusion without stripping the arena's economy.
+- The decoy **never fires weapons.**
+
+**Why this is high value for low cost:** it uses the player's existing mesh (no new asset), absorbs homing missiles and sniper charges, and — most importantly — **pollutes the information layer.** Players can no longer trust that a saucer working a district is a real player. It combos strongly with Cloak.
+
+### 3.7 Candidate — Beam Jammer (not yet committed)
+- Disables the abduction beams of nearby saucers for a few seconds.
+- Attacks the **economy** rather than the player. Nothing else in the game does this, and no competitor has an equivalent.
+- Held as a seventh option pending set-size decisions.
+
+---
+
+## 4. THE ABDUCTION SWIPE — SIGNATURE MECHANIC
+
+**The defining move of the game.** It is built entirely from mechanics that already exist — the beam travel time, fixed hover height, movement independent of facing. No new button, no new system. It is emergent rather than bolted on.
+
+### 4.1 The mechanic
+- Abducted objects are captured into the beam instantly at full flight speed, but take **~1 second to travel up into the saucer.**
+- If an enemy saucer flies into the same space as a saucer that is **mid-abduction**, the enemy **steals the in-transit item** and continues flying on its pass.
+
+### 4.2 Rules
+
+| Condition | Behaviour |
+|---|---|
+| Thief is **not** currently abducting | **Swipe succeeds** — item transfers |
+| Thief **is** currently abducting | **No swipe** — resolves as a normal UFO collision |
+| Re-swipe by a third saucer immediately after | **Allowed.** No immunity window. Items may change hands repeatedly. |
+| Item type | **All types stealable** — health, offensive (military vehicle), defensive (civilian vehicle) |
+
+### 4.3 Animation
+- On a successful swipe the thief's saucer **dives beneath the victim's and rises on the far side**, rather than passing through at the same altitude.
+- This is a brief automatic manoeuvre — the player does not control it. It exists to make the steal readable at speed.
+
+### 4.4 Readability requirements
+This happens in a fraction of a second at full flight speed and is the game's signature move. It **must** be unmistakable:
+- Distinct sound cue
+- Visible flash / transfer of the item between beams
+- The dive-under animation as the primary visual tell
+
+### 4.5 Design consequences
+- **Every abduction is now a moment of vulnerability.** Farming is no longer safe; a watching enemy is watching for the beam to light up.
+- **Contested loot becomes genuinely contested** rather than a race to arrive first.
+- **Beam radius as a character stat gains weight.** A wide beam means more items in transit, which means more to steal. The Mothership becomes a tempting target rather than merely a tanky one.
+- **Stealing health from a low-health opponent** is brutal and should remain possible.
+
+---
+
+## 5. DISTRIBUTION BY DISTRICT
+
+Because weapons are granted rather than chosen, **which weapon appears where** is a primary design lever. Districts should have distinct threat profiles.
+
+| District | Sightlines | Weapon character |
+|---|---|---|
+| **Test Range** (east) | Long, open | **Sniper Laser** lives here. Long-range weapons worth their risk. |
+| **Mesa Maze** (north) | Tight, ambush | Close-range and area weapons. Sniper is near-useless here — correct and intentional. |
+| **Dry Wash Canyons** (south) | Chase terrain | Mobility-interacting items; mines on approach lines. |
+| **Facility** (west) | Mixed, man-made, only interior | Mixed. |
+| **Crater** (centre) | Best loot, maximum risk | Highest-value drops. |
+
+*Open: full distribution table pending arena build-out.*
+
+---
+
+## 6. REJECTED
+
+- **Lob / mortar / arcing weapons.** Rejected outright on designer preference. Would have been the counter to cover-camping; that role is currently unfilled and may need addressing another way.
+- **Bouncing projectile.** Set aside for now.
+- **Repair / heal item.** Health comes only from abduction (`PROJECT_BRIEF.md` §4). Non-negotiable.
+- **Emergency ascent.** Breaks the fixed hover height rule.
+- **Blink / teleport.** Previously rejected as a character ability; as an item it undermines the cover rules by breaking LOS instantly.
+- **Lingering hazard fields / large smoke volumes.** Overdraw risk (`ART_DIRECTION_SPEC.md` §5.3) and poor readability at speed.
+- **Mines disguised as humans.** Poisons the health-pickup colour signal.
+- **Stationary decoy.** Superseded by the patrolling, fake-abducting decoy.
+
+---
+
+## 7. OPEN
+
+1. **Set size.** Currently 5 offensive, 6 defensive (+1 candidate). Twisted Metal's roster was smaller than remembered; every addition is a balance problem plus an asset plus FX budget.
+2. **Beam Jammer** — commit or cut.
+3. **Anti-camping.** With the lob cut, no weapon currently punishes a player hiding behind cover. May need a different solution.
+4. **Sniper camera** — true zoom is specified, but interaction with the chase camera's facing-lag and level horizon (`AIMING_SPEC.md`) needs resolving in-engine.
+5. **Swipe edge cases** — behaviour when two mid-abduction saucers collide is defined (normal collision), but simultaneous multi-saucer overlap is not.
+6. **Full district distribution table.**
+7. **Damage and duration values** — all tuning values in this document are placeholders.

@@ -1,6 +1,8 @@
 # ROADMAP — UFO vs UFO Arena Brawl (build order)
 
-> Build **in order.** Every step ends playable + git-tagged. Art stays primitive until Phase 4. 🎮 = playable at end of step. Many steps **LIFT** working code from the old racer build (kept as a reference/parts-donor repo) — porting, not rewriting.
+> ⚡ **2026-07-24 BRAWLER PIVOT.** `PROJECT_BRIEF.md` + root specs re-found the game as Twisted-Metal-with-saucers: last-saucer-flying, real death, no crates, abduction-fed two-slot items, full-speed auto beam + the swipe. **Phases 0–2 below are the historical record** — built, tagged, and kept, but 2.2's crates, 2.3's pool scoring, and 2.4's pool win are now SUPERSEDED (2.5's five-rival goal moved to step 3.6). **Current work starts at Phase 3 (rewritten).** Old Phases 3–6 (Earth/Moon/Mars arenas etc.) were already stale — Sector 51 replaced them — and are folded into the new plan.
+
+> Build **in order.** Every step ends playable + git-tagged. Art stays primitive until Phase 6. 🎮 = playable at end of step. Many steps **LIFT** working code from the old racer build (kept as a reference/parts-donor repo) — porting, not rewriting.
 
 ## PHASE 0 — Foundation
 **Step 0.1 — Project + skeleton** 🎮
@@ -57,19 +59,30 @@
 
 > ✅ **Full match loop** playable end-to-end in one arena with primitives.
 
-## PHASE 3 — Arenas
-**Step 3.1 — Arena format + builder** 🎮 — bounded open space, data-driven prop/human/enemy placement (reuse "not hand-placed" discipline). Tag `step-3.1-arena`.
-**Step 3.2 — Arena 1: Earth (tutorial)** 🎮 — open, forgiving, teaches by playing. Tag `step-3.2-earth`.
-**Step 3.3 — Moon, Mars, Planet X** 🎮 — progressively denser/tighter/more aggressive; difficulty via layout + enemy mix + AI, not new mechanics. Tag `step-3.3-arenas`.
+## PHASE 3 — Economy pivot (make it the brawler; specs: ABDUCTION_ECONOMY_SPEC_V2 + ADDENDUM)
+**Step 3.1 — Beam rework** 🎮 — beam auto-triggers over any abductable at ANY speed (no dwell, no slowdown); capture instant, **~1s draw-up transit**; visible transient beam + per-capture *voomp* feedback (pitch-varied on runs); greedy capture radius tunable; `abductable` flag (scenery ignored). Remove crates from all scenes. Tag `step-3.1-beam`.
+**Step 3.2 — Abduction swipe** 🎮 — enemy saucer through a mid-transit saucer steals the item (thief-not-abducting rule, no immunity window, re-swipes allowed); dive-under auto-animation + sound + transfer flash (readability is the point, WEAPONS_SPEC §4.4). Rivals can swipe and be swiped. Tag `step-3.2-swipe`.
+**Step 3.3 — Yields + two item slots** 🎮 — three categories (humans/livestock → health · military vehicles → offensive · civilian vehicles → defensive); RB fires offensive, LB deploys defensive, one of each, replace-on-abduct, **empty = nothing**; machine gun becomes a regular ammo-limited item (heat-gauge gun economy retired). Placeholder items to prove the plumbing: missile + machine gun offensive, shield defensive. Abductable vehicles (primitive) placed per district. Tag `step-3.3-slots`.
+**Step 3.4 — Death + last-saucer-flying** 🎮 — no health regen of any kind, generous health pool, real death (wreck = out), match ends when one saucer stands; results + restart. Pool scoring/timer retired. Tag `step-3.4-lastufo`.
+**Step 3.5 — Diegetic regen + district economy** 🎮 — humans walk out of buildings, livestock wanders in, vehicles drive in (never pop); slow, per-district `regen_interval`/`regen_cap`; scarcity distribution per ECONOMY §8 (test range = weapons, mesa maze = thin, crater = best). Tag `step-3.5-regen`.
+**Step 3.6 — Full field: 5 saucers + brawl AI** 🎮 — rivals navigate the arena (the mesa-wall grind fix), work the economy (seek health/weapons by district), fight, swipe, and contest the crater; moderate skill, beatable. Perf check: 5 saucers + ground forces on integrated graphics. Tag `step-3.6-ai`.
 
-## PHASE 4 — Presentation
-- **4.1 Art** (low-poly, per-planet palettes; replace primitives; cheap). **4.2 Audio** (full spec — Doppler, the abduction *voomp*, ground-fire, ambience, music). **4.3 Camera/juice** (shake, hit feedback, explosion/beam FX). Tag `step-4-presentation`.
+> ✅ **The brawler loop** playable end-to-end with primitives. Confirm it's fun before widening the item set.
 
-## PHASE 5 — Shell & ship
-- **5.1 Menus/flow. 5.2 HUD** (glanceable scoreboard). **5.3 Settings. 5.4 Save. 5.5 Performance pass** (60fps integrated GPU; cull). **5.6 Onboarding** (teach-by-design). **5.7 Ship** (native + HTML5 web demo, icon, low-spec test). Tag `v1.0`.
+## PHASE 4 — Weapons & items (WEAPONS_SPEC; one at a time, each playable)
+**4.1 Homing missile (the core weapon) + machine gun** as slot items — LOS-drop tracking mandatory. **4.2 Radial blast + drone swarm** (global cap 2, ~15s lifetime, ram-killable — both entity controls load-bearing). **4.3 Sniper laser** (tap-start/tap-cancel, 3-2-1, zoom camera exception, telegraph beam, fires-and-misses on break). **4.4 Defensive set** — shield/deflector, speed boost, mine, cloak, chaff, decoy (patrolling, fake-abducts). Beam Jammer stays a candidate — user call to commit/cut. **4.5 District distribution table** (sniper lives at Test Range etc.) + balance pass. Tag per step.
 
-## PHASE 6 — Recognition & launch (glory — GAME_SPEC §20)
-- **6.1 Clippable-moments pass. 6.2 Trailer. 6.3 Press kit. 6.4 Store/itch + web demo. 6.5 Outreach** (streamers/press/communities/festivals).
+## PHASE 5 — Characters
+- Five saucers, **stats only, no specials** (PROJECT_BRIEF §4): beam radius/strength, speed, accel, turn (= aim speed), durability, size. Suggested spread: Classic / Mothership (slow, tanky, huge beam — swipe magnet) / Scout (fast, fragile, small beam) + two more, user call. Tag `step-5-roster`.
+
+## PHASE 6 — Presentation (ART_DIRECTION_SPEC)
+- **6.1 Toon pipeline:** banded (2–3 step) shader on everything, inverted-hull outlines on saucers + abductables ONLY, night palette + sky + oversized moon. **6.2 Synty POLYGON import** (Military/Western; silhouettes only, materials rebuilt). **6.3 VFX:** reserved combat colors (beam `#4DFFC3`, fire `#FF4DD8`), emissive+bloom (tight radius), GPU particles, ribbon trails. **6.4 Audio** (invest here — free on a potato): the *voomp*, per-capture pitch runs, Doppler, ambience, music. Tag `step-6-presentation`.
+
+## PHASE 7 — Shell & ship
+- **7.1 Menus/flow. 7.2 HUD** (glanceable). **7.3 Settings. 7.4 Save. 7.5 Performance pass** (60fps integrated GPU). **7.6 Onboarding** (teach-by-design, no tutorial). **7.7 Ship** (native + HTML5 demo, low-spec test). Tag `v1.0`.
+
+## PHASE 8 — Recognition & launch (glory — GAME_SPEC §20)
+- **8.1 Clippable-moments pass** (the swipe is the clip). **8.2 Trailer. 8.3 Press kit. 8.4 Store/itch + web demo. 8.5 Outreach.**
 
 ## Rules
 - End every step runnable + tagged. Re-tune Phase-1 feel anytime. No deferred features (§19). LIFT working code from the old build where marked; adapt inputs, don't rewrite. Split steps if too big, keep each runnable.

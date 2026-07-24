@@ -1,5 +1,7 @@
 # UFO vs UFO — Game Design Spec (Arena Brawl)
 
+> ⚡ **2026-07-24 BRAWLER PIVOT — this doc is no longer the sole source of truth.** `PROJECT_BRIEF.md` + the root spec set (`ABDUCTION_ECONOMY_SPEC_V2.md`, `ABDUCTION_ECONOMY_ADDENDUM.md`, `WEAPONS_SPEC.md`, `AIMING_SPEC.md`, `ARENA_SECTOR_51.md`, `ART_DIRECTION_SPEC.md`) **win wherever they conflict with this doc.** Specifically SUPERSEDED here: §2.5 "can't really die" and the wreck→regen loop (you CAN die; no health regen; health only from abduction) · the most-humans-abducted win condition (win = **last saucer flying**; abduction is the item economy, not the objective) · weapon crates / energy-gauge machine gun (two abduction-fed item slots, RB offensive / LB defensive, empty = nothing) · the dwell/creep beam (beam auto-triggers over abductables at full speed, ~1s draw-up, swipeable in transit) · §6a lock-on (removed 2026-07-22). Sections not contradicted by the root specs still stand.
+
 > Single source of truth for what the game *is*. If code and this doc disagree, this doc wins unless the change is recorded in DECISIONS.md. **This is the ARENA-BRAWL version** (Carmageddon-with-UFOs), pivoted from an earlier free-flight racer. Much of the combat/feel machinery is lifted from that racer build; the racing *spine* is replaced by an arena spine.
 
 > **PROJECT PRIORITY: RECOGNITION ("glory") over profit.** The goal is a game that is recognized, reviewed, and liked. Raises the polish bar (ships when it *feels great*) and makes distinctiveness + visibility first-class (see §20). Likely free/cheap.

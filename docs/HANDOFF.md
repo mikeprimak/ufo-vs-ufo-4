@@ -2,13 +2,29 @@
 
 > Read me first each session. Update at the end of every change set.
 
+## ⚡ CURRENT STATE (2026-07-24, tenth sitting) — BRAWLER PIVOT ADOPTED (docs done, build starts at step 3.1)
+
+**User call: "full pivot."** Five new root specs (`PROJECT_BRIEF.md`, `ABDUCTION_ECONOMY_SPEC_V2.md`, `ABDUCTION_ECONOMY_ADDENDUM.md`, `WEAPONS_SPEC.md`, `ART_DIRECTION_SPEC.md`) re-found the game as Twisted-Metal-with-saucers. Full decision block in DECISIONS.md (2026-07-24). Headlines:
+- **Win = last saucer flying; you CAN die; NO health regen** — health only from abducting humans/livestock. Pool scoring/timer/can't-die (2.3/2.4) superseded.
+- **No crates.** Two item slots: RB offensive / LB defensive, filled only by abducting military/civilian vehicles, **empty = nothing**, machine gun = a regular ammo-limited item. Heat-gauge gun economy retired.
+- **Beam auto-triggers** over abductables at any speed (no dwell); ~1s draw-up; the in-transit item is **swipeable** by a saucer flying through you — the signature mechanic.
+- Camera one-mode rule has ONE approved exception: Sniper Laser zoom (WEAPONS_SPEC §2.5).
+- **Twin-stick controls PLAYTESTED + APPROVED** this sitting ("good to go") — committed `c86f5ac`, tagged `twin-stick-approved`. Aiming/camera/arena all survive the pivot unchanged.
+- Docs updated: CLAUDE.md (load-bearing + guardrails), ROADMAP (Phases 3–8 rewritten; old 2.2/2.3/2.4 marked superseded), GAME_SPEC (supersession banner), this file.
+
+**OPEN QUESTIONS for the user before/at step 3.3** (flagged in DECISIONS): ① fate of always-available LT boost + the heat gauge — specs are silent and Speed Boost is now a defensive *item*; ② respawn rules for dead saucers (none assumed = pure last-man-standing); ③ decoy-swipe behaviour (spec recommends not swipeable); ④ Beam Jammer commit/cut.
+
+**NEXT: ROADMAP step 3.1 — beam rework** (auto-trigger at full speed, ~1s transit, crates removed). Then 3.2 swipe → 3.3 slots/yields → 3.4 last-saucer-flying → 3.5 diegetic regen → 3.6 five rivals + AI. Nothing implemented yet — Phase 3 code untouched this sitting.
+
+---
+
 ## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
 - `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
 - `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
 - `dev_no_lock_on` is GONE — no-lock stopped being a toggle and became the game (see the aiming banner below). Lock-on code no longer exists to toggle back.
 - Abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35). Committed `f4f6921`.
 
-## ⚑ CURRENT STATE (2026-07-22, ninth sitting, part 3) — TWIN-STICK CONTROLS (awaiting playtest)
+## Previous (2026-07-22, ninth sitting, part 3) — TWIN-STICK CONTROLS (since PLAYTESTED + APPROVED, committed `c86f5ac`, tagged `twin-stick-approved`)
 
 **The control scheme is now AIMING_SPEC §3 twin-stick, as written.** The car scheme (part 2, committed `2e6fcea`) was played once ("feels good") and immediately revised by user call to twin-stick; lock-on remains gone from the codebase.
 
@@ -18,7 +34,7 @@
 - **Camera:** one mode — behind facing, fixed pitch, lag swing-behind; beam zoom + boost sell kept; lock framing/combat zoom deleted.
 - **Docs updated:** CLAUDE.md load-bearing section + guardrails (GAME_SPEC §6a lock-on and §19 "no tank controls" SUPERSEDED), NUMBERS.md movement/camera/aim tables rewritten, DECISIONS has the full block.
 - **Verified:** all 8 test scenes exit 0 with ZERO script errors (headless exit code does NOT catch parse errors — a throwaway input-simulating fire/steer harness caught a broken `aim_system.gd` that "clean" smoke runs missed; harness deleted, smoke greps now count `SCRIPT ERROR`).
-- **NOT committed yet** — pending playtest. AIMING_SPEC.md itself is still untracked; commit it with this change set.
+- ~~NOT committed yet~~ — committed `c86f5ac` (2026-07-24) and playtest-approved same day. (AIMING_SPEC.md was already tracked since `2e6fcea` — the "still untracked" note here was stale.)
 
 ## How to playtest twin-stick (main scene tests/arena_test.tscn)
 - **The circle-strafe (the fantasy §3 protects):** right stick nose onto a rival, hold left stick sideways — you should orbit them at full speed with guns on target the whole way around. Strafe = forward speed now (both 20).

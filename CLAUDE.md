@@ -1,6 +1,6 @@
 # CLAUDE.md — Project rules for UFO vs UFO (Arena Brawl)
 
-You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmageddon-with-UFOs) in **Godot 4.7.1** (GDScript), solo. Read `docs/GAME_SPEC.md`, `docs/NUMBERS.md`, `docs/ROADMAP.md`, and `docs/PERFORMANCE.md` before design decisions. This file governs *how* you work.
+You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Twisted-Metal-with-flying-saucers) in **Godot 4.7.1** (GDScript), solo. Read `PROJECT_BRIEF.md` and the root spec set — `AIMING_SPEC.md`, `ARENA_SECTOR_51.md`, `ABDUCTION_ECONOMY_SPEC_V2.md` + `ABDUCTION_ECONOMY_ADDENDUM.md`, `WEAPONS_SPEC.md`, `ART_DIRECTION_SPEC.md` — plus `docs/NUMBERS.md`, `docs/ROADMAP.md`, and `docs/PERFORMANCE.md` before design decisions. `docs/GAME_SPEC.md` is historical where it conflicts with the root specs (see its banner). This file governs *how* you work.
 
 > **This project is pivoted from an earlier free-flight RACER build** (kept as a separate reference/parts-donor repo). Many components are LIFTED from it. When the roadmap says LIFT, port the working code and adapt its inputs to the new control model — do NOT rewrite from scratch, and do NOT drag racing spine (courses, splines, laps, race management, racing-line AI) into this project.
 
@@ -12,13 +12,13 @@ You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmage
 5. **Simplicity is the product.** Instantly playable. Reject complexity; propose the simpler version. (This game deliberately CUT Carmageddon's credit/repair/upgrade economy for pick-up-and-play — do not reintroduce it.)
 
 ## Load-bearing design (do not break)
-- **TWIN-STICK controls (AIMING_SPEC.md §3 is the authority):** left stick/WASD = move fwd/back + strafe left/right relative to facing (FULL-speed circle-strafe); right stick/mouse X = rotate the saucer; the **facing IS the aim**, horizontal only. RB = the one fire button (+LMB), LT boost, LB shield, RT free. Mouse Y ignored. NO lock-on, NO target-switch input, NO vertical aim axis, NO reticle that moves independently of facing (fixed crosshair). Fixed height + terrain-follow; no manual altitude.
-- **Follow-behind chase camera** behind the facing, fixed pitch, lagged swing-behind — never changes mode.
+- **TWIN-STICK controls (AIMING_SPEC.md §3 is the authority):** left stick/WASD = move fwd/back + strafe left/right relative to facing (FULL-speed circle-strafe); right stick/mouse X = rotate the saucer; the **facing IS the aim**, horizontal only. **RB = offensive item (+LMB), LB = defensive item** (two-slot model below). Mouse Y ignored. NO lock-on, NO target-switch input, NO vertical aim axis, NO reticle that moves independently of facing (fixed crosshair). Fixed height + terrain-follow; no manual altitude.
+- **Follow-behind chase camera** behind the facing, fixed pitch, lagged swing-behind — never changes mode, with ONE specced exception: the Sniper Laser's zoomed charge view (WEAPONS_SPEC §2.5, user-approved 2026-07-24).
 - **Invisible aim assist is the combat core** (AIMING_SPEC §4): steering friction over targets, bullet magnetism (horizontal bend capped; elevation to the mark automatic), generous capture-pad hitboxes, missile point-and-shoot. All of it LOS-GATED — **no weapon or assist may reliably hit through/around cover.** Cover breaking line of sight is what makes the arena work.
-- **Auto tractor beam** on dwell (no button); creep-and-grab via analog throttle; dwell = a vulnerable moment.
-- **Can't die:** explode → regen → keep going; cost is time + dropped humans; no game-over, no fade-to-black.
-- **Win = most humans abducted** (shared pool, ends on pool-empty or timer); wrecking a UFO drops its carried humans.
-- NOTE: two earlier schemes were replaced in turn — omnidirectional-twin-stick + detached reticle, then dual-stick look-aim + Zelda lock-on (removed 2026-07-22 per AIMING_SPEC.md; GAME_SPEC §6a's lock-on sections are SUPERSEDED). Do not reintroduce either.
+- **Auto tractor beam** (no button, ABDUCTION_ECONOMY_SPEC_V2.md): flying over an abductable triggers the beam instantly at ANY speed — no slowdown, no dwell. Capture is instant; the object is drawn up over **~1s of in-transit vulnerability**, during which an enemy saucer flying through you **STEALS it** (the abduction swipe, WEAPONS_SPEC §4 — the signature mechanic). Greedy capture radius; most of the world is NOT abductable (explicit flag).
+- **You CAN die — win = last saucer flying.** NO health regeneration of any kind; health comes ONLY from abducting humans/livestock. Health pool generous so fights are running battles.
+- **Abduction is the item economy, not the objective.** No crates or spawned pickups anywhere. Humans/livestock → health · military vehicles → offensive item · civilian vehicles → defensive item. **Two slots** (RB offensive / LB defensive), one of each, abducting the matching type replaces it, **empty slot = nothing** — the machine gun is a regular ammo-limited item like the rest. Abductables regenerate diegetically and slowly; scarcity is the primary balancing lever.
+- NOTE: superseded in turn, do not reintroduce — omnidirectional-twin-stick + detached reticle; dual-stick look-aim + Zelda lock-on (2026-07-22, AIMING_SPEC.md); and the **pool-scoring loop** (win = most abducted, can't-die wreck→regen, weapon crates, dwell beam, energy-gauge machine gun — replaced 2026-07-24 by the brawler pivot, PROJECT_BRIEF.md).
 
 ## Tuning values
 - ALL gameplay numbers live in one autoload (`Tuning.gd`), sourced from NUMBERS.md. **Never hard-code** in gameplay scripts. New tunable → add to `Tuning` AND NUMBERS.md.
@@ -51,7 +51,8 @@ You are helping build **UFO vs UFO**, an **open-arena UFO combat game** (Carmage
 - Do NOT lift: flight model (DKR turn/pitch), chase-cam-follows-facing, courses/splines/forks, pacing, race management, racing-line/boost-gate AI.
 
 ## Guardrails (no approval-free)
-- No deferred features (§19), incl. credit economy/upgrades, manual altitude, extra weapons/UFOs/arenas. (§19's "no tank controls" is REVOKED — car-style steering became the design on 2026-07-22, user call, see AIMING_SPEC.md.)
+- No deferred features, incl. credit economy/upgrades, manual altitude, weapons/items beyond the WEAPONS_SPEC set, extra UFOs/arenas. (GAME_SPEC §19's "no tank controls" is REVOKED — 2026-07-22, user call, see AIMING_SPEC.md.)
+- Rejected directions in PROJECT_BRIEF §5 / WEAPONS_SPEC §6 stay rejected without new user reasoning (no lob weapons, no blink/teleport, no ceilings, no abduction scoring, no health regen, no weight tiers).
 - No heavy rendering (realtime shadows everywhere, GI, high-poly) — breaks low-spec.
 - No external plugins without flagging why + low-spec-safe + license-clean (ships commercially).
 - No restructuring/rewriting working systems for elegance alone.
