@@ -1,0 +1,43 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/abductable_vehicle.gd" id="1_vehicle"]
+
+[sub_resource type="BoxMesh" id="hull_mesh"]
+size = Vector3(1.7, 0.7, 3.6)
+
+[sub_resource type="StandardMaterial3D" id="olive_mat"]
+albedo_color = Color(0.32, 0.4, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="cab_mesh"]
+size = Vector3(1.5, 0.6, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="olive_dark_mat"]
+albedo_color = Color(0.24, 0.3, 0.16, 1)
+
+[sub_resource type="BoxMesh" id="barrel_mesh"]
+size = Vector3(0.18, 0.18, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="gunmetal_mat"]
+albedo_color = Color(0.2, 0.22, 0.2, 1)
+
+[node name="MilitaryVehicle" type="Node3D"]
+script = ExtResource("1_vehicle")
+category = "military"
+item_id = "machine_gun"
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Hull" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("hull_mesh")
+surface_material_override/0 = SubResource("olive_mat")
+
+[node name="Cab" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0.7)
+mesh = SubResource("cab_mesh")
+surface_material_override/0 = SubResource("olive_dark_mat")
+
+[node name="Barrel" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -1.4)
+mesh = SubResource("barrel_mesh")
+surface_material_override/0 = SubResource("gunmetal_mat")

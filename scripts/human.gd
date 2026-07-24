@@ -13,6 +13,8 @@ signal abducted
 const SUCK_POINT_DROP := 0.8   # pull target sits this far under the hull
 const DROP_TIME := 0.7         # s of tumble from the wreck to the ground (cosmetic)
 
+var idle_sway := true          # gentle idle rock; vehicles park dead still (3.3)
+
 var _beaming := false          # in transit when true; idle otherwise
 var _dropping := false         # spilling out of a wreck — falling, not yet grabbable
 var _drop_from := Vector3.ZERO
@@ -33,9 +35,27 @@ func _ready() -> void:
 	add_to_group("human")       # materialized (present in the world) — for the pool spawner's field count
 
 
+## Yield metadata (3.3, ECONOMY_V2 §5): what the voomp gives the abductor.
+## Humans (all sub-types — §5 forbids differentiating them) are health.
+## Vehicles/livestock override in abductable_vehicle.gd.
+func yield_kind() -> String:
+	return "health"
+
+
+func yield_amount() -> float:
+	return Tuning.yield_health_human
+
+
+## Humans are the 2.3 pool/score resource (books retire at 3.4);
+## vehicles/livestock live outside those books.
+func pool_tracked() -> bool:
+	return true
+
+
 func begin_abduct(puller: Node3D) -> void:
 	remove_from_group("abductable")  # claimed — no beam can double-grab it
-	remove_from_group("humans")
+	if is_in_group("humans"):        # vehicles (3.3) were never huntable
+		remove_from_group("humans")
 	_beaming = true
 	_puller = puller
 	_grab_from = global_position
@@ -58,7 +78,8 @@ func swipe_to(thief: Node3D) -> void:
 ## moment). Not grabbable until landed.
 func begin_drop(land_pos: Vector3) -> void:
 	remove_from_group("abductable")
-	remove_from_group("humans")
+	if is_in_group("humans"):
+		remove_from_group("humans")
 	_dropping = true
 	_drop_from = global_position
 	_drop_to = land_pos
@@ -84,7 +105,8 @@ func _process(delta: float) -> void:
 			add_to_group("humans")
 		return
 	if not _beaming:
-		_body.rotation.z = 0.04 * sin(_t * 1.7 + _sway_phase)
+		if idle_sway:
+			_body.rotation.z = 0.04 * sin(_t * 1.7 + _sway_phase)
 		return
 
 	if not is_instance_valid(_puller):

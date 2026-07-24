@@ -4,13 +4,6 @@ extends Node3D
 ## scaffolding only; gameplay stays on the Input Map).
 
 
-func _enter_tree() -> void:
-	# TEST SCAFFOLDING: no ammo resupply exists until 2.2 crates, and a 100 HP
-	# auto-healing rival outlasts the starting stock — flip the existing dev
-	# toggle for this scene. (_enter_tree so the HUD labels read ∞ from boot.)
-	Tuning.infinite_ammo = false  # gun is free now (energy-fed); missiles are the scarce pickup
-
-
 func _ready() -> void:
 	print("[rival_test] ready — the red saucer HUNTS the same humans you do: ",
 			"race it to a cluster and hoover first. Get close (~45u) and it ",

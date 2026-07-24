@@ -2,13 +2,12 @@ extends Node
 ## Machine gun (LIFTED from the racer, GAME_SPEC §10): hold-to-fire stream
 ## along the aim line. Tracers and hitsparks are pooled up front
 ## (PERFORMANCE.md — no spawn/free during play). Silent for now — all audio
-## waits for 4.2 (placeholder SFX rejected in playtest).
+## waits for the audio phase (placeholder SFX rejected in playtest).
 ##
-## The DEFAULT weapon: never runs out of ammo — each shot costs ENERGY off the
-## shared boost/shield gauge instead (one meter for everything you hold down).
-## Overheating locks the trigger for the stall, same as boost and shield.
-## RT is the only fire button: a loaded pickup weapon takes the trigger, and
-## the gun quietly takes it back when that weapon runs dry.
+## Since 3.3 a REGULAR SLOT ITEM (WEAPONS_SPEC §2.2): granted with real ammo
+## by abducting the right military vehicle, fires on RB only while it owns the
+## offensive slot, and the slot empties when the rounds run out. No energy
+## gauge, no fallback weapon — an empty slot fires nothing.
 ## Input buffered in _process; _physics_process fires.
 
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
@@ -23,14 +22,10 @@ var _sparks: Array[CPUParticles3D] = []
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
-@onready var boost: Node = get_parent().get_node("HeatBoost")
-@onready var pickup_weapon: Node = get_parent().get_node("MissileLauncher")
-@onready var ammo_label: Label = get_node("../AimSystem/UI/AmmoLabel")
+@onready var slots: Node = get_parent().get_node("ItemSlots")
 
 
 func _ready() -> void:
-	_update_label()
-
 	for i in TRACER_POOL:
 		var t: Node3D = TRACER_SCENE.instantiate()
 		t.top_level = true
@@ -68,20 +63,17 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	_update_label()
 	if player.is_wrecked():
 		return
-	if pickup_weapon.has_ammo():
-		return  # a loaded pickup owns the trigger
-	if boost.overheat_left > 0.0:
-		return  # stalled: no gun either — one meter, one penalty
+	if not slots.offensive_is("machine_gun"):
+		return  # the slot decides who owns RB — empty slot = nothing fires
 	if _firing and _cooldown == 0.0:
 		_fire()
 		_cooldown = 1.0 / Tuning.gun_fire_rate
 
 
 func _fire() -> void:
-	boost.add_heat(Tuning.gun_heat_per_shot)
+	slots.consume_offensive()
 
 	var dir: Vector3 = aim.aim_dir
 	# bullet magnetism (AIMING_SPEC §4b): shots leave bent toward the assist
@@ -141,11 +133,3 @@ func _spawn_spark(spark_position: Vector3) -> void:
 			return
 	_sparks[0].global_position = spark_position
 	_sparks[0].restart()
-
-
-## Active-weapon readout: whichever weapon currently owns RT. The gun is the
-## floor you always fall back to, so it shows infinite.
-func _update_label() -> void:
-	var text := "MSL %d" % pickup_weapon.missiles if pickup_weapon.has_ammo() else "GUN ∞"
-	if text != ammo_label.text:  # only touch the Label when it actually changed
-		ammo_label.text = text

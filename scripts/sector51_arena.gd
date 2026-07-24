@@ -20,6 +20,11 @@ extends Node3D
 
 const SEED := 51                  # fixed: the arena is deterministic, rebuilt identically every load
 
+# abductable yield props (3.3) — placed per district by _populate_abductables
+const MILITARY_SCENE := preload("res://scenes/ground/military_vehicle.tscn")
+const CIVILIAN_SCENE := preload("res://scenes/ground/civilian_vehicle.tscn")
+const LIVESTOCK_SCENE := preload("res://scenes/ground/livestock.tscn")
+
 # ---- Terrain field (north = -Z; all in world units) ----
 const CELL := 4.0                 # heightfield cell — low-detail on purpose (PERFORMANCE.md)
 const HALF := 340.0               # mesh half-extent; play area is Tuning.arena_radius (220)
@@ -56,6 +61,7 @@ func _enter_tree() -> void:
 	_build_facility()
 	_build_dry_wash()
 	_build_outskirts()
+	_populate_abductables()
 	print("[sector51] arena built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -491,6 +497,47 @@ func _build_outskirts() -> void:
 		mesh.radial_segments = 8
 		p.y = ground_height(p.x, p.z) + mesh.height * 0.5 - 10.0
 		_decor(mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p), _mat_mountain)
+
+
+# -------------------------------------------- abductable yield props (3.3) ----
+
+## District economies per ECONOMY_V2 §8 — deliberately UNEVEN: test range =
+## offensive weapons (very exposed), facility = mixed, crater = best of both
+## (max risk), dry wash = health + a stray defensive, mesa maze = nothing but
+## the spawner's thin humans. Military stays rare (§9 — scarcity is the
+## balancing lever); no regeneration until 3.5, so a stripped district STAYS
+## stripped this step.
+func _populate_abductables() -> void:
+	# Test Range (east) — the weapons district; parked in the open on purpose
+	_yield_prop(MILITARY_SCENE, Vector2(120, 10), "missile")
+	_yield_prop(MILITARY_SCENE, Vector2(150, 32), "missile")
+	_yield_prop(MILITARY_SCENE, Vector2(100, -20), "machine_gun")
+	# Facility (west) — mixed military/utility around the apron
+	_yield_prop(MILITARY_SCENE, Vector2(-100, -20), "machine_gun")
+	_yield_prop(CIVILIAN_SCENE, Vector2(-92, 30))
+	_yield_prop(CIVILIAN_SCENE, Vector2(-100, -55))
+	# Crater (centre) — one of each near the rim: maximum risk, best mix
+	_yield_prop(MILITARY_SCENE, Vector2(35, -38), "missile")
+	_yield_prop(CIVILIAN_SCENE, Vector2(-48, 22))
+	# Dry Wash (south) — the health run: livestock down the chase lanes
+	_yield_prop(LIVESTOCK_SCENE, Vector2(0, 100))
+	_yield_prop(LIVESTOCK_SCENE, Vector2(-55, 120))
+	_yield_prop(LIVESTOCK_SCENE, Vector2(10, 145))
+	_yield_prop(LIVESTOCK_SCENE, Vector2(50, 130))
+	_yield_prop(LIVESTOCK_SCENE, Vector2(-20, 175))
+	_yield_prop(CIVILIAN_SCENE, Vector2(60, 160))
+	# Mesa Maze (north): nothing — safe retreat, poor loot (§8)
+
+
+func _yield_prop(scene: PackedScene, at: Vector2, item := "") -> void:
+	var prop: Node3D = scene.instantiate()
+	if item != "":
+		prop.item_id = item
+	var x := at.x + _rng.randf_range(-2.0, 2.0)
+	var z := at.y + _rng.randf_range(-2.0, 2.0)
+	prop.transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU),
+			Vector3(x, ground_height(x, z) + 0.05, z))
+	add_child(prop)
 
 
 # ---------------------------------------------------------------- helpers ----

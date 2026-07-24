@@ -38,8 +38,7 @@ var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted
 @onready var _health: Node = $Health
 @onready var _col: CollisionShape3D = $CollisionShape3D
 @onready var _hp_label: Label = $AimSystem/UI/HealthLabel
-@onready var _boost: Node = get_node_or_null("HeatBoost")
-@onready var _shield: Node = get_node_or_null("Shield")
+@onready var _shield: Node = get_node_or_null("ShieldItem")
 
 
 func _ready() -> void:
@@ -54,6 +53,12 @@ func _ready() -> void:
 ## forwards to its components — they never probe for a Health node).
 func take_hit(damage: float) -> void:
 	_health.take_hit(damage)
+
+
+## Health yield (3.3): abducting a human/livestock restores health — the only
+## health source once auto-heal retires at 3.4 (ECONOMY_V2 §2).
+func heal(amount: float) -> void:
+	_health.heal(amount)
 
 
 func is_wrecked() -> bool:
@@ -122,15 +127,11 @@ func _physics_process(delta: float) -> void:
 	# fought by move_accel (would clip the donor's floaty push-around short)
 	var flat := Vector3(velocity.x, 0.0, velocity.z) \
 			- Vector3(_knockback.x, 0.0, _knockback.z)
-	# boost (2.1): the smoothed multiplier scales the whole desired-move vector
-	# (fwd/strafe/orbit alike — omnidirectional adaptation of the donor's
-	# forward-only boost); the overheat stall rides the same channel (×0.5)
-	var boost_mult: float = _boost.speed_multiplier() if _boost else 1.0
 	if _move_input.length_squared() < 0.001:  # no movement input (rotation doesn't drive)
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
-		flat = flat.move_toward(desired * _speed_ramp * boost_mult, Tuning.move_accel * delta)
+		flat = flat.move_toward(desired * _speed_ramp, Tuning.move_accel * delta)
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 	_scrape_cooldown = maxf(_scrape_cooldown - delta, 0.0)
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)

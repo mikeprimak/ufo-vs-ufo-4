@@ -3,17 +3,15 @@ extends Node
 ## (dumbfire straight when nothing is marked). Pooled missiles + explosion
 ## bursts (PERFORMANCE.md). Silent for now — audio waits for 4.2.
 ##
-## A PICKUP weapon, not a second trigger: while it has missiles it owns RT
-## (the one fire button); at zero it goes quiet and the machine gun takes the
-## trigger back automatically. Real ammo — crates refill it at 2.2.
+## Since 3.3 a REGULAR SLOT ITEM (WEAPONS_SPEC §2.1): granted with real ammo
+## by abducting the right military vehicle, fires on RB only while it owns the
+## offensive slot, and the slot empties at zero — no fallback weapon.
 ## Input buffered in _process; _physics_process consumes.
 
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
 const POOL_SIZE := 6
 const EXPLOSION_POOL := 3
 const MUZZLE_OFFSET := 2.5
-
-var missiles := 0
 
 var _want_fire := false
 var _cooldown := 0.0
@@ -22,11 +20,10 @@ var _explosions: Array[CPUParticles3D] = []
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
+@onready var slots: Node = get_parent().get_node("ItemSlots")
 
 
 func _ready() -> void:
-	missiles = Tuning.missile_start_count
-
 	for i in POOL_SIZE:
 		var m: Node3D = MISSILE_SCENE.instantiate()
 		m.top_level = true
@@ -66,20 +63,14 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if _want_fire and has_ammo() and not player.is_wrecked() and _cooldown == 0.0:
+	if _want_fire and slots.offensive_is("missile") \
+			and not player.is_wrecked() and _cooldown == 0.0:
 		_fire()
 		_cooldown = Tuning.missile_cooldown
 
 
-## Does this pickup weapon currently own the trigger? False = the machine gun
-## has it back (the switch is automatic — there is no weapon-select button).
-func has_ammo() -> bool:
-	return missiles > 0
-
-
 func _fire() -> void:
-	if not Tuning.infinite_ammo:
-		missiles -= 1
+	slots.consume_offensive()
 
 	var dir: Vector3 = aim.aim_dir
 	# point-and-shoot (AIMING_SPEC §4/§6): the LOS-validated assist mark is the
@@ -119,9 +110,3 @@ func _on_exploded(explode_position: Vector3, collider: Object) -> void:
 				node.apply_shove(away.normalized() * Tuning.missile_stagger)
 		if node.has_method("apply_speed_penalty"):
 			node.apply_speed_penalty(Tuning.weapon_hit_speed_penalty)
-
-
-## Missile crate pickup (2.2): refill toward the cap. Picking one up hands the
-## trigger straight over — no select button, that IS the pickup.
-func add_missiles(amount: int) -> void:
-	missiles = mini(missiles + amount, Tuning.missile_cap)

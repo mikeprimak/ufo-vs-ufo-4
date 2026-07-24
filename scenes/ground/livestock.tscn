@@ -1,0 +1,42 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/abductable_vehicle.gd" id="1_vehicle"]
+
+[sub_resource type="BoxMesh" id="cow_body_mesh"]
+size = Vector3(0.7, 0.7, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="cow_white_mat"]
+albedo_color = Color(0.93, 0.92, 0.88, 1)
+
+[sub_resource type="BoxMesh" id="patch_mesh"]
+size = Vector3(0.72, 0.4, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="cow_black_mat"]
+albedo_color = Color(0.12, 0.12, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="cow_head_mesh"]
+size = Vector3(0.35, 0.35, 0.45)
+
+[sub_resource type="StandardMaterial3D" id="cow_head_mat"]
+albedo_color = Color(0.85, 0.82, 0.78, 1)
+
+[node name="Livestock" type="Node3D"]
+script = ExtResource("1_vehicle")
+category = "livestock"
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Torso" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("cow_body_mesh")
+surface_material_override/0 = SubResource("cow_white_mat")
+
+[node name="Patch" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0.25)
+mesh = SubResource("patch_mesh")
+surface_material_override/0 = SubResource("cow_black_mat")
+
+[node name="Head" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -0.85)
+mesh = SubResource("cow_head_mesh")
+surface_material_override/0 = SubResource("cow_head_mat")

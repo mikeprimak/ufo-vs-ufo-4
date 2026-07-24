@@ -2,9 +2,33 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 3) — STEP 3.2 ABDUCTION SWIPE ✅ APPROVED ("ok its good"), tagged `step-3.2-swipe`
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting) — STEP 3.3 YIELDS + TWO ITEM SLOTS BUILT, awaiting playtest verdict
 
-**NEXT: ROADMAP step 3.3 — yields + two item slots** (humans/livestock → health · military vehicles → offensive · civilian vehicles → defensive; RB/LB, replace-on-abduct, empty = nothing; machine gun becomes a regular ammo item; **the energy/heat gauge + always-on boost/shield abilities DIE here**). Then 3.4 death + deathmatch → 3.5 diegetic regen → 3.6 five rivals + AI.
+**The abduction economy is the item economy now** (ECONOMY_V2 §5/§7, WEAPONS_SPEC §1) — and **the energy/heat gauge is DELETED** (pivot ruling ① executed):
+
+- **Three yield categories**, routed by the beam when the voomp lands: humans/shotgunners **+15 hp** · livestock (new cow prop, dry wash) **+30 hp** · **military vehicle** (olive jeep prop) → OFFENSIVE slot · **civilian vehicle** (white/red van prop) → DEFENSIVE slot. Health is capped at max; heal never revives a wreck. Rivals heal off the shared beam too, but CONSUME vehicles without gaining items until 3.6 (eating a weapon = denial, DECISIONS).
+- **Two slots, two bumpers:** RB fires the offensive item (`fire_gun` action, RB+LMB — unchanged), **LB deploys the defensive** (`shield` action RENAMED `defensive`; LB/E). Replace-on-abduct, **empty = nothing** — you spawn with nothing and RB/LB are inert until you've abducted. `item_slots.gd` owns state + the two bottom-left HUD labels (`RB GUN 150 / RB MSL 3 / RB —` · `LB SHIELD / LB —`).
+- **Machine gun and missile are regular ammo items** (mg 150 rounds / missile 3 per grant): same firing engines, now gated by the slot (`offensive_is` + `consume_offensive` per shot); the slot self-empties at zero. No default weapon, no fallback, no weapon-select.
+- **Shield item** (`shield_item.gd`, placeholder defensive): LB → bubble up, slot empties IMMEDIATELY (§3.1 — you can bank another). Bullets ricochet indefinitely (75% snap-back — the bluff pays out); a missile/tank-shell is absorbed AND pops it (the "takes damage" reading, DECISIONS). Rams/swipes still land.
+- **DEAD + deleted:** `heat_boost.gd`, `shield.gd`, `heat_gauge.gd`, their player-scene nodes, every heat/overheat/boost-ability Tuning dial, the `boost` action (LT free), `tests/boost_test.*`. Boost camera-sell dials kept, pre-wired for the 4.4 Speed Boost ITEM.
+- **Vehicles/livestock extend human.gd** (`abductable_vehicle.gd` + three scenes in `scenes/ground/`) — full transit/swipe machinery inherited; only `abductable` group (rival hunting + pool books stay humans-only). **A swiped vehicle yields to the THIEF** — routing fires on whoever's beam finishes the draw-up.
+- **Sector 51 populated per district** (§8, in the arena builder): test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 cows + 1 civ · mesa maze nothing. **No regeneration until 3.5 — stripped stays stripped.**
+- **Verified:** 7 scenes headless exit 0 / zero SCRIPT ERROR; throwaway harness (deleted) 14/14 — grant/fire-dry/empty-inert/replace/deploy/pop/heals/pool-untouched/steal-lands-in-thief-slot.
+- Committed; tag `step-3.3-slots` after your playtest verdict. **NEXT: 3.4 death + deathmatch win** (kills board, respawns, auto-heal + pool scoring retire; opens: death cost for held items, respawn delay/placement, kill credit). Then 3.5 diegetic regen → 3.6 five rivals + AI.
+
+## How to playtest 3.3 (main scene tests/arena_test.tscn; flat sandbox: tests/slots_test.tscn)
+- **You start EMPTY** — bottom-left reads `RB —` / `LB —` and both bumpers do nothing. First stop: the **Test Range** (east) — olive military vehicles parked in the open. Hoover one → `RB MSL 3` or `RB GUN 150` and RB is live. That first armed moment IS the economy.
+- **Run dry:** fire everything. The slot empties mid-fight and RB goes dead — do you feel the pull to fly somewhere armed? (That's §8 doing its job.)
+- **Replace-on-abduct:** grab a second military vehicle while loaded — old item gone, no stacking. Same for vans on LB.
+- **Shield:** grab a white/red van (facility or wash) → `LB SHIELD`, press LB → bubble up, slot clears. Let the practice tanks shell you: bullets ricochet home, one shell pops it.
+- **The health run:** dry wash cows are +30, humans +15. With no other healing (auto-heal still exists until 3.4 — squint past it), does routing for health feel like a real decision?
+- **Steal an ITEM:** the parked PracticeUFO (test range) still farms its human — but now fly through ANY rival mid-transit over a vehicle and the weapon lands in YOUR slot. Stealing someone's missile rack is the new signature moment — try it in slots_test (rival + one of everything, flat).
+- **Scarcity check (§9):** 5 military vehicles across the whole arena, no regen. Too starved, or correctly tense? Dials: `item_mg_rounds`, `item_missile_rounds`, `yield_health_human/livestock`, placement counts in `sector51_arena.gd _populate_abductables`.
+- **The question worth answering:** does "what I'm holding came from where I flew" change how you move around the arena?
+
+---
+
+## Previous (2026-07-24, tenth sitting, part 3) — STEP 3.2 ABDUCTION SWIPE ✅ APPROVED ("ok its good"), tagged `step-3.2-swipe`
 
 **The playtest shaped the mechanic hard — three user-driven iterations this sitting:**
 1. First build: steal + dive worked but read muddy → dive deepened/slowed (4.5u).
@@ -68,7 +92,7 @@
 
 ## ⚑ DEV TOGGLES ACTIVE (in Tuning.gd) — turn OFF before economy/boundary playtests
 - `dev_no_bounds := true` — turn-back / relocate zones OFF (fly anywhere).
-- `dev_unlimited_energy := true` — gun/shield/boost never drain the heat gauge, never overheat.
+- `dev_unlimited_energy` is GONE (3.3) — the energy gauge it disabled no longer exists; item ammo is real and there is no unlimited toggle for it.
 - `dev_no_lock_on` is GONE — no-lock stopped being a toggle and became the game (see the aiming banner below). Lock-on code no longer exists to toggle back.
 - Abduction camera is **zoom-out only** (no pitch tilt) so aim stays steady — `cam_beam_zoom_out` (0.35). Committed `f4f6921`.
 

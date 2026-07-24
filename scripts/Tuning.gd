@@ -65,20 +65,17 @@ var hit_capture_radius := 0.9            # generous hitboxes: player tracers cap
                                          # within this pad, units (enemies keep honest ballistics)
 var missile_point_and_shoot := true      # missiles home the assist mark at launch (weak + LOS-loses)
 
-# ---- Machine gun (LIFTED; the DEFAULT weapon — never runs out) ----
+# ---- Machine gun (LIFTED; since 3.3 a regular SLOT ITEM with real ammo) ----
 var gun_damage := 2.0                    # low — reward sustained tracking
 var gun_fire_rate := 18.0                # shots/s
 var gun_spread_deg := 2.5                # per-shot random cone (half-angle)
 var gun_projectile_speed := 480.0        # visible tracers (user retune: was 220 — much faster/snappier)
-var gun_heat_per_shot := 1.2             # the gun's "ammo" IS the energy gauge (~7s of unbroken hosing; bursts are free)
 
-# ---- Homing missile (LIFTED) — now a PICKUP weapon, fired on RT ----
+# ---- Homing missile (LIFTED) — a SLOT ITEM since 3.3 ----
 var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carries to lock-on range
-var missile_start_count := 0             # you start with nothing but the gun (missiles return as a slot ITEM at 3.3)
-var missile_cap := 6
 var missile_cooldown := 0.6
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
 var missile_retarget_range := 300.0
@@ -91,6 +88,14 @@ var beam_capture_radius := 4.0           # horizontal vacuum radius, units — g
 var beam_transit_time := 1.0             # s from capture to inside the hull — LOAD-BEARING: this is the swipe steal window (3.2), uniform for every object type
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
 var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans (retires with pool scoring at 3.4)
+
+# ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
+# ---- health · military vehicles → offensive · civilian vehicles → defensive;
+# ---- RB fires offensive, LB deploys defensive, replace-on-abduct, empty = nothing) ----
+var yield_health_human := 15.0           # hp per abducted human/shotgunner — health comes ONLY from abduction once auto-heal dies at 3.4
+var yield_health_livestock := 30.0       # a cow is a full meal — the wash is the health district
+var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
+var item_missile_rounds := 3             # missile grant — scarce on purpose (weapons are a prize, ECONOMY §9)
 
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----
@@ -157,21 +162,14 @@ var plane_fire_cone_deg := 15.0
 var plane_overshoot := 25.0              # strafing pass: flies this far past before banking back
 var plane_wake_range := 70.0             # parked until a saucer comes this close, then rises
 
-# ---- Boost (LIFTED, heat-managed) + shield share one heat gauge ----
-var boost_multiplier := 1.6
-var heat_gain_per_s := 40.0              # on a 0-100 gauge
-var heat_cool_per_s := 25.0
-var overheat_threshold := 150.0          # gauge capacity (user retune: was 100 — the gun shares it now)
-var overheat_stall_time := 1.5           # s at reduced speed
-var overheat_speed_scale := 0.5
+# ---- Boost camera sell (the heat-boost SYSTEM died at 3.3; these camera
+# ---- dials stay pre-wired for the Speed Boost defensive ITEM, 4.4) ----
 var boost_cam_pullback := 0.25           # camera feedback, donor values
 var boost_fov_add_deg := 12.0
 var boost_cam_ease := 4.0
-var boost_ramp_up := 6.0                 # /s ease of the multiplier upward — quick kick
-var boost_ramp_down := 1.5               # /s ease down — boost coasts off (momentum)
 
-# ---- Shield (LIFTED energy bubble) ----
-var shield_heat_per_s := 35.0            # a bit cheaper than boost
+# ---- Shield (a defensive slot ITEM since 3.3 — no gauge, no drain: deployed
+# ---- on LB, persists until it eats a missile-class hit) ----
 var shield_reflect_chance := 0.75        # odds a deflected bullet snaps back at the shooter (user retune: was 0.25 — shield should punish shooters)
 var shield_reflect_cone_deg := 6.0
 var shield_radius := 2.2
@@ -207,11 +205,6 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
-var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
-
-# ---- Ammo (crates REMOVED at 3.1 — no pickups anywhere, ECONOMY_V2 §13;
-# ---- items come from abducting vehicles at 3.3) ----
-var infinite_ammo := false               # DEV toggle (missile launcher)
 
 # ---- Boundaries (pattern LIFTED; arena geometry is new) ----
 var arena_radius := 220.0                # playable circle, units — invisible, no ceiling needed

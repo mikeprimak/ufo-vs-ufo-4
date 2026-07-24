@@ -4,11 +4,6 @@ extends Node3D
 ## (test scaffolding; gameplay stays on the Input Map).
 
 
-func _enter_tree() -> void:
-	# TEST SCAFFOLDING: no resupply until 2.2 crates (same call as rival_test)
-	Tuning.infinite_ammo = false  # gun is free now (energy-fed); missiles are the scarce pickup
-
-
 func _ready() -> void:
 	print("[ground_test] ready — MVP mix. TANKS (green, by the human clusters): ",
 			"slow orange shells aimed where you ARE — keep moving; orbiting ",

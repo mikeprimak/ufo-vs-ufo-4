@@ -14,7 +14,7 @@
 | Turn stick response exponent | 2.0 | small tilt = fine aim (donor curve) |
 | Mouse sensitivity | 0.12°/px | mouse X rotates; mouse Y IGNORED (no vertical aim) |
 | Sensitivity slider | 0.4×–2.0× | player-facing |
-| Fire button | **RB** (+ LMB) | user call; LT boost, LB shield, RT free |
+| Buttons | **RB offensive** (+ LMB) · **LB defensive** | 3.3 two-slot model; LT/RT free — the boost/shield abilities died with the energy gauge |
 | Stop decel | 50 u/s² linear | smooth ease to rest, no crawl-then-snap (user call) |
 | Fixed hover height | 9 units above terrain | +50% from 6 (user call); consistent for auto-beam |
 | Terrain-follow lerp | 3.0/s | gentle swell over hills (user call, was 5) |
@@ -45,8 +45,8 @@
 | Bullet magnetism | 0.45 of bearing error, capped 12°, range 300 | horizontal bend at launch; **elevation to the mark is AUTOMATIC** (tanks below / planes above — no pitch stick) |
 | Generous hitboxes | 0.9u capture pad | player tracers capture near-misses (code-level — physics shapes untouched); enemies keep honest ballistics |
 | Missile point-and-shoot | on | the assist mark is the launch target; pursuit + retarget DROP any target without LOS |
-| Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 480 u/s · range 300 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
-| Homing missile (LIFT, a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · 3/+2/cap6 · cd 0.6s | lift; weak on purpose — easily out-manoeuvred |
+| Machine gun (cone-spread, LIFT; a SLOT ITEM since 3.3) | dmg 2/beam · 18/s · cone 2.5° · 480 u/s · range 300 · **150 rounds per grant**, slot empties at zero | no default weapon — an empty slot fires nothing |
+| Homing missile (LIFT; a SLOT ITEM since 3.3) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · **3 per grant** · cd 0.6s | lift; weak on purpose — easily out-manoeuvred |
 
 ## Tractor beam / abduction (REWORKED at 3.1 — brawler pivot, ECONOMY_V2 §1/§4: NO dwell)
 | Value | Start | Notes |
@@ -69,6 +69,18 @@
 | Dive-under (§4.3) | fitted 2·distance/closing, clamped 0.9–2.2 s · 4.5 u deep · follow 12/s | sin arc timed so the trough lands at the underpass; automatic, not player-controlled; mid-dive a saucer runs no swipe logic and can't be engaged; saucer rams suppressed while either party dives; saucer hulls are EXCLUDED from hover probes (a hull overhead read as ground and yanked the diver up into its victim — harness-caught) |
 | Rules (§4.2) | thief must NOT be abducting | at engage AND at the steal (grabbing loot mid-run aborts the pass); ALL in-transit objects transfer at once; transit RESTARTS under the thief — fresh ~1s window; a surfaced thief can be chased and re-swiped (closing gate applies), no immunity |
 | Transfer tells (§4.4) | the long glide-under · re-inflate + re-suck · flash on both beams | sound cue lands with all audio at Phase 6, same as the voomp |
+
+## Yields + the two item slots (built at 3.3 — ECONOMY_V2 §5/§7, WEAPONS_SPEC §1)
+| Value | Start | Notes |
+|---|---|---|
+| Categories | humans/livestock → HEALTH · military vehicle → OFFENSIVE · civilian vehicle → DEFENSIVE | silhouette + color legibility: person/blue · jeep/olive · van/white-red · cow/white |
+| Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
+| Health yield | human +15 hp · livestock +30 hp | the ONLY health source once auto-heal retires at 3.4; rivals heal off the same beam |
+| Offensive grants | machine gun 150 rounds · missile 3 | military stays RARE (§9 — scarcity is the balancing lever) |
+| Defensive grant | shield | placeholder set; full defensive roster lands in Phase 4 |
+| Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
+| Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
+| Pool books | humans only | vehicles/livestock live outside the 2.3 pool/score (which retires at 3.4 anyway) |
 
 ## Win / scoring
 | Value | Start | Notes |
@@ -93,17 +105,13 @@
 | Max health 100 · explode 1.0s · regen 1.5s · full on regen · auto-heal when not hit | lift |
 | Auto-heal: delay 3.0 s after last hit · rate 15 hp/s | dials staged at 1.5, built at 1.6 |
 
-## Energy gauge (shared: gun + boost + shield — one meter, one overheat)
-| Gun 1.2/shot (≈22/s hosing) · boost 40/s · shield 35/s · cool 25/s · cap 150 · overheat locks ALL THREE for the 1.5s stall | user call, 2.1 retune |
-
-## Boost + shield (LIFTED, shared heat gauge — built at 2.1)
-| Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 150 (user retune: was 100 — gauge feeds the gun too) → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
-| Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 75% snap back at shooter in a 6° cone (user retune, was 25%) · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
+## ~~Energy gauge / always-on boost + shield~~ — DEAD at 3.3 (brawler pivot ruling)
+| The shared heat gauge, overheat stall, LT boost and LB shield ABILITIES are all deleted (2.1 system retired). Boost/shield exist only as slot ITEMS — shield built at 3.3 (table above), speed boost lands at 4.4. The boost camera-sell dials (pullback 0.25 / +12° FOV / ease 4) stay in Tuning, pre-wired for the item. | user ruling 2026-07-24 |
 
 ## Pickups + boundaries (crates built at 2.2, REMOVED at 3.1 — no crates anywhere, ECONOMY_V2 §13)
-| ~~Missile crate~~ | REMOVED 3.1 (brawler pivot): crate nodes deleted from all scenes, pickup scripts retired — items come from abducting vehicles at 3.3 | missiles unavailable until 3.3 (deliberate gap) |
+| ~~Missile crate~~ | REMOVED 3.1 (brawler pivot): crate nodes deleted from all scenes, pickup scripts retired — items come from abducting vehicles (3.3, table above) | done |
 | Arena: circle radius 220 (test scenes override) · out-of-bounds grace 8s (user playtest retune, was 0.5) → relocate to the rim, 12u inset · rolling restart at 25% speed over 1.0s | pattern lift, geometry new |
-| Player starts with 0 missiles — the machine gun is the only thing you always have | new (one-shoot-button model) |
+| You spawn with BOTH slots empty — everything you fire or deploy was abducted first | 3.3 (supersedes the one-shoot-button gun floor) |
 
 ## Collision / ram (LIFTED)
 | Graze / thud / shove three-feel · mass 1.0 · ram knockback 12 (speed-scaled) · ram dmg 5 · ram-into-wall dmg 30 (0.6s shove window) · ram needs ≥35% max speed · rammer reaction 50% | lift |

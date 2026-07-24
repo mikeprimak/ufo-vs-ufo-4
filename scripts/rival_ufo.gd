@@ -67,6 +67,12 @@ func is_wrecked() -> bool:
 	return _health.wrecked
 
 
+## Health yield (3.3): the shared beam heals rivals off humans exactly like
+## the player — symmetric economy.
+func heal(amount: float) -> void:
+	_health.heal(amount)
+
+
 func apply_shove(impulse: Vector3) -> void:
 	_knockback += impulse
 	_ram_window = Tuning.ram_kill_window  # any shove opens the slam window (1.7)

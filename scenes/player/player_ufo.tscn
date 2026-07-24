@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -7,9 +7,8 @@
 [ext_resource type="Script" path="res://scripts/missile_launcher.gd" id="5_msl"]
 [ext_resource type="Script" path="res://scripts/tractor_beam.gd" id="6_beam"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="7_health"]
-[ext_resource type="Script" path="res://scripts/heat_boost.gd" id="8_boost"]
-[ext_resource type="Script" path="res://scripts/shield.gd" id="9_shield"]
-[ext_resource type="Script" path="res://scripts/heat_gauge.gd" id="10_gauge"]
+[ext_resource type="Script" path="res://scripts/item_slots.gd" id="8_slots"]
+[ext_resource type="Script" path="res://scripts/shield_item.gd" id="9_shield"]
 [ext_resource type="Script" path="res://scripts/scoreboard.gd" id="11_score"]
 [ext_resource type="Script" path="res://scripts/match_result.gd" id="12_result"]
 
@@ -133,6 +132,16 @@ offset_right = 160.0
 offset_bottom = -39.0
 grow_vertical = 0
 
+[node name="DefensiveLabel" type="Label" parent="AimSystem/UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -36.0
+offset_right = 160.0
+offset_bottom = -13.0
+grow_vertical = 0
+
 [node name="CarriedLabel" type="Label" parent="AimSystem/UI"]
 offset_left = 16.0
 offset_top = 12.0
@@ -162,15 +171,6 @@ horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("12_result")
 
-[node name="HeatGauge" type="Control" parent="AimSystem/UI"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("10_gauge")
-
 [node name="HealthLabel" type="Label" parent="AimSystem/UI"]
 anchors_preset = 2
 anchor_top = 1.0
@@ -190,10 +190,10 @@ script = ExtResource("5_msl")
 [node name="Health" type="Node" parent="."]
 script = ExtResource("7_health")
 
-[node name="HeatBoost" type="Node" parent="."]
-script = ExtResource("8_boost")
+[node name="ItemSlots" type="Node" parent="."]
+script = ExtResource("8_slots")
 
-[node name="Shield" type="Node" parent="."]
+[node name="ShieldItem" type="Node" parent="."]
 script = ExtResource("9_shield")
 
 [node name="TractorBeam" type="Node3D" parent="."]

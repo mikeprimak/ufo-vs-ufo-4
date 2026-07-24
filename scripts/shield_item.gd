@@ -1,13 +1,13 @@
 extends Node
-## Energy shield (LIFTED per LIFT_MAP §2): hold shield to bounce machine-gun
-## fire — bullets do no damage and ricochet in random directions, with a
-## shield_reflect_chance of snapping back in a narrow cone at the shooter.
-## Missiles (and tank shells — same weight class, 2.1 call) are blocked too:
-## they detonate on the bubble — the block is felt, not silent. Drains the
-## SAME heat reserve as boost (heat_boost owns the gauge, §5c); maxing it
-## overheats exactly like boost — the shared-edge tradeoff IS the design.
-## Silent for now (the donor's energy ping returns at 4.2).
-## Input buffered in _process (intent); _physics_process consumes.
+## Shield — the placeholder DEFENSIVE slot item (3.3; WEAPONS_SPEC §3.1).
+## Deployed from the defensive slot on LB (the slot empties on activation —
+## §3.1); no gauge, no drain, no hold. Once up it PERSISTS: bullets ricochet
+## forever — shield_reflect_chance of snapping straight back at the shooter, so
+## emptying a machine gun into a shielded saucer feeds it all back — and a
+## missile-class hit (missile / tank shell) is absorbed but POPS the bubble
+## ("persistent until it takes damage"; bullets never got through, so they
+## never count). Rams and swipes still land — the shield stops projectiles,
+## not mass (ADDENDUM §5.4). Silent until the audio phase, like everything.
 
 const BUBBLE_ALPHA := 0.20      # resting shell opacity
 const FLASH_ALPHA_ADD := 0.35   # extra opacity at full deflect-flash
@@ -15,13 +15,11 @@ const FLASH_DECAY := 5.0        # /s flash fade
 
 var active := false
 
-var _intent := false
 var _flash := 0.0
 var _bubble: MeshInstance3D
 var _mat: StandardMaterial3D
 
 @onready var player: CharacterBody3D = get_parent()
-@onready var boost: Node = get_parent().get_node("HeatBoost")
 
 
 func _ready() -> void:
@@ -42,18 +40,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_intent = Input.is_action_pressed("shield")
 	_flash = maxf(_flash - FLASH_DECAY * delta, 0.0)
 	_mat.albedo_color.a = BUBBLE_ALPHA + FLASH_ALPHA_ADD * _flash
+	_bubble.visible = active and not player.is_wrecked()
 
 
-func _physics_process(delta: float) -> void:
-	active = _intent and boost.overheat_left <= 0.0 and not player.is_wrecked()
-	if active:
-		boost.add_heat(Tuning.shield_heat_per_s * delta)
-		if boost.overheat_left > 0.0:  # drained the reserve dry this tick
-			active = false
-	_bubble.visible = active
+## Deploy (from the defensive slot). Re-deploying while already up just
+## refreshes — harmless.
+func activate() -> void:
+	active = true
+	_flash = 1.0
 
 
 ## Called (via player bullet_deflect) when a tracer hits us while shielded.
@@ -79,11 +75,13 @@ func deflect_dir(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
 
 
 ## Called (via player missile_blocked) when a missile or tank shell lands on
-## us. True while the shield is up: the boom plays but nothing gets through.
+## us. True while the shield is up: the boom plays, nothing gets through — and
+## the hit is what finally breaks the bubble.
 func absorb_missile() -> bool:
 	if not active:
 		return false
 	_flash = 1.0
+	active = false
 	return true
 
 

@@ -29,6 +29,9 @@ var _cone_mat: StandardMaterial3D
 @onready var player: CharacterBody3D = get_parent()
 # null on rivals — the beam is shared by every saucer (1.8), only the player has a HUD
 @onready var carried_label: Label = get_node_or_null("../AimSystem/UI/CarriedLabel")
+# null on rivals too — they consume vehicles without gaining items until the
+# economy-aware AI lands at 3.6 (denial-by-eating is legitimate meanwhile)
+@onready var _slots: Node = get_node_or_null("../ItemSlots")
 
 
 func _ready() -> void:
@@ -79,13 +82,29 @@ func _grab(obj: Node3D) -> void:
 	_pulse = maxf(_pulse, 0.6)  # capture flash — one blink per object, reads on a strafing run
 
 
+## The voomp lands — route the yield by category (3.3, ECONOMY_V2 §5):
+## humans/livestock → health · military vehicle → offensive slot · civilian
+## vehicle → defensive slot. Replace-on-abduct is the slot's rule; a stolen
+## in-transit vehicle yields to the THIEF because this fires on whoever's beam
+## finishes the draw-up.
 func _on_abducted(obj: Node3D) -> void:
 	_transit.erase(obj)
-	carried += 1
 	_pulse = 1.0
-	_update_label()
-	GameState.record_abduction(player)  # pool -1, this saucer's score +1
-	human_carried.emit(carried)
+	match obj.yield_kind():
+		"offensive":
+			if _slots:
+				_slots.grant_offensive(obj.item_id, obj.item_ammo())
+		"defensive":
+			if _slots:
+				_slots.grant_defensive(obj.item_id)
+		_:  # health (all humans yield health — §5 forbids sub-type splits)
+			if player.has_method("heal"):
+				player.heal(obj.yield_amount())
+			if obj.pool_tracked():
+				carried += 1
+				_update_label()
+				GameState.record_abduction(player)  # pool -1, this saucer's score +1
+				human_carried.emit(carried)
 
 
 ## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected

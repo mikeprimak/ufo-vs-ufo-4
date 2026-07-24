@@ -42,6 +42,16 @@ func take_hit(damage: float) -> void:
 		_die()
 
 
+## Abduction health yield (3.3, ECONOMY_V2 §5): humans/livestock restore this
+## much on the voomp — the only healing that will remain once auto-heal
+## retires at 3.4. Never revives a wreck.
+func heal(amount: float) -> void:
+	if wrecked:
+		return
+	health = minf(health + amount, Tuning.max_health)
+	health_changed.emit(health)
+
+
 func _physics_process(delta: float) -> void:
 	if wrecked:
 		_regen_left -= delta  # the world keeps moving; we're just out for a beat
