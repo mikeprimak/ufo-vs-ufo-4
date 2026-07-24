@@ -2,7 +2,27 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚡ CURRENT STATE (2026-07-24, tenth sitting) — BRAWLER PIVOT ADOPTED (docs done, build starts at step 3.1)
+## ⚑ CURRENT STATE (2026-07-24, tenth sitting, part 2) — STEP 3.1 BEAM REWORK BUILT (awaiting playtest)
+
+**The dwell beam is gone.** Per ECONOMY_V2 §1/§4 + ADDENDUM §1:
+- **`tractor_beam.gd`**: no charge/dwell/decay — every abductable inside `beam_capture_radius` (4.0, was 2.5 nearest-only) below the saucer is captured INSTANTLY at any speed, ALL at once (greedy — a strafing run vacuums a swathe). Beam visual is **transient**: lit only while something is in transit, flash per capture + per voomp. `is_engaged()` (camera zoom hook) = something in transit.
+- **`human.gd`**: transit is a fixed-DURATION draw-up — `_transit_t` runs on `beam_transit_time` (1.0s, LOAD-BEARING: it's the 3.2 swipe window), position lerps from the static grab point to the live under-hull point, so a full-speed saucer drags its catch along and lands it at exactly t=1. Dwell shiver/`feed_beam_charge` deleted. New group **`abductable`** = the explicit ECONOMY §3 opt-in flag (kept alongside `humans`/`human`; begin_abduct/begin_drop manage all; shotgunners inherit).
+- **Crates REMOVED everywhere** (ECONOMY §13): `MissileCrates` nodes deleted from sector51/pickup_test/pool_test/ground_test; `weapon_pickup.gd` + `pickup_field.gd` deleted; `beam_dwell/beam_radius/beam_dwell_decay/beam_rise_time/missile_crate_refill/pickup_respawn_s/pickup_trigger_radius` dropped from Tuning (NUMBERS.md rewritten to match). **Missiles are unobtainable until 3.3 — deliberate gap**; the gun (still gauge-fed until 3.3) is the only weapon.
+- **Verified:** all four main scenes exit 0 / zero SCRIPT ERROR; throwaway harness (deleted): 8/8 humans captured at a constant 20 u/s, transits 0.98–1.00s, 3-wide cluster swept in one pass.
+- **NOT committed-as-approved yet** — commit lands now, tag `step-3.1-beam` after your playtest verdict.
+
+## How to playtest 3.1 (main scene tests/arena_test.tscn)
+- **The vacuum run:** fly full speed through a human cluster — captures should fire instantly as you pass (no hover, no slowdown), each figure trailing up under you for the ~1s draw-up while you keep flying. *Voomp* rhythm on a good run = the fantasy.
+- **The transit read:** watch a captured human mid-run — it should visibly drag along beneath you as it rises. That's the swipe window 3.2 will steal from; does ~1s feel present enough to matter?
+- **Greedy width:** brush past a crowd's edge — a ~4u swathe should sweep. Too generous / too stingy → dial `beam_capture_radius`.
+- **Transient beam:** the cone should be an EVENT (blink on capture, lit during transit, gone after) — not a constant lamp. Camera's brief beam zoom pop per run: keep or cut?
+- **Shotgunners:** overfly one at speed — it gets hoovered instantly now (the dwell used to give it a shooting window). Too easy, or correctly brutal?
+- **No crates anywhere** — confirm nothing orange spins; the gun is your only weapon until 3.3. Rivals share the same instant beam — race one to a cluster and watch it strip a line.
+- **The question worth answering:** does instant-capture-at-speed beat creep-and-grab, and is the ~1s dangling catch readable enough to build the signature steal on?
+
+---
+
+## Previous (2026-07-24, tenth sitting, part 1) — BRAWLER PIVOT ADOPTED (docs)
 
 **User call: "full pivot."** Five new root specs (`PROJECT_BRIEF.md`, `ABDUCTION_ECONOMY_SPEC_V2.md`, `ABDUCTION_ECONOMY_ADDENDUM.md`, `WEAPONS_SPEC.md`, `ART_DIRECTION_SPEC.md`) re-found the game as Twisted-Metal-with-saucers. Full decision block in DECISIONS.md (2026-07-24). Headlines:
 - **Win = timed DEATHMATCH: you CAN die → respawn, highest kills wins** (user ruling, supersedes the specs' last-saucer-flying — specs amended in place). **NO health regen** — health only from abducting humans/livestock. Pool scoring/can't-die (2.3/2.4) superseded.

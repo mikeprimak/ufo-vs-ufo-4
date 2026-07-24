@@ -1,11 +1,10 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://tests/pickup_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
 [ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
 [ext_resource type="PackedScene" path="res://scenes/ground/human.tscn" id="5_human"]
-[ext_resource type="Script" path="res://scripts/pickup_field.gd" id="6_field"]
 [ext_resource type="Script" path="res://scripts/arena_bounds.gd" id="7_bounds"]
 
 [sub_resource type="BoxShape3D" id="ground_shape"]
@@ -30,10 +29,6 @@ shape = SubResource("ground_shape")
 mesh = SubResource("ground_mesh")
 surface_material_override/0 = SubResource("ground_mat")
 
-[node name="MissileCrates" type="Node3D" parent="."]
-script = ExtResource("6_field")
-points = Array[Vector2]([Vector2(0, -30), Vector2(40, 20), Vector2(-40, 20), Vector2(70, -60), Vector2(-70, -55)])
-kind = "missile"
 
 [node name="Humans" type="Node3D" parent="."]
 

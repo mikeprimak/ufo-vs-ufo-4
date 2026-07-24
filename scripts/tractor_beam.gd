@@ -1,26 +1,25 @@
 extends Node3D
-## Auto tractor beam (GAME_SPEC §6-beam — the signature verb). AUTOMATIC, no
-## button: hover over a human and a dwell charge builds — the beam cone fades
-## in and widens as it charges — then the pull fires and the figure rises into
-## the hull. Analog creep chains grabs down a row (voomp voomp). The dwell is
-## the vulnerable moment: you linger, committed. Slipping off a human decays
-## the charge rather than hard-resetting it, so a wobbly creep stays forgiving.
-## Humans live in the "humans" group — separate from "targets" (never lockable).
+## Auto tractor beam — brawler pivot (ABDUCTION_ECONOMY_SPEC_V2 §1/§4).
+## AUTOMATIC, no button, NO DWELL: flying over anything abductable fires the
+## beam instantly at ANY speed — capture is immediate, then the object is drawn
+## up into the hull over ~beam_transit_time (~1s). That in-transit second is
+## LOAD-BEARING: it is the abduction swipe's steal window (WEAPONS_SPEC §4,
+## built at 3.2). The beam visual is transient — lit only while something is
+## in transit, so it reads as an event, not a state.
+## Abductables opt in via the "abductable" group (most of the world is NOT).
 
 signal human_carried(total: int)
 
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_DOWN := 120.0       # ground probe for beam length (same span as the player's)
-const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of beam_radius
+const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of the capture radius
 const DROP_RING_MIN := 3.0    # dropped humans scatter this far around the wreck...
 const DROP_RING_MAX := 7.0    # ...to this far — spread out, grabbable again
 
 var carried := 0
 
-var _charge := 0.0            # dwell-seconds built on _charge_target
-var _charge_target: Node3D = null
-var _rising := 0              # humans currently in the pull (beam stays lit for them)
-var _pulse := 0.0             # grab flash on each completed voomp, decays fast
+var _rising := 0              # objects currently in transit (beam stays lit for them)
+var _pulse := 0.0             # flash on capture and on each completed voomp, decays fast
 
 var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
@@ -54,41 +53,24 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if player.is_wrecked():  # beam is dead too; risers already in flight finish on their own
-		_charge = 0.0
-		_charge_target = null
 		_cone.visible = false
 		return
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)
-	if _charge_target != null and not is_instance_valid(_charge_target):
-		_charge_target = null
-		_charge = 0.0
-
-	var candidate := _find_candidate()
-	if candidate != null:
-		if candidate != _charge_target:
-			_charge_target = candidate  # new human under the beam — dwell restarts
-			_charge = 0.0
-		_charge += delta
-		candidate.feed_beam_charge(clampf(_charge / Tuning.beam_dwell, 0.0, 1.0))
-		if _charge >= Tuning.beam_dwell:
-			_grab(candidate)
-	else:
-		_charge = maxf(_charge - Tuning.beam_dwell_decay * delta, 0.0)
-		if _charge == 0.0:
-			_charge_target = null
-
+	for obj in _find_captures():
+		_grab(obj)
 	_update_cone(_probe_ground_y())
 
 
-func _grab(human: Node3D) -> void:
-	human.begin_abduct(player)
-	human.abducted.connect(_on_human_abducted)
+## Instant capture — begin_abduct pulls the object out of the "abductable"
+## group, so a grab can never double-fire even with several beams overhead.
+func _grab(obj: Node3D) -> void:
+	obj.begin_abduct(player)
+	obj.abducted.connect(_on_abducted)
 	_rising += 1
-	_charge = 0.0
-	_charge_target = null
+	_pulse = maxf(_pulse, 0.6)  # capture flash — one blink per object, reads on a strafing run
 
 
-func _on_human_abducted() -> void:
+func _on_abducted() -> void:
 	_rising -= 1
 	carried += 1
 	_pulse = 1.0
@@ -100,6 +82,7 @@ func _on_human_abducted() -> void:
 ## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a wrecked
 ## saucer spills a fraction of its catch back onto the battlefield, grabbable
 ## again. Symmetric by design — rivals get the same treatment at 1.8.
+## (Pool accounting retires at 3.4; the spill itself stays a signature moment.)
 func _on_died() -> void:
 	var dropped := int(floorf(carried * Tuning.drop_on_wreck_fraction))
 	if dropped <= 0:
@@ -129,42 +112,41 @@ func _snap_to_ground(pos: Vector3) -> Vector3:
 	return Vector3(pos.x, hit.position.y + 0.02, pos.z) if hit else pos
 
 
-## Camera hook (playtest call): dwelling/pulling = the camera dips to frame
-## the human below — otherwise the grab happens off the bottom of the screen.
+## Camera hook: something in transit = the camera's brief beam zoom-out.
 func is_engaged() -> bool:
-	return _charge_target != null or _rising > 0
+	return _rising > 0
 
 
-## Nearest idle human inside the horizontal catch radius, below the saucer.
-func _find_candidate() -> Node3D:
-	var best: Node3D = null
-	var best_d := INF
+## Everything abductable inside the horizontal vacuum radius, below the
+## saucer — ALL of them, not the nearest: the greedy beam sweeps a swathe
+## on a strafing run (ECONOMY §4).
+func _find_captures() -> Array[Node3D]:
+	var caught: Array[Node3D] = []
 	var p := player.global_position
-	for h in get_tree().get_nodes_in_group("humans"):
-		var h3 := h as Node3D
-		if h3 == null or h3.global_position.y > p.y - 1.0:
+	for a in get_tree().get_nodes_in_group("abductable"):
+		var a3 := a as Node3D
+		if a3 == null or a3.global_position.y > p.y - 1.0:
 			continue
-		var d := Vector2(h3.global_position.x - p.x, h3.global_position.z - p.z).length()
-		if d <= Tuning.beam_radius and d < best_d:
-			best = h3
-			best_d = d
-	return best
+		var d := Vector2(a3.global_position.x - p.x, a3.global_position.z - p.z).length()
+		if d <= Tuning.beam_capture_radius:
+			caught.append(a3)
+	return caught
 
 
-## Staged visual: faint + narrow the instant a human is under you, widening and
-## brightening with charge; full while a grab is in flight; flash on the voomp.
+## Transient visual (ECONOMY §11): full-width column while anything is in
+## transit, flash on capture and on the voomp, gone otherwise. The elaborate
+## treatment (reserved acid-green, decal pool) lands at Phase 6.
 func _update_cone(ground_y: float) -> void:
-	var active := _charge_target != null or _rising > 0 or _pulse > 0.0
+	var active := _rising > 0 or _pulse > 0.0
 	if not active or is_nan(ground_y):
 		_cone.visible = false
 		return
-	var frac := 1.0 if _rising > 0 else clampf(_charge / Tuning.beam_dwell, 0.0, 1.0)
 	var length := maxf(global_position.y - ground_y, 0.1)
-	var radius := Tuning.beam_radius * lerpf(0.45, 1.0, frac)
+	var radius := Tuning.beam_capture_radius
 	_cone.visible = true
 	_cone.scale = Vector3(radius, length, radius)
 	_cone.position = Vector3(0.0, -length * 0.5, 0.0)
-	_cone_mat.albedo_color.a = lerpf(0.10, 0.28, frac) + 0.30 * _pulse
+	_cone_mat.albedo_color.a = (0.26 if _rising > 0 else 0.10) + 0.30 * _pulse
 
 
 func _probe_ground_y() -> float:

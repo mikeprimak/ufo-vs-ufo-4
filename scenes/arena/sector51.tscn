@@ -1,8 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/sector51_arena.gd" id="1_arena"]
 [ext_resource type="Script" path="res://scripts/human_spawner.gd" id="2_spawner"]
-[ext_resource type="Script" path="res://scripts/pickup_field.gd" id="3_field"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.33, 0.52, 0.78, 1)
@@ -39,7 +38,3 @@ shadow_enabled = false
 script = ExtResource("2_spawner")
 edge_inset = 12.0
 
-[node name="MissileCrates" type="Node3D" parent="."]
-script = ExtResource("3_field")
-points = Array[Vector2]([Vector2(0, 0), Vector2(140, -2), Vector2(-92, -20), Vector2(-130, -45), Vector2(12, 130), Vector2(0, -140), Vector2(80, -95), Vector2(-95, -105), Vector2(90, 95), Vector2(-90, 90)])
-kind = "missile"

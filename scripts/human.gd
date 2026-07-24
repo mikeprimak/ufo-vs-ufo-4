@@ -1,26 +1,26 @@
 extends Node3D
-## Grabbable human — the abduction target (GAME_SPEC §6-beam). Deliberately has
-## NO collision: never blocks bullets or the saucer, and never joins "targets",
-## so grab-targets and shoot-targets stay unmistakable (§4a layering). Idles
-## with a tiny sway, shivers while a beam charges overhead, then rises on an
-## accelerating pull — spinning, shrinking to nothing at the mouth. That shrink
-## is the visual voomp; the sound lands with real audio in 4.2.
+## Grabbable human — the abduction target. Deliberately has NO collision:
+## never blocks bullets or the saucer, and never joins "targets", so
+## grab-targets and shoot-targets stay unmistakable (§4a layering). Idles with
+## a tiny sway; on capture (instant, any speed — ECONOMY_V2 §1) it rises on a
+## fixed ~1s draw-up, spinning, shrinking to nothing at the mouth. That shrink
+## is the visual voomp; the sound lands with real audio in the presentation
+## phase. Opts into the beam via the "abductable" group — the explicit flag
+## that separates loot from scenery (ECONOMY_V2 §3).
 
 signal abducted
 
-const RISE_SAFETY_S := 3.0     # hard cap — the grab always completes, even if the saucer flees
 const SUCK_POINT_DROP := 0.8   # pull target sits this far under the hull
-const SHIVER_DECAY := 3.0      # /s — shiver dies fast once the beam moves on
 const DROP_TIME := 0.7         # s of tumble from the wreck to the ground (cosmetic)
 
-var _beaming := false          # rising when true; idle otherwise
+var _beaming := false          # in transit when true; idle otherwise
 var _dropping := false         # spilling out of a wreck — falling, not yet grabbable
 var _drop_from := Vector3.ZERO
 var _drop_to := Vector3.ZERO
 var _drop_t := 0.0
-var _beam_charge := 0.0        # 0..1, re-fed by the beam each frame while charging
 var _puller: Node3D = null
-var _rise_t := 0.0
+var _grab_from := Vector3.ZERO # where the beam caught it — the transit path start
+var _transit_t := 0.0          # 0..1 over Tuning.beam_transit_time
 var _t := 0.0
 
 @onready var _body: Node3D = $Body
@@ -28,26 +28,25 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	add_to_group("humans")   # grabbable subset — dropped while abducting/falling
-	add_to_group("human")    # materialized (present in the world) — for the pool spawner's field count
-
-
-## The beam feeds the dwell fraction while this human is under it; the shiver
-## self-decays, so no "stop" call is needed when the beam drifts off.
-func feed_beam_charge(frac: float) -> void:
-	_beam_charge = frac
+	add_to_group("abductable")  # the beam's opt-in flag — scenery never joins
+	add_to_group("humans")      # human-specific subset (rival hunt AI, drop bookkeeping)
+	add_to_group("human")       # materialized (present in the world) — for the pool spawner's field count
 
 
 func begin_abduct(puller: Node3D) -> void:
-	remove_from_group("humans")  # claimed — the beam's dwell moves on to the next one
+	remove_from_group("abductable")  # claimed — no beam can double-grab it
+	remove_from_group("humans")
 	_beaming = true
 	_puller = puller
+	_grab_from = global_position
+	_transit_t = 0.0
 
 
 ## Drop-on-wreck spill (§7): tumble visibly out of the wreck point and fall to
 ## a landing spot — the spill has to READ (playtest call; it's a signature
 ## moment). Not grabbable until landed.
 func begin_drop(land_pos: Vector3) -> void:
+	remove_from_group("abductable")
 	remove_from_group("humans")
 	_dropping = true
 	_drop_from = global_position
@@ -70,13 +69,11 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			_dropping = false
 			_body.rotation = Vector3.ZERO  # land on your feet — cartoon rules
+			add_to_group("abductable")
 			add_to_group("humans")
 		return
 	if not _beaming:
-		var sway := 0.04 * sin(_t * 1.7 + _sway_phase)
-		var shiver := _beam_charge * 0.18 * sin(_t * 45.0)
-		_body.rotation.z = sway + shiver
-		_beam_charge = maxf(_beam_charge - SHIVER_DECAY * delta, 0.0)
+		_body.rotation.z = 0.04 * sin(_t * 1.7 + _sway_phase)
 		return
 
 	if not is_instance_valid(_puller):
@@ -84,16 +81,18 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	_rise_t += delta
-	var ramp := clampf(_rise_t / Tuning.beam_rise_time, 0.0, 1.0)
+	# Fixed-DURATION draw-up (ADDENDUM §1 — the ~1s is load-bearing, uniform):
+	# progress runs on time, not distance, so a full-speed saucer drags its
+	# catch along beneath it and the swipe window (3.2) is the same length for
+	# everyone. Lerp from the static grab point to the live puller position
+	# lands exactly under the hull at t = 1 no matter how the saucer moves.
+	_transit_t = minf(_transit_t + delta / Tuning.beam_transit_time, 1.0)
+	var rise := _transit_t * _transit_t  # accelerating suction — slow lift-off, fast finish
 	var target := _puller.global_position + Vector3.DOWN * SUCK_POINT_DROP
-	# the vacuum accelerates: slow lift-off, fast finish — reads as suction
-	var speed := lerpf(4.0, 30.0, ramp * ramp)
-	global_position = global_position.move_toward(target, speed * delta)
-	_body.rotation.y += deg_to_rad(lerpf(180.0, 900.0, ramp)) * delta
+	global_position = _grab_from.lerp(target, rise)
+	_body.rotation.y += deg_to_rad(lerpf(180.0, 900.0, rise)) * delta
 	# shrink to nothing over the last stretch — the voomp
-	var closeness := clampf(1.0 - global_position.distance_to(target) / 3.0, 0.0, 1.0)
-	_body.scale = Vector3.ONE * lerpf(1.0, 0.1, closeness * closeness)
-	if global_position.distance_to(target) < 0.5 or _rise_t > RISE_SAFETY_S:
+	_body.scale = Vector3.ONE * lerpf(1.0, 0.1, rise * rise)
+	if _transit_t >= 1.0:
 		abducted.emit()
 		queue_free()

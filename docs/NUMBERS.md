@@ -48,16 +48,16 @@
 | Machine gun (cone-spread, LIFT) | dmg 2/beam · 18/s · cone 2.5° · 480 u/s · range 300 · **no ammo** — costs 1.2 energy/shot off the shared gauge | lift + retune |
 | Homing missile (LIFT, a PICKUP weapon on RT) | dmg 25 · 55 u/s · turn 90°/s · life 6s (~330u reach) · retarget range 300 · 3/+2/cap6 · cd 0.6s | lift; weak on purpose — easily out-manoeuvred |
 
-## Tractor beam / abduction
+## Tractor beam / abduction (REWORKED at 3.1 — brawler pivot, ECONOMY_V2 §1/§4: NO dwell)
 | Value | Start | Notes |
 |---|---|---|
-| Beam dwell (grab time) | 0.6 s | vulnerable window; short enough for creep-grab pace |
-| Beam range (below) | at hover height | auto when over a grabbable |
-| Beam catch radius | 2.5 u horizontal | nearest human inside this, below the saucer |
-| Dwell slip decay | 2.0 charge-s/s | drifting off decays the charge, no hard reset — forgiving creep |
-| Rise (the pull) | 0.5 s ramp, 4→30 u/s | accelerating vacuum; figure spins + shrinks to nothing at the mouth |
+| Trigger | automatic, ANY speed | fly over an abductable → beam fires, capture instant; no button, no slowdown, no dwell |
+| Capture radius (greedy) | 4.0 u horizontal | ALL abductables inside it captured, not just nearest — a strafing run vacuums a swathe (was 2.5 nearest-only under dwell) |
+| Transit (draw-up) | 1.0 s, fixed DURATION | **LOAD-BEARING** — the swipe steal window (3.2), uniform for every object type (ADDENDUM §1/§5.2); accelerating suction, spins + shrinks to the voomp |
+| Abductable flag | group `abductable` | explicit opt-in (ECONOMY §3) — scenery is never in it; beam scans only this group |
+| Beam visual | transient | lit only while something is in transit + capture/voomp flashes; elaborate treatment at Phase 6 |
 | Humans carried cap | none (or high) | you can hoard; risk = dropping on wreck |
-| Drop-on-wreck fraction | 50% | wrecked UFO spills half its carried humans |
+| Drop-on-wreck fraction | 50% | wrecked UFO spills half its carried humans (retires with pool scoring at 3.4) |
 
 ## Win / scoring
 | Value | Start | Notes |
@@ -89,8 +89,8 @@
 | Boost 1.6× (whole move vector — omnidirectional call) · heat gain 40/s · cool 25/s · overheat 150 (user retune: was 100 — gauge feeds the gun too) → 1.5s stall at ×0.5 speed · multiplier eases 6/s up, 1.5/s down (coasts off) · camera sell: +25% pullback, +12° FOV | lift |
 | Shield: drains same gauge 35/s · holding it pauses cooling · bullets ricochet, 75% snap back at shooter in a 6° cone (user retune, was 25%) · missiles AND tank shells burst on the bubble, nothing through · bubble radius 2.2 | lift; shell-block is a 2.1 call |
 
-## Pickups + boundaries (built at 2.2)
-| Missile crate: +2 toward cap 6 · trigger sphere 5u · respawn 6s · spins 60°/s, bobs 0.5u @ 0.6 Hz · placed from a Vector2 point list, 6u above the ground under each point | lift; placement is new |
+## Pickups + boundaries (crates built at 2.2, REMOVED at 3.1 — no crates anywhere, ECONOMY_V2 §13)
+| ~~Missile crate~~ | REMOVED 3.1 (brawler pivot): crate nodes deleted from all scenes, pickup scripts retired — items come from abducting vehicles at 3.3 | missiles unavailable until 3.3 (deliberate gap) |
 | Arena: circle radius 220 (test scenes override) · out-of-bounds grace 8s (user playtest retune, was 0.5) → relocate to the rim, 12u inset · rolling restart at 25% speed over 1.0s | pattern lift, geometry new |
 | Player starts with 0 missiles — the machine gun is the only thing you always have | new (one-shoot-button model) |
 

@@ -77,8 +77,7 @@ var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carries to lock-on range
-var missile_start_count := 0             # pickup weapon: you start with the gun and nothing else
-var missile_crate_refill := 2
+var missile_start_count := 0             # you start with nothing but the gun (missiles return as a slot ITEM at 3.3)
 var missile_cap := 6
 var missile_cooldown := 0.6
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
@@ -86,13 +85,12 @@ var missile_retarget_range := 300.0
 var missile_retarget_bias := 0.7         # new target must be this fraction of current dist
 var missile_retarget_interval := 0.25    # s between cone scans (perf: not per-frame)
 
-# ---- Tractor beam / abduction (the signature verb — automatic, no button) ----
-var beam_dwell := 0.6                    # s hovering over a human before the grab; vulnerable window
-var beam_radius := 2.5                   # horizontal catch radius under the saucer, units
-var beam_dwell_decay := 2.0              # charge-seconds lost per s when you slip off — forgiving creep
-var beam_rise_time := 0.5                # s ramp of the pull — human accelerates up, voomp at the mouth
+# ---- Tractor beam / abduction (brawler pivot, ECONOMY_V2 §1/§4: automatic,
+# ---- no button, NO DWELL — triggers over abductables at ANY speed) ----
+var beam_capture_radius := 4.0           # horizontal vacuum radius, units — greedy: a strafing run sweeps a swathe (was catch 2.5 under the dwell model)
+var beam_transit_time := 1.0             # s from capture to inside the hull — LOAD-BEARING: this is the swipe steal window (3.2), uniform for every object type
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
-var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans
+var drop_on_wreck_fraction := 0.5        # wrecked UFO spills half its carried humans (retires with pool scoring at 3.4)
 
 # ---- Win / scoring ----
 var human_pool_size := 40                # Earth start; the whole match's shared reserve; tune per arena
@@ -200,10 +198,9 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
 var dev_unlimited_energy := true         # true = gun/shield/boost never drain the heat gauge, never overheat
 
-# ---- Pickups (LIFTED) ----
-var infinite_ammo := false               # DEV toggle
-var pickup_respawn_s := 6.0
-var pickup_trigger_radius := 5.0         # generous grab sphere, units
+# ---- Ammo (crates REMOVED at 3.1 — no pickups anywhere, ECONOMY_V2 §13;
+# ---- items come from abducting vehicles at 3.3) ----
+var infinite_ammo := false               # DEV toggle (missile launcher)
 
 # ---- Boundaries (pattern LIFTED; arena geometry is new) ----
 var arena_radius := 220.0                # playable circle, units — invisible, no ceiling needed
