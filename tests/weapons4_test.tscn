@@ -1,0 +1,72 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://tests/weapons4_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="4_rival"]
+[ext_resource type="PackedScene" path="res://scenes/ground/human.tscn" id="5_human"]
+[ext_resource type="PackedScene" path="res://scenes/ground/military_vehicle.tscn" id="6_military"]
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(400, 1, 400)
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(400, 1, 400)
+
+[node name="Weapons4Test" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+
+[node name="RadialJeep1" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 5)
+item_id = "radial"
+
+[node name="RadialJeep2" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, -3)
+item_id = "radial"
+
+[node name="DroneJeep1" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, 5)
+item_id = "drone_swarm"
+
+[node name="DroneJeep2" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0, -3)
+item_id = "drone_swarm"
+
+[node name="DroneJeep3" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 0, 6)
+item_id = "drone_swarm"
+
+[node name="Human1" parent="." instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -25)
+
+[node name="Human2" parent="." instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -25)
+
+[node name="Human3" parent="." instance=ExtResource("5_human")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -25)
+
+[node name="RivalUFO" parent="." instance=ExtResource("4_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 9, -60)
+
+[node name="RivalUFO2" parent="." instance=ExtResource("4_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 9, -60)
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 40, 30)
+shadow_enabled = false
+
+[node name="PlayerUFO" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 40)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("../PlayerUFO")

@@ -2,9 +2,34 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, close) — PHASE 3 ✅ PLAYTEST-APPROVED ("mark as good"), tagged `phase-3-approved`
+## ⚑ CURRENT STATE (2026-07-24, twelfth sitting) — STEP 4.2 RADIAL BLAST + DRONE SWARM BUILT (playtest pending)
 
-**User verdict after the abundance retune: GOOD.** That verdict covers the current playable state — the 3.3–3.6 stack (two-slot yields, deathmatch, diegetic regen, 5-rival brawl AI) under the ABUNDANCE economy. Phase 3 is closed. **NEXT SESSION: Phase 4 — WEAPONS_SPEC set, one at a time** (4.1 homing missile + machine gun already proven as slot items → 4.2 radial blast + drone swarm → 4.3 sniper laser (zoom-camera exception) → 4.4 defensive set → 4.5 distribution + balance pass).
+**Phase 4 is underway.** 4.1 (homing missile + machine gun) was already proven as slot items in the 3.3 stack — no separate build needed. **4.2 is code-complete:** two new offensive items, for the player AND every rival (same economy, same engines), harness-verified 18/18 and headless-clean on all 5 scenes.
+
+- **Radial blast** (`radial_blast.gd`, item id `radial`, 2 charges/grant): RB → instant — every saucer within 16u takes 30 dmg + a 26 u/s outward shove; expanding ring visual. No aim; the skill is WHEN (§2.4). **LOS-gated per target** (a mesa blocks the wave). **Shield rule (spec silent, DECISIONS):** bubble absorbs the damage and POPS (missile-class), but the shove still lands — shockwave is mass, not a projectile.
+- **Drone swarm** (`drone_swarm.gd` + `drone.gd`/`drone.tscn`, item id `drone_swarm`, 1 deploy/grant): RB → 4 mini-copies of YOUR saucer (the owner's Visual duplicated at 0.35× — identity colour free) follow you in a 4u ring 2u above the hover plane for ~15s, lasing enemies within 30u (2 dmg/0.9s each, LOS-gated, shields deflect). **6 hp — die to fire OR enemy-saucer contact ≤2.2u (free ram counter, §2.3).** Your own fire/missiles/assist skip your own drones (else they stole the mark and ate your stream). Swarm dies with a wrecked owner.
+- **GLOBAL drone cap 2** (§2.3, both budgets load-bearing): holding unfired OR flying counts (`GameState.drone_owners`); at cap the vehicle yields its MACHINE GUN instead of nothing; replace-on-abduct never blocks an existing owner.
+- **Rivals use both:** live swarm = "armed" (stays in the fight its drones are winning); deploys at fight start; blasts when you press inside 0.8× ring, or as a FLEE panic at 0.7×.
+- **Jeeps now cycle all four offensive items** (missile / mg / radial / drone_swarm) across the abundance rings; per-district weapon character (sniper at the Test Range etc.) is deliberately deferred to 4.5.
+- **Verified:** throwaway harness (deleted) 18/18 (blast dmg/shove/LOS-spare/charges/shield-pop; deploy 4 / lasers chip / owner-fire ignored / ram-kill / shot-kill / expiry; cap fallback + re-grant). weapons4/slots/rival/arena/population_probe headless exit 0, zero SCRIPT ERROR + zero engine ERROR; probe: 87 abductables, 14 offensive vehicles.
+- Committed; tag `step-4.2-blast-drones` after your playtest verdict. **NEXT after verdict: 4.3 sniper laser** (tap-start/tap-cancel, 3-2-1, the one approved zoom-camera exception) → 4.4 defensive set → 4.5 distribution + balance.
+
+## How to playtest 4.2 (flat sandbox: tests/weapons4_test.tscn · full brawl: tests/arena_test.tscn)
+- **In the sandbox, WEST jeeps = BLAST, EAST jeeps = DRONES** (console prints a reminder). In the arena, jeeps hand out all four — `RB BLAST 2` / `RB DRONES` on the HUD tells you what you got.
+- **The panic button:** let a rival press you at orbit range, then RB — it should take a chunk AND get thrown off you. Try it mid-gank with two on top of you: that's the §2.4 moment. Does 16u/30dmg/26 shove feel like an ESCAPE or a kill-steal machine? Dials: `radial_radius/damage/knockback`.
+- **Blast vs cover:** blast with a mesa between you and a rival — it must NOT take damage through the wall.
+- **The swarm:** RB near enemies — 4 little yous fan out and start cutting. Close the distance: damage travels WITH you (§2.3), so shy play wastes the item. Watch the 15s expiry — long enough to matter?
+- **Kill drones both ways:** machine-gun an enemy swarm (3 tracers each — the anti-drone role §2.2), then RAM one — contact kills it free. Do drones read as targets at speed?
+- **The cap:** in the sandbox there are 3 drone jeeps but a cap of 2 — grab the third while both rivals hold/fly swarms and you get `RB GUN 150` instead. Feels reasonable or confusing?
+- **Rival use:** arm a rival with a drone jeep (or wait — they hunt weapons) and watch it release the swarm the moment it engages you. Rival blasts should shove YOU off when you press them close.
+- **Perf (F3, the standing check):** worst case is now 6 saucers + up to 2 swarms (8 extra lasing entities) + ground forces + regen walkers. If it dips, note when.
+- **The question worth answering:** do blast + drones make jeep roulette EXCITING (four possible grants) — and is either one clearly a dud or clearly dominant before 4.5 balances the spread?
+
+---
+
+## Previous (2026-07-24, eleventh sitting, close) — PHASE 3 ✅ PLAYTEST-APPROVED ("mark as good"), tagged `phase-3-approved`
+
+**User verdict after the abundance retune: GOOD.** That verdict covers the current playable state — the 3.3–3.6 stack (two-slot yields, deathmatch, diegetic regen, 5-rival brawl AI) under the ABUNDANCE economy. Phase 3 is closed. ~~NEXT SESSION: Phase 4~~ — 4.2 built this sitting (block above).
 
 ---
 

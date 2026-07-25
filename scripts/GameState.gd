@@ -79,6 +79,24 @@ func combatants() -> Array[Node]:
 	return _combatants
 
 
+## Drone-swarm entity budget (4.2 — WEAPONS_SPEC §2.3): an "owner" is a saucer
+## HOLDING the item (unfired counts against the cap — spec's words) or flying
+## a live swarm. The beam's grant routing asks this before handing the item
+## over; `exclude` is the claimant, so re-granting an existing owner (replace-
+## on-abduct) never blocks itself.
+func drone_owners(exclude: Node = null) -> int:
+	var n := 0
+	for c in _combatants:
+		if c == exclude or not is_instance_valid(c):
+			continue
+		var slots: Node = c.get_node_or_null("ItemSlots")
+		var swarm: Node = c.get_node_or_null("DroneSwarm")
+		if (slots != null and slots.offensive_id == "drone_swarm") \
+				or (swarm != null and swarm.has_live()):
+			n += 1
+	return n
+
+
 ## Respawn placement (3.4): arenas drop "respawn_point" markers; a respawning
 ## saucer takes the one farthest from the nearest living enemy saucer (cheap
 ## anti-spawn-camp — a handful of points × a handful of saucers). Returns

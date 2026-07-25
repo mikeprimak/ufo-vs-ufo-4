@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/rival_ufo.gd" id="1_rival"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/rival_slots.gd" id="5_slots"]
 [ext_resource type="Script" path="res://scripts/rival_missile_launcher.gd" id="6_missiles"]
 [ext_resource type="Script" path="res://scripts/shield_item.gd" id="7_shield"]
+[ext_resource type="Script" path="res://scripts/radial_blast.gd" id="8_radial"]
+[ext_resource type="Script" path="res://scripts/drone_swarm.gd" id="9_drones"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -68,6 +70,12 @@ script = ExtResource("5_slots")
 
 [node name="MissileLauncher" type="Node" parent="."]
 script = ExtResource("6_missiles")
+
+[node name="RadialBlast" type="Node" parent="."]
+script = ExtResource("8_radial")
+
+[node name="DroneSwarm" type="Node" parent="."]
+script = ExtResource("9_drones")
 
 [node name="ShieldItem" type="Node" parent="."]
 script = ExtResource("7_shield")

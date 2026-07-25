@@ -95,6 +95,8 @@ func _scan_nose_cone() -> void:
 		var t3 := t as Node3D
 		if t3 == null or t3 == _target or t3 == _shooter:
 			continue
+		if t3.get("owner_body") == _shooter:
+			continue  # never re-home onto the shooter's own drones (4.2)
 		var to_t := t3.global_position - global_position
 		var dist := to_t.length()
 		if dist > Tuning.missile_retarget_range or dist < 0.01:

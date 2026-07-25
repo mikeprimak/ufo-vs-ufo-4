@@ -68,6 +68,8 @@ func _capture_near_miss(next: Vector3) -> Dictionary:
 		var t3 := t as Node3D
 		if t3 == null or t3 == _shooter or t3.is_in_group("player"):
 			continue
+		if t3.get("owner_body") == _shooter:
+			continue  # own drones (4.2) fly the same airspace — no self-capture
 		var p := Geometry3D.get_closest_point_to_segment(
 				t3.global_position, global_position, next)
 		var d := p.distance_to(t3.global_position)

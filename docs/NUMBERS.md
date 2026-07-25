@@ -76,10 +76,18 @@
 | Categories | humans/livestock → HEALTH · military vehicle → OFFENSIVE · civilian vehicle → DEFENSIVE | silhouette + color legibility: person/blue · jeep/olive · van/white-red · cow/white |
 | Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
 | Health yield | human +15 hp · livestock +30 hp | the ONLY health source (auto-heal died at 3.4); rivals heal off the same beam |
-| Offensive grants | machine gun 150 rounds · missile 3 | military stays RARE (§9 — scarcity is the balancing lever) |
+| Offensive grants | machine gun 150 rounds · missile 3 · radial blast 2 · drone swarm 1 deploy | jeeps cycle all four (4.2); per-district weapon character is the 4.5 pass |
 | Defensive grant | shield | placeholder set; full defensive roster lands in Phase 4 |
 | Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
+
+## Phase 4 weapons (4.2 — radial blast + drone swarm, WEAPONS_SPEC §2.3/§2.4; player AND rivals)
+| Value | Start | Notes |
+|---|---|---|
+| Radial blast | radius 16u · dmg 30 · shove 26 u/s · cd 0.8s · **2 charges per grant** | instant, no aim — the panic button; LOS-gated per target (a wall blocks the wave); a shield absorbs the DAMAGE (missile-class → bubble pops) but the shove is mass and still lands |
+| Drone swarm | 4 drones · ~15s lifetime · 6 hp each · laser: range 30u, dmg 2, every 0.9s/drone (LOS-gated, deflected by shields) · **1 deploy per grant** | mini-copies of the OWNER's saucer (Visual duplicated at 0.35×) that follow in a 4u ring, 2u above the hover plane; die to fire OR enemy-saucer contact within 2.2u (free — the ram counter); owner's own fire/missiles/assist ignore its drones; swarm dies with a wrecked owner |
+| Drone GLOBAL cap | **2 owners** — holding unfired OR flying a live swarm counts | §2.3 both budgets load-bearing; at cap the abducted vehicle yields its **machine gun** instead of nothing (an empty grant would punish the abduction); replace-on-abduct never blocks an existing owner |
+| Rival use | swarm released the moment a fight starts · blast when the enemy is ≤0.8× ring (or ≤0.7× as a FLEE panic) · a live swarm counts as "armed" | same economy, same engines |
 
 ## Match — timed DEATHMATCH (3.4, 2026-07-24 pivot ruling; replaces the 2.3/2.4 pool-scoring loop)
 | Value | Start | Notes |

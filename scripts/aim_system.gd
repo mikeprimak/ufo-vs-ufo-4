@@ -55,6 +55,8 @@ func _update_highlight() -> void:
 		# entities join "targets" so one contract serves player and AI — never target self
 		if t3 == null or t3 == player:
 			continue
+		if t3.get("owner_body") == player:
+			continue  # your own drones (4.2) orbit the nose — they never steal the mark
 		var to_t := t3.global_position - player.global_position
 		var dist := to_t.length()
 		if dist > Tuning.highlight_range or dist < 0.01:

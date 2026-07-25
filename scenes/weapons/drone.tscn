@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/drone.gd" id="1_drone"]
+
+[sub_resource type="SphereShape3D" id="drone_shape"]
+radius = 0.9
+
+[node name="Drone" type="Area3D"]
+monitoring = false
+script = ExtResource("1_drone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("drone_shape")
+disabled = true

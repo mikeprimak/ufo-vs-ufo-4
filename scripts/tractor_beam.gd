@@ -88,7 +88,18 @@ func _on_abducted(obj: Node3D) -> void:
 	match obj.yield_kind():
 		"offensive":
 			if _slots:
-				_slots.grant_offensive(obj.item_id, obj.item_ammo())
+				var id: String = obj.item_id
+				var ammo: int = obj.item_ammo()
+				# drone entity budget (4.2 — WEAPONS_SPEC §2.3): while two other
+				# saucers already own drones (held unfired OR flying), the swarm
+				# "cannot be granted by any pickup" — the vehicle yields its
+				# machine gun instead of nothing (an empty grant would punish
+				# the abduction itself)
+				if id == "drone_swarm" \
+						and GameState.drone_owners(player) >= Tuning.drone_cap:
+					id = "machine_gun"
+					ammo = Tuning.item_mg_rounds
+				_slots.grant_offensive(id, ammo)
 		"defensive":
 			if _slots:
 				_slots.grant_defensive(obj.item_id)

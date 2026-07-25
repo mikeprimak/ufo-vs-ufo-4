@@ -53,6 +53,8 @@ var _avoid_sign := 1.0              # preferred dodge side — sticky so whisker
 @onready var _slots: Node = $ItemSlots
 @onready var _missiles: Node = $MissileLauncher
 @onready var _shield: Node = get_node_or_null("ShieldItem")
+@onready var _radial: Node = get_node_or_null("RadialBlast")
+@onready var _drones: Node = get_node_or_null("DroneSwarm")
 
 
 func _ready() -> void:
@@ -193,7 +195,7 @@ func _think() -> void:
 	elif _state == State.FIGHT:
 		_fight_t += Tuning.rival_think_interval
 		if not enemy_alive or enemy_dist > Tuning.rival_disengage_range \
-				or not _slots.has_offensive():
+				or not _armed():
 			_state = State.HUNT  # ran dry mid-duel → go find another weapon
 		elif _fight_t >= Tuning.rival_fight_commit_s:
 			# the bout is over — break off and work the economy (fights resolve
@@ -201,7 +203,7 @@ func _think() -> void:
 			_state = State.HUNT
 			_reengage_cd = Tuning.rival_reengage_cd
 	elif enemy_alive and enemy_dist < Tuning.rival_engage_range \
-			and _reengage_cd == 0.0 and _slots.has_offensive():
+			and _reengage_cd == 0.0 and _armed():
 		_state = State.FIGHT
 		_fight_t = 0.0
 		_orbit_sign = 1.0 if randf() < 0.5 else -1.0
@@ -248,10 +250,24 @@ func _think() -> void:
 			if can_shoot and _slots.offensive_is("missile") and _missile_cd == 0.0:
 				_missile_cd = Tuning.rival_missile_interval
 				_missiles.try_fire(_enemy)
+			# 4.2 items: the swarm releases the moment a fight starts (damage
+			# follows the rival from here); the blast waits until the enemy is
+			# well inside the ring — timing IS the weapon (§2.4)
+			if _drones and _slots.offensive_is("drone_swarm"):
+				_slots.consume_offensive()
+				_drones.deploy()
+			if _radial and _slots.offensive_is("radial") \
+					and enemy_dist <= Tuning.radial_radius * 0.8:
+				_radial.try_fire()
 		State.FLEE:
 			_face_target = null
 			_gun.set_target(null)
 			_ram_left = 0.0
+			# the §2.4 panic button, used as specced: pursued at close range
+			# with a blast banked → shove the pursuer off and run
+			if _radial and _slots.offensive_is("radial") and enemy_alive \
+					and enemy_dist <= Tuning.radial_radius * 0.7:
+				_radial.try_fire()
 			# no auto-heal (3.4): the only way back up is EATING — run for the
 			# nearest food that isn't at the threat's feet
 			var snack := _flee_snack(_enemy if enemy_alive else null)
@@ -263,6 +279,12 @@ func _think() -> void:
 				if flee_dir.length() < 0.01:
 					flee_dir = Vector3.FORWARD
 				_goal = global_position + flee_dir.normalized() * 30.0
+
+
+## Armed = able to hurt someone: ammo in the slot OR a live swarm flying
+## (4.2 — a rival whose drones are out stays in the fight they're winning).
+func _armed() -> bool:
+	return _slots.has_offensive() or (_drones != null and _drones.has_live())
 
 
 ## Need-driven hunting (3.6 — "work the economy"): a steal beats everything

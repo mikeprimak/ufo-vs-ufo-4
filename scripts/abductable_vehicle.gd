@@ -8,7 +8,7 @@ extends "res://scripts/human.gd"
 ## Category legibility is silhouette + color (§5) — the scenes carry that.
 
 @export_enum("military", "civilian", "livestock") var category := "military"
-@export var item_id := ""   # what the slot receives: "machine_gun" / "missile" / "shield"
+@export var item_id := ""   # what the slot receives: "machine_gun" / "missile" / "radial" / "drone_swarm" / "shield"
 
 
 func _ready() -> void:
@@ -32,7 +32,14 @@ func yield_amount() -> float:
 ## Ammo the offensive slot is granted with (per WEAPONS item; scarcity is the
 ## balancing lever — ECONOMY §9).
 func item_ammo() -> int:
-	return Tuning.item_mg_rounds if item_id == "machine_gun" else Tuning.item_missile_rounds
+	match item_id:
+		"missile":
+			return Tuning.item_missile_rounds
+		"radial":
+			return Tuning.item_radial_charges
+		"drone_swarm":
+			return Tuning.item_drone_charges
+	return Tuning.item_mg_rounds
 
 
 func pool_tracked() -> bool:

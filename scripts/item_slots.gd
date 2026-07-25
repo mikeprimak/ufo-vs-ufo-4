@@ -87,6 +87,10 @@ func _repaint() -> void:
 		off = "RB GUN %d" % offensive_ammo
 	elif offensive_is("missile"):
 		off = "RB MSL %d" % offensive_ammo
+	elif offensive_is("radial"):
+		off = "RB BLAST %d" % offensive_ammo
+	elif offensive_is("drone_swarm"):
+		off = "RB DRONES"
 	if _off_label and _off_label.text != off:
 		_off_label.text = off
 	var def := "LB SHIELD" if defensive_id == "shield" else "LB —"

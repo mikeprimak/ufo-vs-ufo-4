@@ -97,6 +97,33 @@ var yield_health_livestock := 30.0       # a cow is a full meal — the wash is 
 var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
 var item_missile_rounds := 3             # missile grant — scarce on purpose (weapons are a prize, ECONOMY §9)
 
+# ---- Radial blast (4.2 — WEAPONS_SPEC §2.4: the panic button. Instant,
+# ---- no aim — damages + propels outward every saucer in the ring; the whole
+# ---- skill is WHEN. LOS-gated per target: a wall between you blocks it) ----
+var radial_radius := 16.0                # blast reach, units — inside a duel orbit (14u), so it answers a pressing attacker
+var radial_damage := 30.0                # per saucer caught — a missile-class hit
+var radial_knockback := 26.0             # outward shove, u/s — the escape half of the weapon
+var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
+var item_radial_charges := 2             # per military-vehicle grant
+
+# ---- Drone swarm (4.2 — WEAPONS_SPEC §2.3: four mini-copies of the OWNER's
+# ---- saucer that follow it, lase nearby enemies, and die to fire OR a ram.
+# ---- The most expensive weapon on integrated graphics — BOTH entity budgets
+# ---- (global holder cap + lifetime) are load-bearing, spec's words) ----
+var item_drone_charges := 1              # one deploy per grant
+var drone_count := 4                     # per swarm (§2.3)
+var drone_cap := 2                       # GLOBAL owner cap: holding unfired OR flying a live swarm counts; at cap the vehicle yields its machine gun instead
+var drone_lifetime := 15.0               # s from deploy to expiry (§2.3 ~15s)
+var drone_health := 6.0                  # very low — three gun tracers; one anything-else
+var drone_orbit_radius := 4.0            # formation ring around the owner
+var drone_orbit_deg := 40.0              # °/s lazy formation spin
+var drone_hover_lift := 2.0              # drones ride above the owner's hover plane — its own fire passes under them
+var drone_follow_lerp := 4.0             # /s exponential chase of the formation point — they trail, not teleport
+var drone_laser_range := 30.0            # u — must bring the swarm to bear (damage travels with you)
+var drone_laser_damage := 2.0            # per beam, chip-tier
+var drone_laser_interval := 0.9          # s per drone between shots (desynced)
+var drone_ram_radius := 2.2              # enemy saucer inside this = the drone dies (the ram counter)
+
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----
 var swipe_engage_range := 12.0           # a closing saucer starts its dive-under this far out (anticipation — user retune: the 3u bump-trigger read as a collision)
