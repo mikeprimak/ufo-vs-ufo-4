@@ -39,6 +39,8 @@ func item_ammo() -> int:
 			return Tuning.item_radial_charges
 		"drone_swarm":
 			return Tuning.item_drone_charges
+		"sniper":
+			return Tuning.item_sniper_rounds
 	return Tuning.item_mg_rounds
 
 

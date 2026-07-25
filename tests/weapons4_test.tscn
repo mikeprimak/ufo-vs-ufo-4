@@ -45,6 +45,14 @@ item_id = "drone_swarm"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 0, 6)
 item_id = "drone_swarm"
 
+[node name="SniperJeep1" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 24)
+item_id = "sniper"
+
+[node name="SniperJeep2" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 24)
+item_id = "sniper"
+
 [node name="Human1" parent="." instance=ExtResource("5_human")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -25)
 

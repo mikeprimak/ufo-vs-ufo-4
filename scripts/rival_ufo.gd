@@ -55,6 +55,7 @@ var _avoid_sign := 1.0              # preferred dodge side — sticky so whisker
 @onready var _shield: Node = get_node_or_null("ShieldItem")
 @onready var _radial: Node = get_node_or_null("RadialBlast")
 @onready var _drones: Node = get_node_or_null("DroneSwarm")
+@onready var _sniper: Node = get_node_or_null("SniperLaser")
 
 
 func _ready() -> void:
@@ -141,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	var max_speed := Tuning.max_move_speed * Tuning.rival_speed_scale
 	if _ram_left > 0.0:
 		max_speed = Tuning.max_move_speed  # the lunge is the one full-speed moment
+	if _sniper and _sniper.is_charging():
+		max_speed *= Tuning.sniper_charge_speed_scale  # committed to the 3-2-1, same cost as the player
 	var to_goal := _goal - global_position
 	to_goal.y = 0.0
 	var dist := to_goal.length()
@@ -237,9 +240,10 @@ func _think() -> void:
 					* Tuning.rival_think_interval * _orbit_dist
 			_goal = _enemy.global_position + away * _orbit_dist \
 					+ tangent * orbit_step
+			var sniping: bool = _sniper != null and _sniper.is_charging()
 			if _ram_left > 0.0:
 				_goal = _enemy.global_position  # mid-lunge: straight at them
-			elif _ram_cd == 0.0:
+			elif _ram_cd == 0.0 and not sniping:  # no lunges under the 3-2-1
 				_ram_cd = Tuning.rival_ram_interval
 				_ram_left = Tuning.rival_ram_charge_s
 			# shoot only when roughly facing the enemy, in range, with clear air —
@@ -259,6 +263,11 @@ func _think() -> void:
 			if _radial and _slots.offensive_is("radial") \
 					and enemy_dist <= Tuning.radial_radius * 0.8:
 				_radial.try_fire()
+			# the sniper commitment (4.3): start the 3-2-1 on a clear shot —
+			# the telegraph paints the victim, who has three seconds to break
+			# LOS or close in and punish the slowed rival
+			if _sniper and _slots.offensive_is("sniper") and not sniping and can_shoot:
+				_sniper.try_fire(_enemy)
 		State.FLEE:
 			_face_target = null
 			_gun.set_target(null)

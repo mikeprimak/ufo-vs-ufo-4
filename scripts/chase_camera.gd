@@ -4,16 +4,24 @@ extends Camera3D
 ## changes) and swings behind on turns via positional lag. No roll, ever: the
 ## horizon stays flat. Geometry never blocks the shot. Boost sell (2.1) kept
 ## behind a null-guard.
+## ONE approved exception (WEAPONS_SPEC §2.5, user-approved 2026-07-24): the
+## sniper laser's zoomed charge view — while SniperLaser.is_charging() the
+## camera blends to a true forward view from the saucer along the firing axis
+## (level horizon, zero lag, narrow FOV) over ~0.2s, and blends back the same
+## way on fire/cancel. The crosshair centres itself for free: the aim point
+## projects to screen centre when the camera sits on the aim line.
 
 @export var target_path: NodePath
 
 var player: CharacterBody3D
 var boost: Node
 var beam: Node
+var sniper: Node
 
 var _sell := 0.0  # 0..1 eased boost read: pulls back + widens FOV
 var _breath_t := 0.0  # slow idle FOV breathing clock
 var _beam_blend := 0.0  # 0..1 eased beam zoom-out (keeps the grab in frame)
+var _zoom_blend := 0.0  # 0..1 sniper zoom exception (§2.5)
 
 
 ## The exponential ease alone has a sharp onset (you can SEE the pull-out
@@ -27,6 +35,7 @@ func _ready() -> void:
 	player = get_node(target_path)
 	boost = player.get_node_or_null("HeatBoost")
 	beam = player.get_node_or_null("TractorBeam")
+	sniper = player.get_node_or_null("SniperLaser")
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
 	_orient()
@@ -64,6 +73,27 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(_desired_position(), k)
 	_clip_to_geometry()
 	_orient()
+	_apply_sniper_zoom(delta)
+
+
+## The §2.5 exception, applied OVER the normal pose so the blend-in and
+## blend-out both read as motion (~0.2s each way, fast but visibly happening
+## to you). Zero lag and a level horizon while zoomed — the charge view IS
+## the aim line, which settles the spec's open camera question in-engine.
+func _apply_sniper_zoom(delta: float) -> void:
+	var charging: bool = sniper != null and sniper.is_charging()
+	_zoom_blend = move_toward(_zoom_blend, 1.0 if charging else 0.0,
+			delta / maxf(Tuning.sniper_cam_blend_s, 0.01))
+	if _zoom_blend <= 0.0:
+		return
+	var t := smoothstep(0.0, 1.0, _zoom_blend)
+	var fwd: Vector3 = -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var zoom_pos: Vector3 = player.global_position + fwd * 1.5 + Vector3.UP * 0.8
+	var zoom_xform := Transform3D(Basis.looking_at(fwd, Vector3.UP), zoom_pos)
+	global_transform = global_transform.interpolate_with(zoom_xform, t)
+	fov = lerpf(fov, Tuning.sniper_zoom_fov, t)
 
 
 func _orient() -> void:

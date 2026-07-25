@@ -516,9 +516,9 @@ func _build_outskirts() -> void:
 ## short interval → the replacement walks/drives in from ~30u out, never pops.
 func _populate_abductables() -> void:
 	var slots: Array[Dictionary] = []
-	# the full 4.2 offensive cycle — jeeps hand out all four; per-district
+	# the full Phase-4 offensive cycle — jeeps hand out all five; per-district
 	# weapon character (WEAPONS_SPEC §5) is the 4.5 distribution pass
-	var mil_items := ["missile", "machine_gun", "radial", "drone_swarm"]
+	var mil_items := ["missile", "machine_gun", "radial", "drone_swarm", "sniper"]
 	var pts: Array[Vector2] = []
 	for ring in [[45.0, 8], [90.0, 12], [135.0, 16], [180.0, 18]]:
 		var r: float = ring[0]

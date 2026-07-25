@@ -76,18 +76,20 @@
 | Categories | humans/livestock → HEALTH · military vehicle → OFFENSIVE · civilian vehicle → DEFENSIVE | silhouette + color legibility: person/blue · jeep/olive · van/white-red · cow/white |
 | Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
 | Health yield | human +15 hp · livestock +30 hp | the ONLY health source (auto-heal died at 3.4); rivals heal off the same beam |
-| Offensive grants | machine gun 150 rounds · missile 3 · radial blast 2 · drone swarm 1 deploy | jeeps cycle all four (4.2); per-district weapon character is the 4.5 pass |
+| Offensive grants | machine gun 150 rounds · missile 3 · radial blast 2 · drone swarm 1 deploy · sniper 1 round | jeeps cycle all five (4.2/4.3); per-district weapon character is the 4.5 pass |
 | Defensive grant | shield | placeholder set; full defensive roster lands in Phase 4 |
 | Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
 
-## Phase 4 weapons (4.2 — radial blast + drone swarm, WEAPONS_SPEC §2.3/§2.4; player AND rivals)
+## Phase 4 weapons (4.2 radial blast + drone swarm · 4.3 sniper laser — WEAPONS_SPEC §2; player AND rivals)
 | Value | Start | Notes |
 |---|---|---|
 | Radial blast | radius 16u · dmg 30 · shove **40** u/s (user retune, was 26 — a STRONG push) · cd 0.8s · **2 charges per grant** | instant, no aim — the panic button; LOS-gated per target (a wall blocks the wave); a shield absorbs the DAMAGE (missile-class → bubble pops) but the shove is mass and still lands; FX = additive ring + shock sphere + debris burst, no lights |
 | Drone swarm | 4 drones, released ONE BY ONE from the hull bottom (0.3s apart), each **musters at the hull 1.2s** then cruises out at **18 u/s** (capped — watchable, outrunnable) · **HUNT the nearest enemy saucer within 60u** (standoff ring 10u; bearings ROTATE ±1.2 rad on re-roll ~1.2s, so the buzz orbits the prey instead of cutting through its ram radius; no enemy in range → escort the owner) · **NO lifetime** — each dies to 1 weapon hit, 1 enemy-saucer contact (≤2.2u, free), or its own **10-shot magazine** · laser: range 30u, dmg 2, every 0.9s/drone (LOS-gated, deflected by shields) · **1 deploy per grant** | 2026-07-24 playtest retunes (spec §2.3 amended ×2): mini-copies of the OWNER's saucer (Visual duplicated at **0.22×**); every death EXPLODES (wreck burst language); owner's aim/tracers/missiles ignore AND fly through its own drones (they swarm the owner's target now); swarm dies with a wrecked owner |
 | Drone GLOBAL cap | **2 owners** — holding unfired OR flying a live swarm counts | §2.3 both budgets load-bearing; at cap the abducted vehicle yields its **machine gun** instead of nothing (an empty grant would punish the abduction); replace-on-abduct never blocks an existing owner |
-| Rival use | swarm released the moment a fight starts · blast when the enemy is ≤0.8× ring (or ≤0.7× as a FLEE panic) · a live swarm counts as "armed" | same economy, same engines |
+| Sniper laser | dmg 150 (obliterates a full pool) · range 300 · charge 3.0s (3-2-1) · move ×0.4 while charging · hold cone 10° · **1 round per grant** | tap RB to start, tap to cancel (weapon retained); telegraph beam paints the target the whole charge (brightens over the last second, splashes visibly on cover); fires AUTOMATICALLY at zero — target out of cone/LOS = fires along the facing and MISSES (a bystander in that line is honestly hit); a shield absorbs the hit AND pops (missile-class rule); consume on FIRE, not on start |
+| Sniper zoom (THE one camera exception, §2.5) | FOV 30 (from 75) · blend 0.2s each way · aim rate ×0.5 while zoomed | true forward view from the saucer along the firing axis, zero lag, level horizon — the crosshair centres itself because the camera sits ON the aim line (resolves spec open #4); blends back on fire/cancel/death |
+| Rival use | swarm released the moment a fight starts · blast when the enemy is ≤0.8× ring (or ≤0.7× as a FLEE panic) · sniper: starts the 3-2-1 on a clear shot (same ×0.4 slow, no ram lunges mid-charge — the telegraph is your 3s warning: break LOS or punish) · a live swarm counts as "armed" | same economy, same engines |
 
 ## Match — timed DEATHMATCH (3.4, 2026-07-24 pivot ruling; replaces the 2.3/2.4 pool-scoring loop)
 | Value | Start | Notes |

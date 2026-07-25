@@ -131,6 +131,21 @@ var drone_laser_damage := 2.0            # per beam, chip-tier
 var drone_laser_interval := 0.9          # s per drone between shots (desynced)
 var drone_ram_radius := 2.2              # enemy saucer inside this = the drone dies (the ram counter)
 
+# ---- Sniper laser (4.3 — WEAPONS_SPEC §2.5: the commitment test. Tap to
+# ---- start, tap to cancel; 3-2-1 while a telegraph beam paints the target
+# ---- for everyone to see; fires AUTOMATICALLY at zero — and if the target
+# ---- broke the reticle or LOS it fires anyway and MISSES. The zoom charge
+# ---- view is the game's ONE approved camera exception) ----
+var sniper_damage := 150.0               # obliterates — a full health pool, the game's biggest number
+var sniper_range := 300.0                # aim-line reach, same as the gun
+var sniper_charge_s := 3.0               # the 3-2-1
+var sniper_charge_speed_scale := 0.4     # movement while charging (§2.5: full speed too safe, frozen a death sentence)
+var sniper_hold_cone_deg := 10.0         # the target must stay this close to the facing or the shot misses
+var sniper_zoom_fov := 30.0              # the zoomed forward view (normal cam 75)
+var sniper_cam_blend_s := 0.2            # camera transition — fast but visibly HAPPENING to you (§2.5)
+var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
+var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
+
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----
 var swipe_engage_range := 12.0           # a closing saucer starts its dive-under this far out (anticipation — user retune: the 3u bump-trigger read as a collision)

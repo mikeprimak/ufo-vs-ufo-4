@@ -2,7 +2,25 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 2) — STEP 4.2 BUILT + FIRST PLAYTEST RETUNE APPLIED (verdict pending)
+## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 3) — STEP 4.3 SNIPER LASER BUILT (verdict pending, stacked on 4.2)
+
+**The sniper laser is in** (WEAPONS_SPEC §2.5; `sniper_laser.gd` on both saucer scenes, item id `sniper`, ONE round per grant — jeeps now cycle all FIVE offensive items):
+
+- **Tap RB** (with `RB SNIPE 1`) → the assist mark is captured as THE target, the camera does the game's ONE approved exception — 0.2s blend to a true zoomed forward view (FOV 30, zero lag, level horizon; crosshair self-centres because the camera sits on the aim line) — a big **3-2-1** counts down centre-screen, movement drops to 40%, aim rate to 50%. **Tap again to cancel — weapon retained** (round consumed on FIRE only).
+- **The telegraph is mandatory and honest:** a thin red beam TRACKS the target the whole charge, visible to everyone, brightening over the last second; when the victim breaks LOS it visibly splashes on the cover. At zero it **fires automatically**: target still inside the 10° hold cone with LOS → **obliterated (150)**; otherwise it fires along the facing and **misses** (a bystander in that line is honestly hit). A shield absorbs the execution AND pops (missile-class rule).
+- **Rivals snipe too:** on a clear shot in a duel they start the 3-2-1 — same 40% slow, no ram lunges mid-charge. The beam painting YOU for three seconds is the warning: break LOS behind a mesa or rush the slowed sniper and punish.
+- **Camera architecture (DECISIONS):** the zoom is an OVERLAY blend on the normal chase math, not a mode — fire/cancel/death all restore through the same 0.2s lerp; the camera can never be stuck zoomed.
+- **Verified:** throwaway harness (deleted) 13/13 — hold-to-zero obliterates/consumes, cancel retains, cover-at-zero fires-and-misses (round still spent), shield absorb+pop, mid-charge slot replacement cancels. All 5 scenes exit 0, zero SCRIPT/engine ERROR; probe PASS (87 abductables).
+- Committed; tag `step-4.3-sniper` after your playtest verdict (with 4.2's tag). **NEXT: 4.4 defensive set** (speed boost, mine, cloak, chaff, decoy — shield already exists) → 4.5 distribution + balance.
+
+## How to playtest 4.3 (flat sandbox: tests/weapons4_test.tscn · full brawl: tests/arena_test.tscn)
+- **The SOUTH jeeps by your spawn carry the sniper.** Hoover one → `RB SNIPE 1`.
+- **The zoom moment:** tap RB — the camera should LURCH forward into the scope over ~0.2s (fast but *felt*), the world narrows to FOV 30, 3-2-1 appears, and you're crawling at 40%. Tap again — everything eases back, round kept. Does the transition read as *happening to you* (§2.5's teach-itself goal)?
+- **The execution:** paint a rival at range on open ground and hold the nose on it — at zero it should vaporize (150). The aim friction plus the 50% zoom aim rate should make holding the cone tense but doable. Dials: `sniper_hold_cone_deg`, `sniper_zoom_turn_scale`, `sniper_charge_s`.
+- **The counter (the whole point):** charge at a rival near a mesa — if it slips behind cover you should SEE your telegraph splash on the rock, and at zero the shot fires anyway and misses. Cover must beat the sniper every time.
+- **Being sniped:** let an armed rival catch you in the open — a thin red beam locks onto you and brightens for 3 seconds. Is it readable enough to react (break LOS or rush the slowed sniper)? That warning IS the weapon's fairness.
+- **The blindness cost:** while zoomed you can't see the other four saucers. Getting jumped mid-charge is intended — does it feel tense or just cheap?
+- **The question worth answering:** is the tap → zoom → 3-2-1 → obliterate arc the game's best 4 seconds — and does one round per jeep make it an event rather than a routine?
 
 **Phase 4 is underway.** 4.1 (homing missile + machine gun) was already proven as slot items in the 3.3 stack — no separate build needed. 4.2 (radial blast + drone swarm) is built for player AND every rival, and the **first playtest feedback is already in** (drone rework + blast punch-up below — WEAPONS_SPEC §2.3 amended in place, DECISIONS has the block):
 

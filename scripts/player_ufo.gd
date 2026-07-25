@@ -39,6 +39,7 @@ var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted
 @onready var _col: CollisionShape3D = $CollisionShape3D
 @onready var _hp_label: Label = $AimSystem/UI/HealthLabel
 @onready var _shield: Node = get_node_or_null("ShieldItem")
+@onready var _sniper: Node = get_node_or_null("SniperLaser")
 
 
 func _ready() -> void:
@@ -123,6 +124,10 @@ func _physics_process(delta: float) -> void:
 	var desired: Vector3 = Basis(Vector3.UP, rotation.y) \
 			* Vector3(_move_input.x * Tuning.strafe_speed,
 					0.0, _move_input.y * Tuning.max_move_speed)
+	if _sniper and _sniper.is_charging():
+		# sniper charge (4.3, §2.5): slowed, not frozen — full speed is too
+		# safe, a dead stop is a death sentence in a five-way fight
+		desired *= Tuning.sniper_charge_speed_scale
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -193,6 +198,10 @@ func _apply_steering(delta: float) -> void:
 		if to_t.length() > 0.01 and fwd.normalized().angle_to(to_t.normalized()) \
 				< deg_to_rad(Tuning.aim_friction_angle_deg):
 			assist = 1.0 - Tuning.aim_friction
+	# zoomed sniper charge (4.3): the narrow FOV multiplies apparent turn
+	# speed, so the raw rate comes down with it — fine aim under the 3-2-1
+	if _sniper and _sniper.is_charging():
+		assist *= Tuning.sniper_zoom_turn_scale
 	# settle-lerp on the turn RATE (donor trick): the turn eases up to speed
 	# and eases to rest — smooth, controllable, no snap
 	var desired := steer * Tuning.turn_rate_deg * Tuning.aim_sensitivity * assist
