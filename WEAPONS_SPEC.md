@@ -36,13 +36,13 @@ Five weapons, each with a distinct skill demand.
 **Skill demand:** positioning, aggression.
 
 - Releases **four mini-UFOs** that are visually **scaled-down copies of the player's own saucer**, retaining the player's emissive identity colour.
-- Drones **follow the player** — they do not fly off or hold position. Damage travels with you, so bringing them to bear requires closing distance.
+- Drones **follow the player** — they do not fly off or hold position. Damage travels with you, so bringing them to bear requires closing distance. **[AMENDED 2026-07-24, playtest]** They are deliberately **chaotic** — released from the hull's underside **one by one**, each buzzing its own random path around the player; no coordinated formation.
 - They fire **simple lasers** at nearby enemy saucers. They do not use any other weapon.
-- **Very low HP.** Destroyed by weapon fire OR by **ramming** — an enemy saucer making contact destroys a drone. This gives high-durability saucers a natural counter without needing a special ability.
+- **[AMENDED 2026-07-24, playtest] Extremely fragile — one and done.** A drone is destroyed by **one weapon hit** of any kind, by **one ram** (an enemy saucer making contact — free, the high-durability counter), or by **firing its own weapon 10 times** (the magazine is the lifespan). Every drone death **explodes**, in the same visual language as a wrecked saucer.
 
 **Entity budget controls (both required):**
 1. **Global cap of two.** Only two players in the arena may hold this weapon at once. While two players hold it, the drone swarm cannot be granted by any pickup. *Holding the item unfired counts against the cap* — simpler and more predictable than counting only active swarms.
-2. **Limited lifetime.** Drones expire after a set duration (~15s) so they cannot accumulate.
+2. ~~**Limited lifetime.** Drones expire after a set duration (~15s) so they cannot accumulate.~~ **[AMENDED 2026-07-24, playtest — no timed expiry.]** The accumulation bound is the **shot budget + one-hit fragility** above: a firing drone spends itself dry in ~9s of combat, an idle one is trivially removed, and neither can stack.
 
 *Rationale: 4 drones × 5 players = 20 additional firing entities. This is the most expensive weapon in the set on integrated graphics. Both controls are load-bearing.*
 

@@ -9,6 +9,7 @@ extends Node3D
 func _ready() -> void:
 	print("[weapons4_test] ready — WEST jeeps = RADIAL BLAST (%d charges: RB " % Tuning.item_radial_charges,
 			"shoves + damages every saucer within %du, LOS-gated). " % int(Tuning.radial_radius),
-			"EAST jeeps = DRONE SWARM (RB releases %d mini-yous for %ds; " % [Tuning.drone_count, int(Tuning.drone_lifetime)],
-			"they follow and lase; shoot or RAM enemy drones to kill them). ",
+			"EAST jeeps = DRONE SWARM (RB releases %d mini-yous one by one; " % Tuning.drone_count,
+			"they buzz around you and lase; each dies to 1 hit, 1 ram, or its ",
+			"own %d-shot magazine — always with a bang). " % Tuning.drone_shot_budget,
 			"Global drone cap %d — the third swarm grab yields a machine gun." % Tuning.drone_cap)

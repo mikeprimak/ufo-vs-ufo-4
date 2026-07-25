@@ -1,21 +1,24 @@
 extends Node
-## Drone swarm (4.2 — WEAPONS_SPEC §2.3): RB releases four mini-copies of the
-## owner's saucer that FOLLOW it — damage travels with you, so bringing the
-## swarm to bear means closing distance. Drones lase nearby enemies and die to
-## fire or a ram (drone.gd). One script serves player and rival: in the
-## "player" group RB deploys (input buffered in _process); the rival brain
-## calls deploy() after paying the slot itself.
+## Drone swarm (4.2 — WEAPONS_SPEC §2.3, 2026-07-24 playtest retune): RB
+## releases drone_count mini-copies of the owner's saucer ONE BY ONE out of
+## the hull's underside (drone_release_interval apart). They buzz around the
+## owner chaotically and fight until spent — each drone dies to one hit, one
+## ram, or its own empty magazine (drone.gd); there is NO swarm lifetime
+## anymore (user ruling — the shot budget bounds the entities instead).
+## One script serves player and rival: in the "player" group RB deploys
+## (input buffered in _process); the rival brain calls deploy() after paying
+## the slot itself.
 ##
-## Entity budgets (§2.3, BOTH load-bearing on integrated graphics): the
-## ~15s lifetime lives here; the global owner cap of two is enforced at the
-## beam's grant routing (tractor_beam.gd + GameState.drone_owners) — holding
-## the item unfired counts, so has_live() below is half of that census.
+## The global owner cap of two (§2.3) is enforced at the beam's grant routing
+## (tractor_beam.gd + GameState.drone_owners) — holding the item unfired
+## counts, and has_live() below is the flying half of that census.
 
 const DRONE_SCENE := preload("res://scenes/weapons/drone.tscn")
+const RELEASE_DROP := 1.5     # drones emerge this far below the hull
 
 var _queued := false
-var _life := 0.0
-var _spin := 0.0
+var _release_left := 0        # drones still waiting to exit the hull
+var _release_cd := 0.0
 var _drones: Array[Node3D] = []
 
 @onready var body: CharacterBody3D = get_parent()
@@ -43,38 +46,35 @@ func _physics_process(delta: float) -> void:
 		_slots.consume_offensive()
 		deploy()
 
-	if not has_live():
+	if _release_left <= 0:
 		return
-	_life -= delta
-	if _life <= 0.0 or body.is_wrecked():
-		# lifetime expiry (§2.3) — and a wrecked owner takes its swarm with it
-		# (a leaderless formation orbiting a crash site reads as a bug)
-		for d in _drones:
-			if d.active:
-				d.expire()
+	if body.is_wrecked():
+		_release_left = 0  # the hull that was releasing them is gone
 		return
-	_spin += deg_to_rad(Tuning.drone_orbit_deg) * delta
-	for i in _drones.size():
-		if not _drones[i].active:
-			continue
-		var ang := _spin + TAU * float(i) / float(_drones.size())
-		var point := body.global_position + Vector3(
-				cos(ang) * Tuning.drone_orbit_radius,
-				Tuning.drone_hover_lift,
-				sin(ang) * Tuning.drone_orbit_radius)
-		_drones[i].fly_toward(point, delta)
-
-
-## Release the swarm (the slot was already paid). Re-deploying while drones
-## still fly refreshes the formation: dead drones return, the clock resets.
-func deploy() -> void:
-	_life = Tuning.drone_lifetime
+	_release_cd -= delta
+	if _release_cd > 0.0:
+		return
+	_release_cd = Tuning.drone_release_interval
 	for d in _drones:
-		d.activate(body.global_position)
+		if not d.active:
+			d.activate(body.global_position + Vector3.DOWN * RELEASE_DROP)
+			break
+	_release_left -= 1
 
 
-## The cap census (GameState.drone_owners) and the rival's "am I armed" check.
+## Start the staggered release (the slot was already paid). Re-deploying
+## while drones still fly just tops the swarm back up — active drones keep
+## their magazines; only hull slots with a dead drone re-release.
+func deploy() -> void:
+	_release_left = Tuning.drone_count
+	_release_cd = 0.0
+
+
+## The cap census (GameState.drone_owners) and the rival's "am I armed"
+## check — a swarm still exiting the hull counts.
 func has_live() -> bool:
+	if _release_left > 0:
+		return true
 	for d in _drones:
 		if d.active:
 			return true

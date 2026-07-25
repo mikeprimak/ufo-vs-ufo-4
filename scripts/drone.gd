@@ -1,11 +1,13 @@
 extends Area3D
-## One swarm drone (4.2 — WEAPONS_SPEC §2.3): a scaled-down COPY of its
-## owner's saucer (the owner's Visual is duplicated at first activation, so the
-## identity colour comes for free) that follows the swarm's formation point,
-## fires simple hitscan lasers at nearby enemy saucers, and dies to almost
-## anything: very low HP (in "targets" while active, so guns/missiles/assist
-## all treat it as a real target — the machine gun's anti-drone role), OR an
-## enemy saucer making contact (the ram counter — free, no damage either way).
+## One swarm drone (4.2 — WEAPONS_SPEC §2.3, 2026-07-24 playtest retune): a
+## small COPY of its owner's saucer (the owner's Visual duplicated at
+## drone_scale, so the identity colour comes for free) that BUZZES around the
+## owner chaotically — each drone re-rolls its own random offset point on its
+## own clock; there is no formation. It fires simple hitscan lasers at nearby
+## enemy saucers and it is FRAGILE, three ways (user ruling — no lifetime):
+##   ONE weapon hit · ONE enemy-saucer contact (the ram counter, free) ·
+##   its own empty magazine (drone_shot_budget lasers, then it's spent).
+## Every death EXPLODES, same burst language as a wrecked saucer.
 ##
 ## An Area3D on purpose: tracer/missile rays hit areas (collide_with_areas),
 ## but move_and_slide ignores them — a drone can be shot but never acts as a
@@ -13,19 +15,20 @@ extends Area3D
 ## Owned/recycled by drone_swarm.gd — never freed at runtime.
 
 const BEAM_TIME := 0.12       # s the laser flash lives
-const SPAWN_JITTER := 1.0     # u of scatter at deploy so four drones don't stack
 
 var active := false
 var owner_body: CharacterBody3D = null   # friendly fire: the owner can never hurt its own drones
 
-var _hp := 0.0
+var _shots_left := 0
 var _laser_cd := 0.0
 var _beam_t := 0.0
+var _offset := Vector3.ZERO   # current buzz point, relative to the owner
+var _wander_cd := 0.0         # counts down to the next offset re-roll
 
 var _visual: Node3D = null
 var _beam: MeshInstance3D
 var _beam_mat: StandardMaterial3D
-var _puff: CPUParticles3D
+var _burst: CPUParticles3D
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 
@@ -46,25 +49,26 @@ func _ready() -> void:
 	_beam.visible = false
 	add_child(_beam)
 
-	var puff_mesh := BoxMesh.new()
-	puff_mesh.size = Vector3(0.15, 0.15, 0.15)
-	var puff_mat := StandardMaterial3D.new()
-	puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff_mat.albedo_color = Color(0.9, 0.9, 0.95)
-	puff_mesh.material = puff_mat
-	_puff = CPUParticles3D.new()
-	_puff.emitting = false
-	_puff.one_shot = true
-	_puff.explosiveness = 1.0
-	_puff.amount = 10
-	_puff.lifetime = 0.3
-	_puff.spread = 180.0
-	_puff.initial_velocity_min = 4.0
-	_puff.initial_velocity_max = 10.0
-	_puff.gravity = Vector3.ZERO
-	_puff.mesh = puff_mesh
-	_puff.top_level = true
-	add_child(_puff)
+	# death burst — the saucer wreck's explosion language, scaled down
+	var burst_mesh := BoxMesh.new()
+	burst_mesh.size = Vector3(0.25, 0.25, 0.25)
+	var burst_mat := StandardMaterial3D.new()
+	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	burst_mat.albedo_color = Color(1.0, 0.6, 0.2)
+	burst_mesh.material = burst_mat
+	_burst = CPUParticles3D.new()
+	_burst.emitting = false
+	_burst.one_shot = true
+	_burst.explosiveness = 1.0
+	_burst.amount = 24
+	_burst.lifetime = 0.6
+	_burst.spread = 180.0
+	_burst.initial_velocity_min = 8.0
+	_burst.initial_velocity_max = 20.0
+	_burst.gravity = Vector3.ZERO
+	_burst.mesh = burst_mesh
+	_burst.top_level = true
+	add_child(_burst)
 
 
 func setup(body: CharacterBody3D) -> void:
@@ -74,12 +78,10 @@ func setup(body: CharacterBody3D) -> void:
 func activate(at: Vector3) -> void:
 	if _visual == null:
 		_build_visual()
-	if not active:
-		global_position = at + Vector3(
-				randf_range(-SPAWN_JITTER, SPAWN_JITTER), 0.0,
-				randf_range(-SPAWN_JITTER, SPAWN_JITTER))
-	_hp = Tuning.drone_health
-	_laser_cd = randf_range(0.0, Tuning.drone_laser_interval)  # desync the volley
+	global_position = at
+	_shots_left = Tuning.drone_shot_budget
+	_laser_cd = randf_range(0.3, Tuning.drone_laser_interval)  # desync the volley
+	_roll_wander()
 	active = true
 	visible = true
 	_shape.set_deferred("disabled", false)
@@ -87,19 +89,11 @@ func activate(at: Vector3) -> void:
 	set_physics_process(true)
 
 
-## Quiet end (lifetime expiry / owner wreck): no puff — they just blink out.
-func expire() -> void:
-	_deactivate()
-
-
-## Violent end (shot down / rammed): the puff marks the kill.
+## Every drone death is loud (user ruling): the wreck burst plays whether it
+## was shot, rammed, spent its magazine, or lost its owner.
 func die() -> void:
-	_puff.global_position = global_position
-	_puff.restart()
-	_deactivate()
-
-
-func _deactivate() -> void:
+	_burst.global_position = global_position
+	_burst.restart()
 	active = false
 	visible = false
 	_beam.visible = false
@@ -108,30 +102,34 @@ func _deactivate() -> void:
 	set_physics_process(false)
 
 
-## Swarm interface: chase the formation point, exponential so the drones trail
-## the owner's motion instead of riding it rigidly.
-func fly_toward(point: Vector3, delta: float) -> void:
-	global_position = global_position.lerp(
-			point, 1.0 - exp(-Tuning.drone_follow_lerp * delta))
-	if is_instance_valid(owner_body):
-		rotation.y = owner_body.rotation.y  # the copy flies in formation, same heading
-
-
-## Weapons contract (shared with every "targets" member). The owner's own fire
-## never hurts its drones — attacker-checked, so stray magnetized shots pass.
-func take_hit(damage: float, attacker: Node = null) -> void:
+## Weapons contract (shared with every "targets" member): ONE hit from anyone
+## but the owner destroys the drone — no HP pool (user ruling).
+func take_hit(_damage: float, attacker: Node = null) -> void:
 	if not active or attacker == owner_body:
 		return
-	_hp -= damage
-	if _hp <= 0.0:
-		die()
+	die()
 
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(owner_body) \
+			or (owner_body.has_method("is_wrecked") and owner_body.is_wrecked()):
+		die()  # the swarm dies with its owner — no leaderless formations
+		return
+
 	if _beam_t > 0.0:
 		_beam_t = maxf(_beam_t - delta, 0.0)
 		_beam_mat.albedo_color.a = 0.85 * (_beam_t / BEAM_TIME)
 		_beam.visible = _beam_t > 0.0
+
+	# chaotic buzz (user retune — no coordinated circling): chase a private
+	# offset point around the owner, re-rolled on this drone's own clock
+	_wander_cd -= delta
+	if _wander_cd <= 0.0:
+		_roll_wander()
+	var point := owner_body.global_position + _offset
+	global_position = global_position.lerp(
+			point, 1.0 - exp(-Tuning.drone_follow_lerp * delta))
+	rotation.y = owner_body.rotation.y
 
 	# the ram counter (§2.3): any enemy saucer making contact destroys the
 	# drone — free, no damage dealt, no damage taken. Distance check, not
@@ -152,9 +150,20 @@ func _physics_process(delta: float) -> void:
 		_try_laser()
 
 
+func _roll_wander() -> void:
+	var ang := randf() * TAU
+	var r := Tuning.drone_wander_radius * randf_range(0.3, 1.0)
+	_offset = Vector3(cos(ang) * r,
+			Tuning.drone_hover_lift + randf_range(-1.5, 1.5),
+			sin(ang) * r)
+	_wander_cd = Tuning.drone_wander_interval * randf_range(0.5, 1.5)
+
+
 ## Simple laser (§2.3): nearest enemy saucer in range, LOS-gated (§1 — cover
 ## defeats drones too), hitscan. A shielded target deflects it away (the
-## bubble flashes, no damage) — drones never pop shields.
+## bubble flashes, no damage) — drones never pop shields. Each shot spends
+## the magazine; the last one detonates the drone (user ruling — the shot
+## budget is the drone's lifetime now).
 func _try_laser() -> void:
 	var target := _nearest_enemy()
 	if target == null:
@@ -166,11 +175,13 @@ func _try_laser() -> void:
 		return  # something between us — no shot through cover (or through the owner)
 	var hit_pos: Vector3 = hit.position if not hit.is_empty() else target.global_position
 	_flash_beam(hit_pos)
-	if target.has_method("bullet_deflect") \
-			and target.bullet_deflect(hit_pos, global_position) != Vector3.ZERO:
-		return  # shield ate it
-	if target.has_method("take_hit"):
+	if not (target.has_method("bullet_deflect")
+			and target.bullet_deflect(hit_pos, global_position) != Vector3.ZERO) \
+			and target.has_method("take_hit"):
 		target.take_hit(Tuning.drone_laser_damage, owner_body)  # kill credit → the owner
+	_shots_left -= 1
+	if _shots_left <= 0:
+		die()
 
 
 func _nearest_enemy() -> Node3D:
@@ -217,5 +228,5 @@ func _build_visual() -> void:
 		mesh.height = 0.5
 		fallback.mesh = mesh
 		_visual = fallback
-	_visual.scale = Vector3.ONE * 0.35
+	_visual.scale = Vector3.ONE * Tuning.drone_scale
 	add_child(_visual)

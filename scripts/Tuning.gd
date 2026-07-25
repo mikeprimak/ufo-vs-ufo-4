@@ -102,23 +102,26 @@ var item_missile_rounds := 3             # missile grant — scarce on purpose (
 # ---- skill is WHEN. LOS-gated per target: a wall between you blocks it) ----
 var radial_radius := 16.0                # blast reach, units — inside a duel orbit (14u), so it answers a pressing attacker
 var radial_damage := 30.0                # per saucer caught — a missile-class hit
-var radial_knockback := 26.0             # outward shove, u/s — the escape half of the weapon
+var radial_knockback := 40.0             # outward shove, u/s — a STRONG push (user retune: was 26), the escape half of the weapon
 var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
 var item_radial_charges := 2             # per military-vehicle grant
 
-# ---- Drone swarm (4.2 — WEAPONS_SPEC §2.3: four mini-copies of the OWNER's
-# ---- saucer that follow it, lase nearby enemies, and die to fire OR a ram.
-# ---- The most expensive weapon on integrated graphics — BOTH entity budgets
-# ---- (global holder cap + lifetime) are load-bearing, spec's words) ----
+# ---- Drone swarm (4.2 — WEAPONS_SPEC §2.3: mini-copies of the OWNER's
+# ---- saucer that buzz around it chaotically, lase nearby enemies, and die
+# ---- to ONE hit, ONE ram, or their own empty magazine (2026-07-24 user
+# ---- retune: the ~15s lifetime is DEAD — the shot budget bounds them now).
+# ---- Still the most expensive weapon on integrated graphics — the global
+# ---- holder cap + the shot budget are the two entity controls) ----
 var item_drone_charges := 1              # one deploy per grant
 var drone_count := 4                     # per swarm (§2.3)
 var drone_cap := 2                       # GLOBAL owner cap: holding unfired OR flying a live swarm counts; at cap the vehicle yields its machine gun instead
-var drone_lifetime := 15.0               # s from deploy to expiry (§2.3 ~15s)
-var drone_health := 6.0                  # very low — three gun tracers; one anything-else
-var drone_orbit_radius := 4.0            # formation ring around the owner
-var drone_orbit_deg := 40.0              # °/s lazy formation spin
-var drone_hover_lift := 2.0              # drones ride above the owner's hover plane — its own fire passes under them
-var drone_follow_lerp := 4.0             # /s exponential chase of the formation point — they trail, not teleport
+var drone_scale := 0.22                  # of the owner's Visual (user retune: was 0.35 — smaller)
+var drone_shot_budget := 10              # lasers per drone — the 10th shot is its last (replaces the lifetime)
+var drone_release_interval := 0.3        # s between drones leaving the hull — they come out the bottom ONE BY ONE
+var drone_wander_radius := 5.0           # max buzz distance from the owner — chaotic, not a formation
+var drone_wander_interval := 1.2         # ~s between each drone re-rolling its buzz point (±50%)
+var drone_hover_lift := 2.0              # center of the height jitter above the owner's plane — its own fire passes under
+var drone_follow_lerp := 4.0             # /s exponential chase of the buzz point — they trail, not teleport
 var drone_laser_range := 30.0            # u — must bring the swarm to bear (damage travels with you)
 var drone_laser_damage := 2.0            # per beam, chip-tier
 var drone_laser_interval := 0.9          # s per drone between shots (desynced)
