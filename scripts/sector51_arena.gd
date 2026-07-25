@@ -28,6 +28,29 @@ const LIVESTOCK_SCENE := preload("res://scenes/ground/livestock.tscn")
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const REGEN_SCRIPT := preload("res://scripts/district_regen.gd")
 
+# 4.5 DISTRIBUTION TABLE (WEAPONS_SPEC §5) — per-district item CYCLES, a BIAS
+# on top of the abundance layout (2026-07-24 ruling): every district keeps its
+# full slot count and everywhere still has weapons + health; only the KIND of
+# loot shifts with the terrain. Long sightlines get the sniper (its identity
+# weapon); the maze gets close/area gear and NO sniper (near-useless there —
+# correct and intentional, §5); the wash's chase lanes get pursuit weapons +
+# boost/mine; the facility mixes everything; the crater carries the best of
+# both slots — max risk, best loot.
+const DISTRICT_MIL := {
+	"crater": ["missile", "sniper", "drone_swarm", "radial"],
+	"test_range": ["sniper", "missile", "machine_gun"],
+	"mesa_maze": ["radial", "drone_swarm", "machine_gun"],
+	"dry_wash": ["machine_gun", "missile", "radial", "drone_swarm"],
+	"facility": ["machine_gun", "missile", "radial", "drone_swarm", "sniper"],
+}
+const DISTRICT_CIV := {
+	"crater": ["shield", "cloak", "decoy", "chaff", "boost"],
+	"test_range": ["chaff", "shield", "decoy", "boost"],
+	"mesa_maze": ["cloak", "mine", "decoy", "shield"],
+	"dry_wash": ["boost", "mine", "chaff", "decoy"],
+	"facility": ["shield", "boost", "mine", "cloak", "chaff", "decoy"],
+}
+
 # ---- Terrain field (north = -Z; all in world units) ----
 const CELL := 4.0                 # heightfield cell — low-detail on purpose (PERFORMANCE.md)
 const HALF := 340.0               # mesh half-extent; play area is Tuning.arena_radius (220)
@@ -516,11 +539,10 @@ func _build_outskirts() -> void:
 ## short interval → the replacement walks/drives in from ~30u out, never pops.
 func _populate_abductables() -> void:
 	var slots: Array[Dictionary] = []
-	# the full Phase-4 cycles — jeeps hand out all five offensive items, vans
-	# all six defensive; per-district weapon character (WEAPONS_SPEC §5) is
-	# the 4.5 distribution pass
-	var mil_items := ["missile", "machine_gun", "radial", "drone_swarm", "sniper"]
-	var civ_items := ["shield", "boost", "mine", "cloak", "chaff", "decoy"]
+	# per-district cycle cursors + a tally for the build log (4.5, §5)
+	var mil_idx := {}
+	var civ_idx := {}
+	var tally := {}
 	var pts: Array[Vector2] = []
 	for ring in [[45.0, 8], [90.0, 12], [135.0, 16], [180.0, 18]]:
 		var r: float = ring[0]
@@ -543,15 +565,24 @@ func _populate_abductables() -> void:
 				Tuning.regen_human_s, Tuning.human_walk_speed))
 		# ...plus a cycled partner a few strides away: jeep / van / cow
 		var off := Vector2(_rng.randf_range(4.0, 8.0), 0).rotated(_rng.randf() * TAU)
+		var d := district_at(p)
 		match k % 3:
 			0:
+				var mil: Array = DISTRICT_MIL[d]
+				var mi: int = mil_idx.get(d, 0)
+				mil_idx[d] = mi + 1
+				var mitem: String = mil[mi % mil.size()]
 				slots.append(_slot(MILITARY_SCENE, p + off, _entry_for(p),
-						Tuning.regen_military_s, Tuning.vehicle_drive_speed,
-						mil_items[(k / 3) % mil_items.size()]))
+						Tuning.regen_military_s, Tuning.vehicle_drive_speed, mitem))
+				_tally(tally, d, mitem)
 			1:
+				var civ: Array = DISTRICT_CIV[d]
+				var ci: int = civ_idx.get(d, 0)
+				civ_idx[d] = ci + 1
+				var citem: String = civ[ci % civ.size()]
 				slots.append(_slot(CIVILIAN_SCENE, p + off, _entry_for(p),
-						Tuning.regen_civilian_s, Tuning.vehicle_drive_speed,
-						civ_items[(k / 3) % civ_items.size()]))
+						Tuning.regen_civilian_s, Tuning.vehicle_drive_speed, citem))
+				_tally(tally, d, citem)
 			2:
 				slots.append(_slot(LIVESTOCK_SCENE, p + off, _entry_for(p),
 						Tuning.regen_livestock_s, Tuning.livestock_walk_speed))
@@ -562,6 +593,25 @@ func _populate_abductables() -> void:
 	regen.slots = slots
 	add_child(regen)
 	print("[sector51] abundance economy: %d slots at %d points" % [slots.size(), pts.size()])
+	print("[sector51] §5 distribution: %s" % str(tally))
+
+
+## Which district a ground point belongs to (4.5 — the §5 table's key).
+## STATIC so the population probe can audit the same geography. The crater is
+## the inner bowl; outside it the compass quadrant decides: -Z north maze,
+## +X east range, +Z south wash, -X west facility.
+static func district_at(p: Vector2) -> String:
+	if p.length() < 65.0:
+		return "crater"
+	if absf(p.x) >= absf(p.y):
+		return "test_range" if p.x > 0.0 else "facility"
+	return "mesa_maze" if p.y < 0.0 else "dry_wash"
+
+
+static func _tally(tally: Dictionary, district: String, item: String) -> void:
+	if not tally.has(district):
+		tally[district] = {}
+	tally[district][item] = tally[district].get(item, 0) + 1
 
 
 ## Entry route for a regen walk-in: ~30u further out along the radial (or down

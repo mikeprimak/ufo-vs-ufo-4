@@ -2,7 +2,21 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 4) — STEP 4.4 DEFENSIVE SET BUILT (verdict pending; 4.2/4.3 stacked below)
+## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 5) — STEP 4.5 DISTRIBUTION TABLE BUILT → PHASE 4 CODE-COMPLETE (all verdicts pending; 4.2/4.3/4.4 stacked below)
+
+**The WEAPONS_SPEC §5 district table is live — and with it Phase 4 is code-complete** (every §2 weapon, every §3 item, distributed by terrain). Implemented as **bias on top of abundance** (the ruling stands — same slot layout, same counts, only the KIND shifts):
+
+- **Per-district item cycles** (`DISTRICT_MIL`/`DISTRICT_CIV` in the arena builder, classifier = crater inner 65u then compass quadrants): **Test Range** = sniper · missile · mg / chaff · shield · decoy · boost · **Mesa Maze** = radial · drones · mg, **ZERO snipers** (§5: near-useless there, correct and intentional) / cloak · mine · decoy · shield · **Dry Wash** = chase gear / boost · **mine** · chaff · decoy · **Facility** = everything, even · **Crater** = missile · sniper · drones · radial / the premium defensives. Spec §5 table filled in-place; open #6 resolved.
+- **The population probe audits it every run now** (same charter as the stock check — a wrong-loot arena runs fine and no grep sees it): no maze snipers · snipers at the range · both slot types in EVERY district · ≥4 offensive + ≥5 defensive ids map-wide. First run PASS: maze 0 / range 2 snipers, all 5 + all 6 ids, every district stocked both.
+- **The "balance" half of 4.5 is deliberately deferred to your batch playtest** — every damage/duration number is a first guess until the 4.2–4.5 stack gets played; tuning without that data is noise. The playtest checklists below (4.2, 4.3, 4.4, and this) are the batch.
+- **Verified:** probe PASS + arena/weapons4/rival scenes exit 0, zero SCRIPT/engine ERROR.
+- Committed; tag `step-4.5-distribution` after your verdict — **that closes PHASE 4 → next is PHASE 5 (five-saucer roster, stats only: beam radius/strength, speed, accel, turn, durability, size — Classic / Mothership / Scout + two more, your call).**
+
+## How to playtest 4.5 (full brawl: tests/arena_test.tscn)
+- **Fly the compass and read the loot:** east (Test Range) jeeps should hand you `RB SNIPE` reliably — long open ground where it earns its risk. North maze jeeps: blast/drones/mg only — try holding the maze with a radial blast around corners. South wash vans: boost and MINES for the chase lanes. Crater: the good stuff, contested.
+- **Does terrain + weapon click?** Sniping ACROSS the range at someone threading the maze mouth; mining a wash pinch mid-chase; drones in the tight maze slots. The §5 bet is that place implies playstyle — does it?
+- **Abundance check (the ruling must survive the bias):** wherever you are, something useful is still always in sight — if any district ever feels DRY (not just differently-flavored), that's a bug against the ruling, not a tuning knob.
+- **The question worth answering:** does knowing "sniper lives east, mines live south" start steering WHERE you fly — the distribution table doing design work?
 
 **The full WEAPONS_SPEC §3 defensive roster is live** — five new LB items beside the shield, for player AND rivals; vans now cycle all six. One `activate()` contract behind `item_slots.DEFENSIVE_NODES` / the rival's `_deploy_defensive`:
 

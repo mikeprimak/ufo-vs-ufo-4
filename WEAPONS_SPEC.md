@@ -168,7 +168,17 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 | **Facility** (west) | Mixed, man-made, only interior | Mixed. |
 | **Crater** (centre) | Best loot, maximum risk | Highest-value drops. |
 
-*Open: full distribution table pending arena build-out.*
+**[RESOLVED 2026-07-24, built at 4.5]** The concrete table, implemented as per-district item CYCLES in the arena builder (`sector51_arena.gd DISTRICT_MIL/DISTRICT_CIV`) — a **bias on top of the abundance layout** (the 2026-07-24 abundance ruling stands: every district keeps its full slot count and always stocks both slot types; only the KIND of loot shifts):
+
+| District | Offensive cycle (jeeps) | Defensive cycle (vans) |
+|---|---|---|
+| Test Range | sniper · missile · machine gun | chaff · shield · decoy · boost |
+| Mesa Maze | radial · drones · machine gun (**no sniper**) | cloak · mine · decoy · shield |
+| Dry Wash | machine gun · missile · radial · drones | boost · mine · chaff · decoy |
+| Facility | all five, even | all six, even |
+| Crater | missile · sniper · drones · radial | shield · cloak · decoy · chaff · boost |
+
+*The population probe (`tests/population_probe.tscn`) audits this every run: no maze snipers, snipers at the range, both slot types in every district, full id coverage map-wide.*
 
 ---
 
@@ -192,5 +202,5 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 3. **Anti-camping.** With the lob cut, no weapon currently punishes a player hiding behind cover. May need a different solution.
 4. **Sniper camera** — true zoom is specified, but interaction with the chase camera's facing-lag and level horizon (`AIMING_SPEC.md`) needs resolving in-engine.
 5. **Swipe edge cases** — behaviour when two mid-abduction saucers collide is defined (normal collision), but simultaneous multi-saucer overlap is not.
-6. **Full district distribution table.**
+6. ~~**Full district distribution table.**~~ **[RESOLVED 2026-07-24: built at 4.5 — see §5.]**
 7. **Damage and duration values** — all tuning values in this document are placeholders.
