@@ -107,6 +107,8 @@ Abducting a military vehicle replaces the current offensive weapon. Abducting a 
 
 ## 8. DISTRIBUTION — risk/reward geography
 
+> **[AMENDED 2026-07-24, user playtest ruling — ABUNDANCE]** This section is **superseded**: district-divided loot played wrong. Pickups are spread **evenly across the whole arena** and kept **plentiful** — every area has a few of each category, and using one should leave another in sight. District *bias* may return later only as flavor on top of abundance, never as scarcity.
+
 **Governing rule: the more exposed the position, the better the loot.**
 
 Because yields are tied to object type, and object types are concentrated by district, **each district has an economic character**. "I need a weapon" and "I need to survive" send players to different parts of the map. This is the primary strategic value of the arena's geography.
@@ -124,6 +126,8 @@ Because yields are tied to object type, and object types are concentrated by dis
 ---
 
 ## 9. SCARCITY IS THE PRIMARY BALANCING LEVER
+
+> **[AMENDED 2026-07-24, user playtest ruling — ABUNDANCE]** Superseded with §8: err toward **plentiful**, not scarce. Weapons and health regenerate fast (~8–15s + a short walk-in) and are everywhere. Diegetic regeneration (§10) still applies — nothing pops.
 
 With full-speed capture and no tiers, acquisition is fast. **Object scarcity and regeneration rate are therefore the main tools for keeping the economy tense.**
 

@@ -113,19 +113,18 @@ var match_time := 180.0                  # s — the one end condition since 3.4
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
 var kill_credit_window := 4.0            # s your last aggressor keeps kill credit if the wall/terrain finishes you
 
-# ---- Diegetic regen (3.5 — ECONOMY_V2 §10: a consumed abductable's slot
-# ---- refills after its interval, and the replacement WALKS/DRIVES IN from a
-# ---- door / road / map edge — never pops. Slow on purpose: a stripped
-# ---- district stays thin long enough to push you elsewhere (§9). Intervals
-# ---- against the 180s match: military ≈ once per slot per match) ----
-var regen_human_s := 20.0                # humans walk out of buildings — the health drip
-var regen_livestock_s := 30.0            # cows wander in from the wash rim (plus a LONG amble to the spot)
-var regen_civilian_s := 60.0             # vans drive in — defensive items stay a find
-var regen_military_s := 90.0             # weapons are a prize (§9) — roughly one restock a match
-var regen_jitter := 0.4                  # ± fraction on every interval so districts never refill in a wave
-var human_walk_speed := 2.5              # u/s — entry travel is part of the regen cost
-var livestock_walk_speed := 2.2
-var vehicle_drive_speed := 9.0
+# ---- Diegetic regen (3.5 mechanism, ABUNDANCE retune 2026-07-24 — user
+# ---- playtest ruling: weapons and health PLENTIFUL, spread everywhere; "as
+# ---- soon as I use one, there's another". Replacements still WALK/DRIVE IN
+# ---- from ~30u out — never pop (§10 stands; §8/§9 scarcity superseded) ----
+var regen_human_s := 8.0                 # was 20 — the field stays topped up
+var regen_livestock_s := 12.0            # was 30
+var regen_civilian_s := 15.0             # was 60
+var regen_military_s := 15.0             # was 90 — weapons are everywhere now, by ruling
+var regen_jitter := 0.4                  # ± fraction on every interval so refills never come in a wave
+var human_walk_speed := 3.0              # u/s — quick entries keep the shelf stocked
+var livestock_walk_speed := 2.5
+var vehicle_drive_speed := 12.0
 
 # ---- Rival brawler AI (1.8, economy-aware since 3.6 — moderate skill,
 # ---- beatable, imperfect on purpose; 5 rivals + the player in arena_test) ----

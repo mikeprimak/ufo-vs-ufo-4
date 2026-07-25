@@ -2,7 +2,18 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 4) — STEP 3.6 FULL FIELD: 5 RIVALS + BRAWL AI BUILT — PHASE 3 CODE-COMPLETE, awaiting playtest verdict
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 5) — PHASE 3 CODE-COMPLETE + FIRST PLAYTEST FEEDBACK APPLIED
+
+**Two rounds of real-playtest fallout on top of the 3.6 build below:**
+1. **Empty-arena bug (user-caught):** district_regen's initial fill ran during scene setup and every add_child was silently rejected — deferred fill fixed it; smoke discipline now greps engine `^ERROR:` lines too, and `tests/population_probe.tscn` exists as a PERMANENT stock check.
+2. **ABUNDANCE RULING (user): "weapons and health should be plentiful… as soon as I use one, there's another; spread out so everywhere has a few."** The §8/§9 scarcity/district-division economy is dead (spec + CLAUDE.md amended): rings of paired slots across the whole map — a human at every point + a cycled jeep/van/cow beside it, **84 slots at 42 points** (mesa arcs rejected, killbox lane stocked, building footprints excluded). Regen slashed to human 8s / cow 12s / van 15s / military 15s, entries faster (walk 3.0 / amble 2.5 / drive 12). Everything still walks/drives in — never pops.
+
+**NOTE (workflow): steps 3.3–3.6 are built + headless-verified but NONE are playtest-approved yet** — the step tags are build-order markers only. Playtest checklists for each are stacked below; the abundance feel question comes first.
+
+## How to playtest the abundance retune (main scene tests/arena_test.tscn)
+- **Density feel:** fly any direction — within a few seconds you should SEE loot (blue figures, olive jeeps, white vans, cows). Use your gun dry mid-fight: is another jeep genuinely in reach? That was the ruling — dial `regen_*_s`, entry speeds, or the ring counts in `_populate_abductables` if it still runs dry.
+- **Too much?** If the field feels like a warehouse, first lever DOWN is intervals (not layout).
+- **Restock read:** eat something and hang around — its replacement walks/drives in from ~30u out within ~10-20s. Nothing should ever blink into place.
 
 **The full brawl** (ROADMAP 3.6 — the last Phase 3 step): SIX saucers in Sector 51, and every rival lives under the same economy you do:
 

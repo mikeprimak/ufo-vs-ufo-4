@@ -91,15 +91,16 @@
 | Death cost | slots + ammo KEPT · half the eaten abductees spill · relocated across the map | simplest ruling — respawning unarmed into a no-regen arena risked a stalemate; revisit at 3.5 |
 | Kill credit | killing blow's attacker; last aggressor within 4.0 s for wall/terrain deaths | tanks/shotgunners/suicides credit NOBODY (unregistered killers ignored) |
 
-## Diegetic regen + district economy (3.5 — ECONOMY_V2 §8/§9/§10)
+## Diegetic regen — ABUNDANCE economy (3.5 mechanism; 2026-07-24 USER RULING supersedes §8/§9 scarcity)
 | Value | Start | Notes |
 |---|---|---|
-| Model | one REGEN SLOT per abductable | eaten → interval (± 40% jitter) → the replacement ENTERS from its source and travels to the spot — never pops (§10); caps = authored slot counts (§9) |
-| Entry | humans walk out of buildings · livestock wanders in off the rim · vehicles drive in on roads/runway | abductable EN ROUTE — catching a vehicle on the road in is legitimate greed |
-| Intervals | human 20s (maze ×2) · livestock 30s · civilian 60s · military 90s | + travel time; vs the 180s match, military ≈ one restock per slot per match — weapons stay a prize |
-| Entry speeds | human 2.5 u/s · livestock 2.2 · vehicle 9.0 | the walk back is part of the scarcity (a stripped wash takes ~min to look alive again) |
-| Sector 51 population | test range 3 mil + 3 soldiers (bunker doors) · facility 1 mil + 2 civ + 5 scientists (barracks) · crater 1 + 1 + 8 investigators (the wreck) · wash 5 cows + 1 civ (south rim) · maze 3 wanderers (killbox lane) | humans moved OFF the retired global scatter-spawner into district slots — population is authored geography, uneven on purpose (§8) |
-| Walker pathing | straight lines down authored open routes | no nav — walkers are ambient props; occasional clip through seeded debris accepted at primitive stage |
+| Ruling | pickups PLENTIFUL + spread evenly — "as soon as I use one, there's another"; NO district division | user playtest call; ECONOMY §8/§9 amended in the spec; district flavor may return only as bias on top of abundance |
+| Model | one REGEN SLOT per abductable | eaten → interval (± 40% jitter) → the replacement ENTERS ~30u out and travels to the spot — never pops (§10 stands) |
+| Layout | rings (r 45/90/135/180) of PAIRED slots: a human at every point + a cycled jeep/van/cow beside it → **84 slots at 42 points** | mesa arc country rejected (killbox lane stocked instead); building footprints rejected (no invisible loot); seeded by the arena rng |
+| Intervals | human 8s · livestock 12s · civilian 15s · military 15s | were 20/30/60/90 — the field stays topped up |
+| Entry speeds | human 3.0 u/s · livestock 2.5 · vehicle 12.0 | quick entries; abductable EN ROUTE (catching a van on the drive in is legitimate greed) |
+| Walker pathing | straight radial lines (lane-aligned in the maze) | no nav — walkers are ambient props; occasional clip through seeded debris accepted at primitive stage |
+| Stock check | `tests/population_probe.tscn` | PERMANENT headless test: PASS only if arena_test holds ≥40 abductables with all three yield kinds (the 3.6 empty-arena class of bug is invisible to error greps) |
 
 ## Combatants
 | Player + rivals | 6 total (5 rivals, hand-placed per district in arena_test) | the `rival_count` dial was never wired — deleted 3.6 |

@@ -505,69 +505,91 @@ func _build_outskirts() -> void:
 
 # ------------------- abductable population (3.3 yields → 3.5 regen slots) ----
 
-## District economies per ECONOMY_V2 §8 — deliberately UNEVEN: test range =
-## offensive weapons (very exposed), facility = mixed + scientists, crater =
-## investigators + best vehicle mix (max risk), dry wash = the health run,
-## mesa maze = a few stray wanderers (safe retreat, poor loot). Since 3.5
-## every entry is a REGEN SLOT (district_regen.gd): eaten → interval → the
-## replacement WALKS/DRIVES IN from its source (a doorway, a road mouth, the
-## map edge) — §10, never a pop. Humans moved off the retired global
-## scatter-spawner into district slots, so population is authored geography
-## now, not an even sprinkle (§9).
+## ABUNDANCE ECONOMY (2026-07-24 user playtest ruling — supersedes ECONOMY_V2
+## §8/§9's scarcity geography, amended in the spec): pickups are spread over
+## the WHOLE arena and kept plentiful — use one and another should already be
+## in sight. Rings of paired slots (a human at every point + a cycled
+## jeep/van/cow beside it) cover every district and connector; the killbox
+## lane stocks mesa country (arc territory itself is rejected — walls and
+## unreachable tops); building footprints are rejected so nothing spawns
+## inside a hangar. Regen slots (district_regen.gd) are unchanged: eaten →
+## short interval → the replacement walks/drives in from ~30u out, never pops.
 func _populate_abductables() -> void:
-	var mil := Tuning.regen_military_s
-	var civ := Tuning.regen_civilian_s
-	var cow := Tuning.regen_livestock_s
-	var hum := Tuning.regen_human_s
-	var drive := Tuning.vehicle_drive_speed
-	var amble := Tuning.livestock_walk_speed
-	var walk := Tuning.human_walk_speed
 	var slots: Array[Dictionary] = []
+	var mil_items := ["missile", "machine_gun"]
+	var pts: Array[Vector2] = []
+	for ring in [[45.0, 8], [90.0, 12], [135.0, 16], [180.0, 18]]:
+		var r: float = ring[0]
+		var n: int = ring[1]
+		for i in n:
+			var a := TAU * float(i) / float(n) + _rng.randf_range(-0.08, 0.08)
+			var p := Vector2(sin(a) * r, -cos(a) * r)
+			if p.y < -60.0 and absf(p.x) > 6.0:
+				continue  # mesa arc country
+			if _inside_building(p):
+				continue
+			pts.append(p)
+	for z in [-80.0, -110.0, -140.0, -170.0]:
+		pts.append(Vector2(_rng.randf_range(-3.0, 3.0), z))  # the killbox lane
 
-	# Test Range (east) — the weapons district; restocks drive in off the east
-	# road, soldiers step out of the bunkers
-	slots.append(_slot(MILITARY_SCENE, Vector2(120, 10), Vector2(205, 10), mil, drive, "missile"))
-	slots.append(_slot(MILITARY_SCENE, Vector2(150, 32), Vector2(205, 32), mil, drive, "missile"))
-	slots.append(_slot(MILITARY_SCENE, Vector2(100, -20), Vector2(205, -40), mil, drive, "machine_gun"))
-	slots.append(_slot(HUMAN_SCENE, Vector2(88, -32), Vector2(96, -38), hum, walk))
-	slots.append(_slot(HUMAN_SCENE, Vector2(130, -5), Vector2(138, -11), hum, walk))
-	slots.append(_slot(HUMAN_SCENE, Vector2(100, 58), Vector2(108, 49), hum, walk))
-
-	# Facility (west) — mixed: vehicles enter along the runway, scientists
-	# from the two barracks doors
-	slots.append(_slot(MILITARY_SCENE, Vector2(-100, -20), Vector2(-92, -70), mil, drive, "machine_gun"))
-	slots.append(_slot(CIVILIAN_SCENE, Vector2(-92, 30), Vector2(-92, -70), civ, drive))
-	slots.append(_slot(CIVILIAN_SCENE, Vector2(-100, -55), Vector2(-92, -70), civ, drive))
-	for spot in [Vector2(-120, -5), Vector2(-105, -30), Vector2(-112, 18)]:
-		slots.append(_slot(HUMAN_SCENE, spot, Vector2(-146, -2), hum, walk))
-	for spot in [Vector2(-125, 30), Vector2(-110, 42)]:
-		slots.append(_slot(HUMAN_SCENE, spot, Vector2(-148, 32), hum, walk))
-
-	# Crater (centre) — max risk, best mix: investigators crawl out of the
-	# half-buried wreck
-	slots.append(_slot(MILITARY_SCENE, Vector2(35, -38), Vector2(110, -70), mil, drive, "missile"))
-	slots.append(_slot(CIVILIAN_SCENE, Vector2(-48, 22), Vector2(-75, 40), civ, drive))
-	for spot in [Vector2(-10, -30), Vector2(14, 8), Vector2(-24, -6), Vector2(36, 6),
-			Vector2(-2, 28), Vector2(-30, 24), Vector2(12, -38), Vector2(-16, -44)]:
-		slots.append(_slot(HUMAN_SCENE, spot, Vector2(2, -16), hum, walk))
-
-	# Dry Wash (south) — the health run: livestock wanders in off the south rim
-	# (the long amble back is part of the scarcity)
-	for spot in [Vector2(0, 100), Vector2(-55, 120), Vector2(10, 145),
-			Vector2(50, 130), Vector2(-20, 175)]:
-		slots.append(_slot(LIVESTOCK_SCENE, spot, Vector2(spot.x, 200), cow, amble))
-	slots.append(_slot(CIVILIAN_SCENE, Vector2(60, 160), Vector2(60, 200), civ, drive))
-
-	# Mesa Maze (north) — thin on purpose (§8): a few wanderers down the
-	# killbox lane (|x|<6 is guaranteed clear of mesas), doubled interval
-	slots.append(_slot(HUMAN_SCENE, Vector2(0, -95), Vector2(0, -75), hum * 2.0, walk))
-	slots.append(_slot(HUMAN_SCENE, Vector2(4, -140), Vector2(0, -200), hum * 2.0, walk))
-	slots.append(_slot(HUMAN_SCENE, Vector2(-4, -170), Vector2(0, -200), hum * 2.0, walk))
+	var k := 0
+	for p in pts:
+		# a human at every point — health is the everywhere-resource...
+		slots.append(_slot(HUMAN_SCENE, p, _entry_for(p),
+				Tuning.regen_human_s, Tuning.human_walk_speed))
+		# ...plus a cycled partner a few strides away: jeep / van / cow
+		var off := Vector2(_rng.randf_range(4.0, 8.0), 0).rotated(_rng.randf() * TAU)
+		match k % 3:
+			0:
+				slots.append(_slot(MILITARY_SCENE, p + off, _entry_for(p),
+						Tuning.regen_military_s, Tuning.vehicle_drive_speed,
+						mil_items[(k / 3) % 2]))
+			1:
+				slots.append(_slot(CIVILIAN_SCENE, p + off, _entry_for(p),
+						Tuning.regen_civilian_s, Tuning.vehicle_drive_speed))
+			2:
+				slots.append(_slot(LIVESTOCK_SCENE, p + off, _entry_for(p),
+						Tuning.regen_livestock_s, Tuning.livestock_walk_speed))
+		k += 1
 
 	var regen: Node = REGEN_SCRIPT.new()
 	regen.name = "DistrictRegen"
 	regen.slots = slots
 	add_child(regen)
+	print("[sector51] abundance economy: %d slots at %d points" % [slots.size(), pts.size()])
+
+
+## Entry route for a regen walk-in: ~30u further out along the radial (or down
+## the killbox lane in mesa country) — diegetic everywhere without per-district
+## door authoring.
+func _entry_for(p: Vector2) -> Vector2:
+	if p.y < -60.0:
+		return Vector2(0.0, p.y + 30.0)
+	var out := p.normalized() if p.length() > 1.0 else Vector2(0, 1)
+	var src := p + out * 30.0
+	if src.length() > 210.0:
+		src = src.normalized() * 210.0
+	return src
+
+
+## Known building footprints (generous margins) — a pickup inside a hangar
+## wall is invisible loot, reject the point. Seeded rocks/debris are NOT
+## checked (props have no collision; a rare visual clip is accepted).
+func _inside_building(p: Vector2) -> bool:
+	if p.x > -145.0 and p.x < -115.0 and p.y > -75.0 and p.y < 40.0:
+		return true  # facility hangar row + the open hangar
+	if p.x > -164.0 and p.x < -142.0 and p.y > -14.0 and p.y < 42.0:
+		return true  # barracks pair
+	for b in [Vector2(96, -45), Vector2(138, -18), Vector2(108, 42), Vector2(172, 58)]:
+		if absf(p.x - b.x) < 11.0 and absf(p.y - b.y) < 9.0:
+			return true  # test-range bunkers
+	if p.distance_to(Vector2(185, 0)) < 8.0:
+		return true  # control tower trunk
+	if p.distance_to(Vector2(24, -16)) < 24.0:
+		return true  # half-buried wreck dome
+	if p.distance_to(Vector2(-14, 10)) < 16.0:
+		return true  # engine ring stands
+	return false
 
 
 ## Respawn points (3.4 deathmatch): one per district edge, open ground, at
