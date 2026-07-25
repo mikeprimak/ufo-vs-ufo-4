@@ -40,6 +40,8 @@ var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted
 @onready var _hp_label: Label = $AimSystem/UI/HealthLabel
 @onready var _shield: Node = get_node_or_null("ShieldItem")
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
+@onready var _boost: Node = get_node_or_null("SpeedBoostItem")
+@onready var _cloak: Node = get_node_or_null("CloakItem")
 
 
 func _ready() -> void:
@@ -76,6 +78,12 @@ func bullet_deflect(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
 
 func missile_blocked() -> bool:
 	return _shield.absorb_missile() if _shield else false
+
+
+## Cloak contract (4.4, §3.4): AI targeting / aim assist / missile scans skip
+## a cloaked body — render-invisibility is the cloak item's own job.
+func is_cloaked() -> bool:
+	return _cloak != null and _cloak.is_cloaked()
 
 
 ## Universal fallback teleport (LIFTED shape, §3e): control stays live, speed
@@ -128,6 +136,8 @@ func _physics_process(delta: float) -> void:
 		# sniper charge (4.3, §2.5): slowed, not frozen — full speed is too
 		# safe, a dead stop is a death sentence in a five-way fight
 		desired *= Tuning.sniper_charge_speed_scale
+	if _boost and _boost.is_boosting():
+		desired *= Tuning.boost_speed_mult  # the mushroom (4.4, §3.2)
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -323,7 +333,10 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	dir = dir.normalized()
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		other.take_hit(Tuning.ram_damage, self)  # attribution: a slam kill inside the window credits us
+		# boosted contact is a WEAPON (4.4, §3.2) — the mushroom's second use
+		var dmg := Tuning.boost_ram_damage \
+				if _boost and _boost.is_boosting() else Tuning.ram_damage
+		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 

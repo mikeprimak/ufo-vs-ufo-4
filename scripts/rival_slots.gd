@@ -31,11 +31,15 @@ func has_offensive() -> bool:
 
 
 ## Pay one shot. At zero the slot EMPTIES — no fallback, same as the player.
+## Same cloak fire-reveal chokepoint as the player's slots (4.4).
 func consume_offensive() -> void:
 	offensive_ammo -= 1
 	if offensive_ammo <= 0:
 		offensive_id = ""
 		offensive_ammo = 0
+	var cloak := get_node_or_null("../CloakItem")
+	if cloak:
+		cloak.notify_fire()
 
 
 ## Deploy consumes the slot (WEAPONS_SPEC §3.1) — returns what was held.

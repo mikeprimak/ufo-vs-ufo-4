@@ -2,7 +2,29 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 3) — STEP 4.3 SNIPER LASER BUILT (verdict pending, stacked on 4.2)
+## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 4) — STEP 4.4 DEFENSIVE SET BUILT (verdict pending; 4.2/4.3 stacked below)
+
+**The full WEAPONS_SPEC §3 defensive roster is live** — five new LB items beside the shield, for player AND rivals; vans now cycle all six. One `activate()` contract behind `item_slots.DEFENSIVE_NODES` / the rival's `_deploy_defensive`:
+
+- **SPEED BOOST (§3.2):** ×1.6 for 3s, camera pullback+FOV sell (the pre-wired 2.1 dials finally light), and boosted CONTACT deals 30 — escape or ram.
+- **MINE (§3.3):** drops hovering where you are, blinking red beacon (deliberately visible — area denial, not ambush), arms in 1s, triggers at 5u, 40 dmg + shove in 8u. Owner-immune; 3 per owner (a 4th recycles the oldest).
+- **CLOAK (§3.4):** 10s invisible — render (rivals vanish outright; your own hull stays a 75% ghost; shadow hides) AND senses (rival scans, drones, aim assist, missile acquisition, tanks/shotgunners/planes all skip you). Firing shows you at 50% for 0.4s per shot (the consume chokepoint). Already-locked missiles still chase — chaff is THE missile counter, by design.
+- **CHAFF (§3.5):** 6s glitter shed; missiles lose lock (and can't re-acquire) within 15u of you.
+- **DECOY (§3.6):** a full-scale copy of YOUR saucer patrols from where you dropped it (~25s, 60 hp) — absorbs missiles, sniper rounds, and the assist mark's attention; never fires, never abducts. Dies loud, expires quiet. (Doesn't fool rival AI yet — combatant scans; noted in DECISIONS.)
+- **Rival judgement:** hurt below 90 → pops banked shield/cloak/chaff/decoy; boost + mine wait for FLEE (boost the run / mine the pursuit lane).
+- **REAL BUG the harness caught:** pooled drones (4.2) ran physics while inactive — 12 invisible drones spawned at origin and FIRED at scene start, chipping ~16 hp before self-destructing. No error, no crash, just wrong numbers — a class greps can't see. Fixed (pooled entities disable physics until activate); the harness's first check is now "nobody hurt at rest."
+- **Verified:** throwaway harness (deleted) 18/18; all 6 scenes exit 0, zero SCRIPT/engine ERROR; probe PASS.
+- Committed; tag `step-4.4-defensive` after your playtest verdict. **NEXT: 4.5 — district distribution table + balance pass** (sniper lives at the Test Range etc., WEAPONS_SPEC §5) — then PHASE 5 (character roster, stats only).
+
+## How to playtest 4.4 (flat sandbox: tests/weapons4_test.tscn · full brawl: tests/arena_test.tscn)
+- **The van row sits just behind your spawn, W→E: BOOST · MINE · CLOAK · CHAFF · DECOY · SHIELD** (console prints it). LB deploys; the label bottom-left says what you're holding. In the arena, vans cycle all six.
+- **Boost:** pop it in a straight line — camera pulls back, FOV kicks, and RAMMING a rival mid-boost should hurt them like a weapon (30). Escape AND attack — which do you reach for?
+- **Mine:** drop one in the mesa maze or on your tail mid-chase. The blink must read from far off (§3.3 — obvious on purpose). Lure a rival over it. Does the 1s arm delay ever blow YOU up? (It shouldn't — owner-immune.)
+- **Cloak:** pop it mid-fight — rivals should break off and wander (you vanished from their brains, not just their screens). Your own hull goes ghost; firing flickers you back at 50%. Grab loot while invisible — the beam cone still shows, is that a fair tell?
+- **Chaff:** bait a missile-armed rival, pop chaff as the missile closes — it should go dumb and sail past. The specific counter moment.
+- **Decoy:** drop it near a fight and watch missiles + sniper telegraphs pick it instead of you. Shooting it costs a real weapon — does the mind-game land even though rival AI itself isn't fooled yet?
+- **Rival use:** wing a healthy rival holding a cloak/chaff — it pops it in your face. Chase a fleeing one holding boost — it mushrooms away (or mines your lane).
+- **The question worth answering:** with six defensive answers cycling through vans, does the LB slot become a real decision — and which items are duds vs auto-picks going into the 4.5 balance pass?
 
 **The sniper laser is in** (WEAPONS_SPEC §2.5; `sniper_laser.gd` on both saucer scenes, item id `sniper`, ONE round per grant — jeeps now cycle all FIVE offensive items):
 

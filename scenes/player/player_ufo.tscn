@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -12,6 +12,11 @@
 [ext_resource type="Script" path="res://scripts/radial_blast.gd" id="10_radial"]
 [ext_resource type="Script" path="res://scripts/drone_swarm.gd" id="10_drones"]
 [ext_resource type="Script" path="res://scripts/sniper_laser.gd" id="10_sniper"]
+[ext_resource type="Script" path="res://scripts/speed_boost_item.gd" id="11_boost"]
+[ext_resource type="Script" path="res://scripts/mine_item.gd" id="11_mine"]
+[ext_resource type="Script" path="res://scripts/cloak_item.gd" id="11_cloak"]
+[ext_resource type="Script" path="res://scripts/chaff_item.gd" id="11_chaff"]
+[ext_resource type="Script" path="res://scripts/decoy_item.gd" id="11_decoy"]
 [ext_resource type="Script" path="res://scripts/scoreboard.gd" id="11_score"]
 [ext_resource type="Script" path="res://scripts/match_result.gd" id="12_result"]
 
@@ -201,6 +206,21 @@ script = ExtResource("8_slots")
 
 [node name="ShieldItem" type="Node" parent="."]
 script = ExtResource("9_shield")
+
+[node name="SpeedBoostItem" type="Node" parent="."]
+script = ExtResource("11_boost")
+
+[node name="MineItem" type="Node" parent="."]
+script = ExtResource("11_mine")
+
+[node name="CloakItem" type="Node" parent="."]
+script = ExtResource("11_cloak")
+
+[node name="ChaffItem" type="Node" parent="."]
+script = ExtResource("11_chaff")
+
+[node name="DecoyItem" type="Node" parent="."]
+script = ExtResource("11_decoy")
 
 [node name="TractorBeam" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)

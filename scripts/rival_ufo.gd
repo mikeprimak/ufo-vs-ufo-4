@@ -56,6 +56,8 @@ var _avoid_sign := 1.0              # preferred dodge side — sticky so whisker
 @onready var _radial: Node = get_node_or_null("RadialBlast")
 @onready var _drones: Node = get_node_or_null("DroneSwarm")
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
+@onready var _boost: Node = get_node_or_null("SpeedBoostItem")
+@onready var _cloak: Node = get_node_or_null("CloakItem")
 
 
 func _ready() -> void:
@@ -73,12 +75,15 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	_fight_t = 0.0
 	_reengage_cd = 0.0
 	_health.take_hit(damage, attacker)
-	# banked shield judgement (3.6): getting hurt while it matters = pop it
-	if not _health.wrecked and _shield and not _shield.active \
-			and _health.health <= Tuning.rival_shield_health \
-			and _slots.defensive_id == "shield":
-		_slots.take_defensive()
-		_shield.activate()
+	# banked defensive judgement (3.6, widened at 4.4): getting hurt while it
+	# matters = pop whatever's in the slot — shield/cloak/chaff/decoy all make
+	# sense as a flinch response (boost and mine wait for the FLEE read)
+	if not _health.wrecked and _health.health <= Tuning.rival_shield_health \
+			and _slots.defensive_id != "" \
+			and not _slots.defensive_id in ["boost", "mine"]:
+		if _slots.defensive_id == "shield" and _shield and _shield.active:
+			return  # one bubble at a time — keep the spare banked
+		_deploy_defensive()
 
 
 func is_wrecked() -> bool:
@@ -144,6 +149,8 @@ func _physics_process(delta: float) -> void:
 		max_speed = Tuning.max_move_speed  # the lunge is the one full-speed moment
 	if _sniper and _sniper.is_charging():
 		max_speed *= Tuning.sniper_charge_speed_scale  # committed to the 3-2-1, same cost as the player
+	if _boost and _boost.is_boosting():
+		max_speed *= Tuning.boost_speed_mult  # popped its mushroom (4.4)
 	var to_goal := _goal - global_position
 	to_goal.y = 0.0
 	var dist := to_goal.length()
@@ -277,6 +284,10 @@ func _think() -> void:
 			if _radial and _slots.offensive_is("radial") and enemy_alive \
 					and enemy_dist <= Tuning.radial_radius * 0.7:
 				_radial.try_fire()
+			# the escape items (4.4): a banked boost speeds the run, a banked
+			# mine seeds the pursuit lane behind it
+			if _slots.defensive_id in ["boost", "mine"]:
+				_deploy_defensive()
 			# no auto-heal (3.4): the only way back up is EATING — run for the
 			# nearest food that isn't at the threat's feet
 			var snack := _flee_snack(_enemy if enemy_alive else null)
@@ -294,6 +305,27 @@ func _think() -> void:
 ## (4.2 — a rival whose drones are out stays in the fight they're winning).
 func _armed() -> bool:
 	return _slots.has_offensive() or (_drones != null and _drones.has_live())
+
+
+## Cloak contract (4.4) — the player's aim assist and enemy scans skip us.
+func is_cloaked() -> bool:
+	return _cloak != null and _cloak.is_cloaked()
+
+
+## Deploy whatever the defensive slot holds (4.4) — the rival mirror of
+## item_slots._deploy_defensive, one activate() contract for all six.
+func _deploy_defensive() -> void:
+	var id: String = _slots.take_defensive()
+	var node: Node = null
+	match id:
+		"shield": node = _shield
+		"boost": node = _boost
+		"mine": node = get_node_or_null("MineItem")
+		"cloak": node = _cloak
+		"chaff": node = get_node_or_null("ChaffItem")
+		"decoy": node = get_node_or_null("DecoyItem")
+	if node:
+		node.activate()
 
 
 ## Need-driven hunting (3.6 — "work the economy"): a steal beats everything
@@ -354,6 +386,8 @@ func _nearest_enemy() -> Node3D:
 			continue
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue
+		if e.has_method("is_cloaked") and e.is_cloaked():
+			continue  # the cloak (4.4): invisible to AI senses too
 		var d := global_position.distance_squared_to(e.global_position)
 		if d < best_d:
 			best = e
@@ -504,7 +538,10 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	dir = dir.normalized()
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		other.take_hit(Tuning.ram_damage, self)  # attribution: a slam kill inside the window credits us
+		# boosted contact hits like a weapon (4.4, §3.2) — same as the player
+		var dmg := Tuning.boost_ram_damage \
+				if _boost and _boost.is_boosting() else Tuning.ram_damage
+		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 

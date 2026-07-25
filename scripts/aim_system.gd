@@ -57,6 +57,8 @@ func _update_highlight() -> void:
 			continue
 		if t3.get("owner_body") == player:
 			continue  # your own drones (4.2) orbit the nose — they never steal the mark
+		if t3.has_method("is_cloaked") and t3.is_cloaked():
+			continue  # no assist onto an invisible saucer (4.4 — the cloak holds)
 		var to_t := t3.global_position - player.global_position
 		var dist := to_t.length()
 		if dist > Tuning.highlight_range or dist < 0.01:

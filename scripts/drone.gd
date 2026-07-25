@@ -73,6 +73,9 @@ func _ready() -> void:
 	_burst.mesh = burst_mesh
 	_burst.top_level = true
 	add_child(_burst)
+	visible = false
+	set_physics_process(false)  # pooled drones are DEAD until activate() —
+	# without this they fly (and shoot!) invisibly from world origin
 
 
 func setup(body: CharacterBody3D) -> void:
@@ -226,6 +229,8 @@ func _nearest_enemy(reach: float) -> Node3D:
 			continue
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue
+		if e.has_method("is_cloaked") and e.is_cloaked():
+			continue  # drones can't see through a cloak either (4.4)
 		var d := global_position.distance_squared_to(e.global_position)
 		if d < best_d:
 			best = e

@@ -77,9 +77,19 @@
 | Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
 | Health yield | human +15 hp · livestock +30 hp | the ONLY health source (auto-heal died at 3.4); rivals heal off the same beam |
 | Offensive grants | machine gun 150 rounds · missile 3 · radial blast 2 · drone swarm 1 deploy · sniper 1 round | jeeps cycle all five (4.2/4.3); per-district weapon character is the 4.5 pass |
-| Defensive grant | shield | placeholder set; full defensive roster lands in Phase 4 |
+| Defensive grant | shield · boost · mine · cloak · chaff · decoy (vans cycle all six since 4.4) | full §3 roster live |
 | Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
+
+## Phase 4 defensive set (4.4 — WEAPONS_SPEC §3; LB deploys, slot empties on deploy §3.1; vans cycle all six)
+| Value | Start | Notes |
+|---|---|---|
+| Speed boost | ×1.6 speed for 3.0s · boosted CONTACT deals **30** (normal ram 5) | §3.2 the mushroom — escape or ram; the 2.1 boost camera-sell dials finally light up (chase_camera reads SpeedBoostItem.cam_sell) |
+| Mine | 3 live per owner (4th recycles oldest) · arm 1.0s · trigger 5u · blast 8u, dmg 40, shove 20 | §3.3 deliberately VISIBLE (blinking red beacon); owner-immune; missile-class vs shields (absorb + pop); dropped hovering where deployed |
+| Cloak | 10s fully invisible · firing reveals at 50% for 0.4s/shot (the consume_offensive chokepoint calls notify_fire) · own hull stays a 75% ghost to yourself | §3.4 invisible = render AND senses: rival/drones/aim-assist/missile-acquire/tank/shotgunner/plane all skip `is_cloaked()`; blob shadow hides; already-locked missiles keep chasing (chaff is THE missile counter); ends on wreck |
+| Chaff | 6s · missiles lose lock (and can't re-acquire) within 15u of the user | §3.5 the narrow counter to the signature weapon; glitter shed while it runs |
+| Decoy | one per owner (re-deploy refreshes) · 60 hp · ~25s patrol · rival-speed wander around its drop point, one whisker | §3.6 full-scale copy of the owner's Visual; in "targets" (absorbs missiles/sniper/assist attention); never fires, never abducts; dies LOUD to damage, expires QUIET at end of life; does not fool rival AI yet (combatant-scans only) — noted for later |
+| Rival use | hurt below 90 hp → pops banked shield/cloak/chaff/decoy (a second shield stays banked while one is up) · boost + mine wait for FLEE (boost the run / seed the pursuit lane) | same economy |
 
 ## Phase 4 weapons (4.2 radial blast + drone swarm · 4.3 sniper laser — WEAPONS_SPEC §2; player AND rivals)
 | Value | Start | Notes |

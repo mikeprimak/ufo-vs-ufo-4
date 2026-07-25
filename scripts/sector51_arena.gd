@@ -516,9 +516,11 @@ func _build_outskirts() -> void:
 ## short interval → the replacement walks/drives in from ~30u out, never pops.
 func _populate_abductables() -> void:
 	var slots: Array[Dictionary] = []
-	# the full Phase-4 offensive cycle — jeeps hand out all five; per-district
-	# weapon character (WEAPONS_SPEC §5) is the 4.5 distribution pass
+	# the full Phase-4 cycles — jeeps hand out all five offensive items, vans
+	# all six defensive; per-district weapon character (WEAPONS_SPEC §5) is
+	# the 4.5 distribution pass
 	var mil_items := ["missile", "machine_gun", "radial", "drone_swarm", "sniper"]
+	var civ_items := ["shield", "boost", "mine", "cloak", "chaff", "decoy"]
 	var pts: Array[Vector2] = []
 	for ring in [[45.0, 8], [90.0, 12], [135.0, 16], [180.0, 18]]:
 		var r: float = ring[0]
@@ -548,7 +550,8 @@ func _populate_abductables() -> void:
 						mil_items[(k / 3) % mil_items.size()]))
 			1:
 				slots.append(_slot(CIVILIAN_SCENE, p + off, _entry_for(p),
-						Tuning.regen_civilian_s, Tuning.vehicle_drive_speed))
+						Tuning.regen_civilian_s, Tuning.vehicle_drive_speed,
+						civ_items[(k / 3) % civ_items.size()]))
 			2:
 				slots.append(_slot(LIVESTOCK_SCENE, p + off, _entry_for(p),
 						Tuning.regen_livestock_s, Tuning.livestock_walk_speed))

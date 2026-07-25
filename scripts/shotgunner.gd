@@ -59,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or (player.has_method("is_wrecked") and player.is_wrecked()):
 		return
+	if player.has_method("is_cloaked") and player.is_cloaked():
+		return  # the cloak (4.4) blinds ground forces too
 	var to_p := player.global_position - global_position
 	if to_p.length() > Tuning.shotgunner_range:
 		return

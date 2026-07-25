@@ -33,7 +33,9 @@ func _sell_shaped() -> float:
 
 func _ready() -> void:
 	player = get_node(target_path)
-	boost = player.get_node_or_null("HeatBoost")
+	# the pre-wired boost sell finds its item (4.4) — same cam_sell() contract
+	# the dead HeatBoost system used
+	boost = player.get_node_or_null("SpeedBoostItem")
 	beam = player.get_node_or_null("TractorBeam")
 	sniper = player.get_node_or_null("SniperLaser")
 	fov = Tuning.cam_fov

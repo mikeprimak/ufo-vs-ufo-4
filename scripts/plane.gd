@@ -70,7 +70,8 @@ func _physics_process(delta: float) -> void:
 
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var player_alive: bool = is_instance_valid(player) \
-			and player.has_method("is_wrecked") and not player.is_wrecked()
+			and player.has_method("is_wrecked") and not player.is_wrecked() \
+			and not (player.has_method("is_cloaked") and player.is_cloaked())
 
 	if not _awake:
 		if player_alive and global_position.distance_to(player.global_position) \

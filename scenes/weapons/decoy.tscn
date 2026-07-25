@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/decoy.gd" id="1_decoy"]
+
+[sub_resource type="CylinderShape3D" id="disc_shape"]
+height = 0.8
+radius = 1.4
+
+[node name="Decoy" type="CharacterBody3D"]
+script = ExtResource("1_decoy")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("disc_shape")
+disabled = true

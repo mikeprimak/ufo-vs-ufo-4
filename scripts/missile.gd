@@ -53,6 +53,10 @@ func _physics_process(delta: float) -> void:
 		# the scan cadence, not per frame (perf).
 		if is_instance_valid(_target) and not _clear_los(_target):
 			_target = null
+		# chaff (4.4, §3.5): inside the target's chaff field the lock DIES —
+		# the narrow, deliberate counter to the signature weapon
+		if is_instance_valid(_target) and _chaff_protected(_target):
+			_target = null
 		_scan_nose_cone()
 
 	# lazy pursuit: bend toward the target, capped at the (slow) turn rate.
@@ -102,6 +106,10 @@ func _scan_nose_cone() -> void:
 			continue
 		if t3.get("owner_body") == _shooter:
 			continue  # never re-home onto the shooter's own drones (4.2)
+		if t3.has_method("is_cloaked") and t3.is_cloaked():
+			continue  # cloaked saucers can't be acquired (4.4)
+		if _chaff_protected(t3):
+			continue  # nor chaff-protected ones (4.4)
 		var to_t := t3.global_position - global_position
 		var dist := to_t.length()
 		if dist > Tuning.missile_retarget_range or dist < 0.01:
@@ -116,6 +124,11 @@ func _scan_nose_cone() -> void:
 	# switch when meaningfully closer than the current mark — or targetless
 	if not have_current or best_dist < current_dist * Tuning.missile_retarget_bias:
 		_target = best
+
+
+func _chaff_protected(target: Node3D) -> bool:
+	var chaff := target.get_node_or_null("ChaffItem")
+	return chaff != null and chaff.chaff_protects(global_position)
 
 
 func _clear_los(target: Node3D) -> bool:

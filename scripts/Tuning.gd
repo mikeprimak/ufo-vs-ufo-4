@@ -146,6 +146,26 @@ var sniper_cam_blend_s := 0.2            # camera transition — fast but visibl
 var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
 var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
 
+# ---- Defensive set (4.4 — WEAPONS_SPEC §3: LB deploys, slot empties on
+# ---- deploy (§3.1), vans cycle the whole set. Shield built at 3.3) ----
+var item_boost_s := 3.0                  # speed boost duration — the mushroom (§3.2)
+var boost_speed_mult := 1.6              # of max speed while boosting
+var boost_ram_damage := 30.0             # boosted CONTACT hits this hard (§3.2 — escape or ram, your choice; normal ram is 5)
+var mine_pool := 3                       # live mines per owner — a 4th deploy recycles the oldest
+var mine_arm_s := 1.0                    # dropped mine is inert this long (don't blow yourself up leaving)
+var mine_trigger_radius := 5.0           # enemy saucer inside this → detonation
+var mine_radius := 8.0                   # blast reach
+var mine_damage := 40.0
+var mine_knockback := 20.0
+var cloak_s := 10.0                      # §3.4 duration
+var cloak_fire_reveal_s := 0.4           # firing shows you at half-transparency this long per shot (§3.4)
+var cloak_self_ghost := 0.75             # transparency of your OWN cloaked hull — you must still see yourself
+var chaff_s := 6.0                       # §3.5: missiles lose lock near the user while this runs
+var chaff_radius := 15.0
+var decoy_health := 60.0                 # §3.6: absorbs missiles/sniper fire, dies loudly
+var decoy_lifetime := 25.0               # then blinks quietly out (no fake death explosion)
+var decoy_speed_scale := 0.85            # patrols at rival speed — must read as a live saucer
+
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----
 var swipe_engage_range := 12.0           # a closing saucer starts its dive-under this far out (anticipation — user retune: the 3u bump-trigger read as a collision)

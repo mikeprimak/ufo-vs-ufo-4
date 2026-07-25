@@ -14,4 +14,6 @@ func _ready() -> void:
 			"or its own %d-shot magazine — always with a bang). " % Tuning.drone_shot_budget,
 			"SOUTH jeeps (by spawn) = SNIPER (tap RB: zoom + 3-2-1 telegraph, ",
 			"tap again to cancel; obliterates on hold, fires-and-misses on break). ",
-			"Global drone cap %d — the third swarm grab yields a machine gun." % Tuning.drone_cap)
+			"Global drone cap %d — the third swarm grab yields a machine gun. " % Tuning.drone_cap,
+			"VAN ROW behind spawn, W->E: BOOST | MINE | CLOAK | CHAFF | DECOY | ",
+			"SHIELD — LB deploys whatever the label says.")

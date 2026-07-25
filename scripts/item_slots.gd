@@ -57,22 +57,35 @@ func offensive_is(id: String) -> bool:
 
 
 ## Pay one shot. At zero the slot EMPTIES — empty = nothing, no fallback.
+## Also the cloak's fire-reveal chokepoint (4.4): every weapon pays here, so
+## firing-while-cloaked shows the saucer without any weapon knowing cloaks.
 func consume_offensive() -> void:
 	offensive_ammo -= 1
 	if offensive_ammo <= 0:
 		offensive_id = ""
 		offensive_ammo = 0
+	var cloak := get_node_or_null("../CloakItem")
+	if cloak:
+		cloak.notify_fire()
 	changed.emit()
 	_repaint()
+
+
+## Defensive id → the component node that implements it (all six share the
+## one-method activate() contract).
+const DEFENSIVE_NODES := {
+	"shield": "ShieldItem", "boost": "SpeedBoostItem", "mine": "MineItem",
+	"cloak": "CloakItem", "chaff": "ChaffItem", "decoy": "DecoyItem",
+}
 
 
 func _deploy_defensive() -> void:
 	if defensive_id == "" or player.is_wrecked():
 		return  # empty slot = nothing (no error, no fallback)
-	if defensive_id == "shield":
-		var shield := get_node_or_null("../ShieldItem")
-		if shield:
-			shield.activate()
+	if DEFENSIVE_NODES.has(defensive_id):
+		var item := get_node_or_null("../" + DEFENSIVE_NODES[defensive_id])
+		if item:
+			item.activate()
 	# the slot empties on DEPLOY (WEAPONS_SPEC §3.1) — you can pick up another
 	# defensive item while the deployed one is still working
 	defensive_id = ""
@@ -95,6 +108,8 @@ func _repaint() -> void:
 		off = "RB SNIPE %d" % offensive_ammo
 	if _off_label and _off_label.text != off:
 		_off_label.text = off
-	var def := "LB SHIELD" if defensive_id == "shield" else "LB —"
+	var def := "LB —"
+	if defensive_id != "":
+		def = "LB " + defensive_id.to_upper()
 	if _def_label and _def_label.text != def:
 		_def_label.text = def
