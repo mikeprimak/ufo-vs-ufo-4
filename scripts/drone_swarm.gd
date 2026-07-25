@@ -70,6 +70,15 @@ func deploy() -> void:
 	_release_cd = 0.0
 
 
+## The owner's weapons exclude its own drones from their flight rays (the
+## swarm hunts the owner's TARGET now — without this it soaks the stream).
+func drone_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	for d in _drones:
+		out.append(d.get_rid())
+	return out
+
+
 ## The cap census (GameState.drone_owners) and the rival's "am I armed"
 ## check — a swarm still exiting the hull counts.
 func has_live() -> bool:

@@ -11,7 +11,7 @@ signal exploded(position: Vector3, collider: Object)
 var _dir := Vector3.FORWARD
 var _target: Node3D = null
 var _life := 0.0
-var _exclude: RID
+var _excludes: Array[RID] = []
 var _shooter: Node3D = null   # never retargets onto whoever fired it
 var _retarget_cd := 0.0
 
@@ -23,7 +23,12 @@ func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObj
 	_dir = dir
 	_target = target
 	_life = Tuning.missile_lifetime
-	_exclude = shooter.get_rid()
+	# the shooter's own drones (4.2) hunt the shooter's target — exclude them
+	# from the flight ray so the swarm never soaks its owner's missile
+	_excludes = [shooter.get_rid()]
+	var swarm := shooter.get_node_or_null("DroneSwarm")
+	if swarm:
+		_excludes.append_array(swarm.drone_rids())
 	_shooter = shooter
 	_retarget_cd = Tuning.missile_retarget_interval
 	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
@@ -63,7 +68,7 @@ func _physics_process(delta: float) -> void:
 
 	var step := _dir * Tuning.missile_speed * delta
 	var next := global_position + step
-	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, [_exclude])
+	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, _excludes)
 	query.collide_with_areas = true
 	var result := get_world_3d().direct_space_state.intersect_ray(query)
 	if result:
@@ -115,6 +120,6 @@ func _scan_nose_cone() -> void:
 
 func _clear_los(target: Node3D) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(
-			global_position, target.global_position, 0xFFFFFFFF, [_exclude])
+			global_position, target.global_position, 0xFFFFFFFF, _excludes)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty() or hit.collider == target

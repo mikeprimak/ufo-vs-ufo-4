@@ -36,7 +36,7 @@ Five weapons, each with a distinct skill demand.
 **Skill demand:** positioning, aggression.
 
 - Releases **four mini-UFOs** that are visually **scaled-down copies of the player's own saucer**, retaining the player's emissive identity colour.
-- Drones **follow the player** — they do not fly off or hold position. Damage travels with you, so bringing them to bear requires closing distance. **[AMENDED 2026-07-24, playtest]** They are deliberately **chaotic** — released from the hull's underside **one by one**, each buzzing its own random path around the player; no coordinated formation.
+- ~~Drones **follow the player** — they do not fly off or hold position.~~ **[AMENDED 2026-07-24, playtest ×2] Drones SEEK the nearest enemy saucer** — attack dogs, not escorts: released from the hull's underside **one by one**, each flies to its own chaotic buzz point on a standoff ring around the prey (no coordinated formation). With no enemy in seek range (~60u) they fall back to buzzing around the player.
 - They fire **simple lasers** at nearby enemy saucers. They do not use any other weapon.
 - **[AMENDED 2026-07-24, playtest] Extremely fragile — one and done.** A drone is destroyed by **one weapon hit** of any kind, by **one ram** (an enemy saucer making contact — free, the high-durability counter), or by **firing its own weapon 10 times** (the magazine is the lifespan). Every drone death **explodes**, in the same visual language as a wrecked saucer.
 

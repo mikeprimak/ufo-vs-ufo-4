@@ -7,7 +7,7 @@ signal hit(position: Vector3, collider: Object)
 
 var _dir := Vector3.FORWARD
 var _traveled := 0.0
-var _exclude: RID
+var _excludes: Array[RID] = []
 var _shooter: CollisionObject3D = null  # a shield's revenge shot aims back here
 
 
@@ -15,7 +15,12 @@ func activate(from: Vector3, dir: Vector3, shooter: CollisionObject3D) -> void:
 	global_position = from
 	_dir = dir
 	_traveled = 0.0
-	_exclude = shooter.get_rid()
+	# the shooter's own DRONES (4.2) hunt the shooter's target — exclude them
+	# from the flight ray too, or the swarm soaks its owner's stream mid-duel
+	_excludes = [shooter.get_rid()]
+	var swarm := shooter.get_node_or_null("DroneSwarm")
+	if swarm:
+		_excludes.append_array(swarm.drone_rids())
 	_shooter = shooter
 	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
 	look_at(from + dir, up)
@@ -31,7 +36,7 @@ func deactivate() -> void:
 func _physics_process(delta: float) -> void:
 	var step := _dir * Tuning.gun_projectile_speed * delta
 	var next := global_position + step
-	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, [_exclude])
+	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, _excludes)
 	query.collide_with_areas = true
 	var result := get_world_3d().direct_space_state.intersect_ray(query)
 	if result:
@@ -93,7 +98,7 @@ func _try_deflect(result: Dictionary) -> bool:
 		return false
 	_dir = new_dir
 	_traveled = 0.0
-	_exclude = (col as CollisionObject3D).get_rid()
+	_excludes = [(col as CollisionObject3D).get_rid()]
 	global_position = result.position + new_dir * 0.1
 	var up := Vector3.UP if absf(new_dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
 	look_at(global_position + new_dir, up)

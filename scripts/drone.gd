@@ -1,10 +1,12 @@
 extends Area3D
-## One swarm drone (4.2 — WEAPONS_SPEC §2.3, 2026-07-24 playtest retune): a
+## One swarm drone (4.2 — WEAPONS_SPEC §2.3, 2026-07-24 playtest retunes): a
 ## small COPY of its owner's saucer (the owner's Visual duplicated at
-## drone_scale, so the identity colour comes for free) that BUZZES around the
-## owner chaotically — each drone re-rolls its own random offset point on its
-## own clock; there is no formation. It fires simple hitscan lasers at nearby
-## enemy saucers and it is FRAGILE, three ways (user ruling — no lifetime):
+## drone_scale, so the identity colour comes for free) that HUNTS the nearest
+## enemy saucer (user ruling — attack dogs, not escorts): it flies to a
+## chaotic buzz point on a standoff ring around its prey, re-rolled on its
+## own clock — no formation. With no enemy inside drone_seek_range it falls
+## back to buzzing around the owner. It fires simple hitscan lasers and it is
+## FRAGILE, three ways (user ruling — no lifetime):
 ##   ONE weapon hit · ONE enemy-saucer contact (the ram counter, free) ·
 ##   its own empty magazine (drone_shot_budget lasers, then it's spent).
 ## Every death EXPLODES, same burst language as a wrecked saucer.
@@ -22,8 +24,9 @@ var owner_body: CharacterBody3D = null   # friendly fire: the owner can never hu
 var _shots_left := 0
 var _laser_cd := 0.0
 var _beam_t := 0.0
-var _offset := Vector3.ZERO   # current buzz point, relative to the owner
-var _wander_cd := 0.0         # counts down to the next offset re-roll
+var _offset_dir := Vector3.FORWARD  # this drone's private buzz bearing (unit XZ)
+var _offset_lift := 0.0             # its private height jitter
+var _wander_cd := 0.0               # counts down to the next re-roll
 
 var _visual: Node3D = null
 var _beam: MeshInstance3D
@@ -121,15 +124,30 @@ func _physics_process(delta: float) -> void:
 		_beam_mat.albedo_color.a = 0.85 * (_beam_t / BEAM_TIME)
 		_beam.visible = _beam_t > 0.0
 
-	# chaotic buzz (user retune — no coordinated circling): chase a private
-	# offset point around the owner, re-rolled on this drone's own clock
+	# hunt (user retune — seek the nearest enemy, don't hover on the owner):
+	# anchor on the prey at standoff range — inside laser reach, outside its
+	# ram radius — or fall back to escorting the owner when nothing's in seek
+	# range. The buzz stays chaotic: a private bearing re-rolled on this
+	# drone's own clock, no formation either way.
 	_wander_cd -= delta
 	if _wander_cd <= 0.0:
 		_roll_wander()
-	var point := owner_body.global_position + _offset
+	var prey := _nearest_enemy(Tuning.drone_seek_range)
+	var point: Vector3
+	if prey != null:
+		point = prey.global_position + _offset_dir * Tuning.drone_standoff \
+				+ Vector3.UP * _offset_lift
+	else:
+		point = owner_body.global_position + _offset_dir * Tuning.drone_wander_radius \
+				+ Vector3.UP * _offset_lift
 	global_position = global_position.lerp(
 			point, 1.0 - exp(-Tuning.drone_follow_lerp * delta))
-	rotation.y = owner_body.rotation.y
+	if prey != null:  # face the hunt, not the owner's heading
+		var to_prey := prey.global_position - global_position
+		if Vector2(to_prey.x, to_prey.z).length() > 0.5:
+			rotation.y = atan2(-to_prey.x, -to_prey.z)
+	else:
+		rotation.y = owner_body.rotation.y
 
 	# the ram counter (§2.3): any enemy saucer making contact destroys the
 	# drone — free, no damage dealt, no damage taken. Distance check, not
@@ -152,10 +170,8 @@ func _physics_process(delta: float) -> void:
 
 func _roll_wander() -> void:
 	var ang := randf() * TAU
-	var r := Tuning.drone_wander_radius * randf_range(0.3, 1.0)
-	_offset = Vector3(cos(ang) * r,
-			Tuning.drone_hover_lift + randf_range(-1.5, 1.5),
-			sin(ang) * r)
+	_offset_dir = Vector3(cos(ang), 0.0, sin(ang)) * randf_range(0.4, 1.2)
+	_offset_lift = Tuning.drone_hover_lift + randf_range(-1.5, 1.5)
 	_wander_cd = Tuning.drone_wander_interval * randf_range(0.5, 1.5)
 
 
@@ -165,7 +181,7 @@ func _roll_wander() -> void:
 ## the magazine; the last one detonates the drone (user ruling — the shot
 ## budget is the drone's lifetime now).
 func _try_laser() -> void:
-	var target := _nearest_enemy()
+	var target := _nearest_enemy(Tuning.drone_laser_range)
 	if target == null:
 		return
 	var query := PhysicsRayQueryParameters3D.create(
@@ -184,9 +200,9 @@ func _try_laser() -> void:
 		die()
 
 
-func _nearest_enemy() -> Node3D:
+func _nearest_enemy(reach: float) -> Node3D:
 	var best: Node3D = null
-	var best_d := Tuning.drone_laser_range * Tuning.drone_laser_range
+	var best_d := reach * reach
 	for c in GameState.combatants():
 		var e := c as Node3D
 		if e == null or e == owner_body or not is_instance_valid(e):
