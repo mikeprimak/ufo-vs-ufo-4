@@ -24,6 +24,7 @@ var owner_body: CharacterBody3D = null   # friendly fire: the owner can never hu
 var _shots_left := 0
 var _laser_cd := 0.0
 var _beam_t := 0.0
+var _muster_t := 0.0                # linger-at-the-hull time left before the hunt begins
 var _offset_dir := Vector3.FORWARD  # this drone's private buzz bearing (unit XZ)
 var _offset_lift := 0.0             # its private height jitter
 var _wander_cd := 0.0               # counts down to the next re-roll
@@ -83,7 +84,10 @@ func activate(at: Vector3) -> void:
 		_build_visual()
 	global_position = at
 	_shots_left = Tuning.drone_shot_budget
+	_muster_t = Tuning.drone_muster_s  # a beat at the hull before the hunt — the send-off reads
 	_laser_cd = randf_range(0.3, Tuning.drone_laser_interval)  # desync the volley
+	var ang := randf() * TAU  # fresh full-random bearing per release
+	_offset_dir = Vector3(cos(ang), 0.0, sin(ang)) * randf_range(0.4, 1.2)
 	_roll_wander()
 	active = true
 	visible = true
@@ -127,12 +131,15 @@ func _physics_process(delta: float) -> void:
 	# hunt (user retune — seek the nearest enemy, don't hover on the owner):
 	# anchor on the prey at standoff range — inside laser reach, outside its
 	# ram radius — or fall back to escorting the owner when nothing's in seek
-	# range. The buzz stays chaotic: a private bearing re-rolled on this
-	# drone's own clock, no formation either way.
+	# range (or while the post-release muster beat plays). The buzz stays
+	# chaotic: a private bearing re-rolled on this drone's own clock.
 	_wander_cd -= delta
 	if _wander_cd <= 0.0:
 		_roll_wander()
-	var prey := _nearest_enemy(Tuning.drone_seek_range)
+	_muster_t = maxf(_muster_t - delta, 0.0)
+	var prey: Node3D = null
+	if _muster_t <= 0.0:
+		prey = _nearest_enemy(Tuning.drone_seek_range)
 	var point: Vector3
 	if prey != null:
 		point = prey.global_position + _offset_dir * Tuning.drone_standoff \
@@ -140,8 +147,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		point = owner_body.global_position + _offset_dir * Tuning.drone_wander_radius \
 				+ Vector3.UP * _offset_lift
-	global_position = global_position.lerp(
-			point, 1.0 - exp(-Tuning.drone_follow_lerp * delta))
+	# soft chase with a hard cruise cap (user retune — the flight must be
+	# WATCHABLE): eases in near the point, never faster than drone_speed
+	var to_p := point - global_position
+	var step := to_p * (1.0 - exp(-Tuning.drone_follow_lerp * delta))
+	var max_step := Tuning.drone_speed * delta
+	if step.length() > max_step:
+		step = step.normalized() * max_step
+	global_position += step
 	if prey != null:  # face the hunt, not the owner's heading
 		var to_prey := prey.global_position - global_position
 		if Vector2(to_prey.x, to_prey.z).length() > 0.5:
@@ -169,8 +182,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _roll_wander() -> void:
-	var ang := randf() * TAU
-	_offset_dir = Vector3(cos(ang), 0.0, sin(ang)) * randf_range(0.4, 1.2)
+	# ROTATE the current bearing instead of re-rolling it outright: successive
+	# buzz points stay on the same side of the anchor, so the path ORBITS the
+	# prey instead of cutting through its ram radius (chaos, not suicide —
+	# a full-random re-roll had drones crossing the target and dying on it)
+	_offset_dir = _offset_dir.rotated(Vector3.UP, randf_range(-1.2, 1.2))
+	_offset_dir = _offset_dir.normalized() * randf_range(0.4, 1.2)
 	_offset_lift = Tuning.drone_hover_lift + randf_range(-1.5, 1.5)
 	_wander_cd = Tuning.drone_wander_interval * randf_range(0.5, 1.5)
 
