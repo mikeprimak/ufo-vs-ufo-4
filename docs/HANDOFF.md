@@ -2,7 +2,13 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, part 5) — PHASE 3 CODE-COMPLETE + FIRST PLAYTEST FEEDBACK APPLIED
+## ⚑ CURRENT STATE (2026-07-24, eleventh sitting, close) — PHASE 3 ✅ PLAYTEST-APPROVED ("mark as good"), tagged `phase-3-approved`
+
+**User verdict after the abundance retune: GOOD.** That verdict covers the current playable state — the 3.3–3.6 stack (two-slot yields, deathmatch, diegetic regen, 5-rival brawl AI) under the ABUNDANCE economy. Phase 3 is closed. **NEXT SESSION: Phase 4 — WEAPONS_SPEC set, one at a time** (4.1 homing missile + machine gun already proven as slot items → 4.2 radial blast + drone swarm → 4.3 sniper laser (zoom-camera exception) → 4.4 defensive set → 4.5 distribution + balance pass).
+
+---
+
+## Previous (2026-07-24, eleventh sitting, part 5) — PHASE 3 CODE-COMPLETE + FIRST PLAYTEST FEEDBACK APPLIED
 
 **Two rounds of real-playtest fallout on top of the 3.6 build below:**
 1. **Empty-arena bug (user-caught):** district_regen's initial fill ran during scene setup and every add_child was silently rejected — deferred fill fixed it; smoke discipline now greps engine `^ERROR:` lines too, and `tests/population_probe.tscn` exists as a PERMANENT stock check.
