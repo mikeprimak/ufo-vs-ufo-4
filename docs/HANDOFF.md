@@ -2,7 +2,13 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, part 5) — STEP 4.5 DISTRIBUTION TABLE BUILT → PHASE 4 CODE-COMPLETE (all verdicts pending; 4.2/4.3/4.4 stacked below)
+## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, close) — PHASE 4 CODE-COMPLETE, **ENTIRELY UNTESTED** (user: "this stuff is untested. i will next time")
+
+**NEXT SESSION IS THE BATCH PLAYTEST, not Phase 5.** Steps 4.2 → 4.5 (radial blast + drone swarm with three same-day retunes · sniper laser + zoom exception · the full six-item defensive set · the §5 district distribution) are all built, harness-verified, and headless-clean — but **NONE have been played**. Every damage/duration number is a first guess; the deferred "balance half" of 4.5 runs on what the playtest finds. Work the four checklists below in play order (4.2 → 4.3 → 4.4 → 4.5, sandbox `tests/weapons4_test.tscn` first, then the arena) and expect retune rounds like 4.2's before any tags land (`step-4.2-blast-drones` / `step-4.3-sniper` / `step-4.4-defensive` / `step-4.5-distribution`). Phase 5 (saucer roster) only starts after the verdicts.
+
+---
+
+## Previous (2026-07-24, twelfth sitting, part 5) — STEP 4.5 DISTRIBUTION TABLE BUILT → PHASE 4 CODE-COMPLETE (all verdicts pending; 4.2/4.3/4.4 stacked below)
 
 **The WEAPONS_SPEC §5 district table is live — and with it Phase 4 is code-complete** (every §2 weapon, every §3 item, distributed by terrain). Implemented as **bias on top of abundance** (the ruling stands — same slot layout, same counts, only the KIND shifts):
 
