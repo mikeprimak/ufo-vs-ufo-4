@@ -1,0 +1,143 @@
+## Phase 6.1 toon pipeline (ART_DIRECTION_SPEC §3/§4). One static toolbox —
+## consumers `const ArtPipeline := preload(...)` it (NO class_name: the global
+## class cache doesn't survive fresh headless runs, and this project's smoke
+## discipline depends on them). One static toolbox:
+## - toonify(): swaps a subtree's StandardMaterial3Ds for banded-light toon
+##   materials (cached per source material, so 87 humans share ONE — draw-call
+##   discipline, PERFORMANCE.md). Emissive/unshaded/transparent materials are
+##   left alone — those ARE the accents the night look is built around.
+## - Outlines ride toonify(outline = true) as a shared next_pass inverted
+##   hull: ONLY saucers + abductables ask for it (§3.2 — outlined = matters).
+## - apply_identity(): recolors a saucer's emissive strips to its per-player
+##   identity color (§4.6 — the only place identity color exists).
+## COLORS ARE NOT graded here: scenes and the arena builder are repainted to
+## night values at source; this class only changes how they're LIT.
+
+const TOON_SHADER := preload("res://assets/shaders/toon_world.gdshader")
+const TERRAIN_SHADER := preload("res://assets/shaders/toon_terrain.gdshader")
+const OUTLINE_SHADER := preload("res://assets/shaders/outline_hull.gdshader")
+const SKY_SHADER := preload("res://assets/shaders/night_sky.gdshader")
+
+## Shadow band = lit color pulled by this ratio — the §4.1 sand pair's shape
+## (#4A4258 -> #2A2438: darker AND cooler, never plain black).
+const SHADOW_RATIO := Vector3(0.55, 0.52, 0.64)
+
+## The moon: one direction shared by the sky disc and the directional light so
+## the banding provably comes FROM the moon. Slightly warm, cool-white light.
+const MOON_DIR := Vector3(0.45, 0.55, -0.55)     # from the scene toward the moon
+const MOON_LIGHT_COLOR := Color(0.82, 0.85, 0.96)
+
+## Per-combatant identity colors (§4.6, spec open #2 — first guess): must read
+## against each other AND stay clear of the reserved combat hues (magenta
+## #FF4DD8 fire, acid #4DFFC3 beam) and the yield tells (red/amber). Player
+## registers first, so index 0 is the player's azure.
+const IDENTITY_COLORS: Array[Color] = [
+	Color("4da6ff"),  # azure — the player
+	Color("ffe44d"),  # yellow
+	Color("b84dff"),  # violet
+	Color("ff9e4d"),  # orange
+	Color("e8e8f5"),  # silver
+	Color("7cff4d"),  # lime
+]
+
+static var _cache := {}                    # source material rid + outline -> toon material
+static var _outline_mat: ShaderMaterial = null
+
+
+static func identity_color(index: int) -> Color:
+	return IDENTITY_COLORS[index % IDENTITY_COLORS.size()]
+
+
+## Convert every mesh under `root` to banded lighting; `outline` adds the
+## shared inverted-hull pass. Safe to call on already-converted trees
+## (ShaderMaterials pass through untouched).
+static func toonify(root: Node, outline: bool) -> void:
+	for mi in _mesh_instances(root):
+		if mi.material_override != null:
+			mi.material_override = _convert(mi.material_override, outline)
+			continue
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src: Material = mi.get_surface_override_material(i)
+			if src == null:
+				src = mi.mesh.surface_get_material(i)
+			var out := _convert(src, outline)
+			if out != src:
+				mi.set_surface_override_material(i, out)
+
+
+## §4.6: recolor the subtree's EMISSIVE materials (the strips/nose/lights) to
+## the saucer's identity color. Per-instance duplicates — five rivals, five
+## colors, one shared scene.
+static func apply_identity(root: Node, color: Color) -> void:
+	for mi in _mesh_instances(root):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src: Material = mi.get_surface_override_material(i)
+			if src == null:
+				src = mi.mesh.surface_get_material(i)
+			var std := src as StandardMaterial3D
+			if std == null or not std.emission_enabled:
+				continue
+			var dup: StandardMaterial3D = std.duplicate()
+			dup.albedo_color = Color(color.r * 0.25, color.g * 0.25, color.b * 0.25)
+			dup.emission = color
+			mi.set_surface_override_material(i, dup)
+
+
+static func terrain_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TERRAIN_SHADER
+	return m
+
+
+static func sky_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SKY_SHADER
+	m.set_shader_parameter("moon_dir", MOON_DIR)
+	return m
+
+
+static func _convert(src: Material, outline: bool) -> Material:
+	var std := src as StandardMaterial3D
+	if std == null:
+		return src   # ShaderMaterial (already toon) or null — pass through
+	if std.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
+			or std.emission_enabled \
+			or std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return src   # accents (lights, beam cones, shadows) keep their look
+	var key := str(std.get_rid()) + ("+o" if outline else "")
+	if _cache.has(key):
+		return _cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = TOON_SHADER
+	var c := std.albedo_color
+	m.set_shader_parameter("lit_color", Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("shadow_color",
+			Vector3(c.r * SHADOW_RATIO.x, c.g * SHADOW_RATIO.y, c.b * SHADOW_RATIO.z))
+	if outline:
+		m.next_pass = _shared_outline()
+	_cache[key] = m
+	return m
+
+
+static func _shared_outline() -> ShaderMaterial:
+	if _outline_mat == null:
+		_outline_mat = ShaderMaterial.new()
+		_outline_mat.shader = OUTLINE_SHADER
+	return _outline_mat
+
+
+static func _mesh_instances(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var mi := n as MeshInstance3D
+		if mi != null:
+			out.append(mi)
+		for child in n.get_children():
+			stack.append(child)
+	return out

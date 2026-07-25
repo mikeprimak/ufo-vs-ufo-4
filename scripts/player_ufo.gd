@@ -7,6 +7,7 @@ extends CharacterBody3D
 ## above terrain, no manual altitude. Hover, analog creep, terrain-follow,
 ## and cosmetic tilt kept.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
 const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
@@ -59,6 +60,12 @@ func _ready() -> void:
 	_health.regenerated.connect(_on_regenerated)
 	_health.health_changed.connect(_on_health_changed)
 	apply_profile(saucer_id if saucer_id != "" else Tuning.player_saucer)
+	# 6.1 toon pipeline: saucers are hero objects — banded light + outline
+	# (§3.2) + the per-player identity strips (§4.6; the beam registered us
+	# with GameState already, so the combatant index picks the color)
+	ArtPipeline.toonify(self, true)
+	ArtPipeline.apply_identity(_visual,
+			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
 
 
 ## Saucer roster (Phase 5, PROJECT_BRIEF §4 — stats only): resolve a profile

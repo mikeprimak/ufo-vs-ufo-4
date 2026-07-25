@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+﻿[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
 
@@ -9,7 +9,7 @@ size = Vector3(3, 1.4, 3.6)
 size = Vector3(3, 1.4, 3.6)
 
 [sub_resource type="StandardMaterial3D" id="tank_mat"]
-albedo_color = Color(0.32, 0.4, 0.28, 1)
+albedo_color = Color(0.22, 0.26, 0.24, 1)
 
 [sub_resource type="BoxMesh" id="turret_mesh"]
 size = Vector3(1.8, 0.8, 1.8)
@@ -18,7 +18,7 @@ size = Vector3(1.8, 0.8, 1.8)
 size = Vector3(0.3, 0.3, 2.4)
 
 [sub_resource type="StandardMaterial3D" id="barrel_mat"]
-albedo_color = Color(0.24, 0.3, 0.21, 1)
+albedo_color = Color(0.17, 0.2, 0.19, 1)
 
 [node name="Tank" type="StaticBody3D"]
 script = ExtResource("1_tank")

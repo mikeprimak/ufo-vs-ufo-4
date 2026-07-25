@@ -20,6 +20,8 @@ extends Node3D
 
 const SEED := 51                  # fixed: the arena is deterministic, rebuilt identically every load
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+
 # abductable population (3.3 yields, 3.5 diegetic regen) — slot table built
 # by _populate_abductables, run by a DistrictRegen child
 const MILITARY_SCENE := preload("res://scenes/ground/military_vehicle.tscn")
@@ -61,25 +63,25 @@ const PAD_LEVEL := 4.0            # facility apron is dead flat at this height
 
 var _rng := RandomNumberGenerator.new()
 
-# shared materials (few, flat-colored, unshadowed world — low-spec target)
-var _mat_sand := _mat(Color(1, 1, 1))                       # albedo from vertex colors
-var _mat_mesa := _mat(Color(0.66, 0.42, 0.29))
-var _mat_rock := _mat(Color(0.72, 0.55, 0.40))
-var _mat_hull := _mat(Color(0.16, 0.30, 0.33), 0.55, 0.6)   # alien wreck — dark sheen
-var _mat_concrete := _mat(Color(0.55, 0.54, 0.50))
-var _mat_rust := _mat(Color(0.48, 0.30, 0.20))
-var _mat_metal := _mat(Color(0.45, 0.50, 0.46))
-var _mat_asphalt := _mat(Color(0.16, 0.16, 0.18))
-var _mat_frame := _mat(Color(0.85, 0.83, 0.80))
-var _mat_mountain := _mat(Color(0.50, 0.38, 0.30))
+# shared materials (few, flat-colored, unshadowed world — low-spec target).
+# NIGHT PALETTE (6.1, ART_DIRECTION_SPEC §4.1): the whole world lives in dark
+# saturated blue-violet — never black; warmth is reserved for things that
+# matter. These are the LIT band colors; the toon shader derives the shadow
+# band. Mesas darker + cooler than the ground so they read as MASS (cover).
+var _mat_mesa := _mat(Color("3a3448"))                      # spec moonlit mesa
+var _mat_rock := _mat(Color("453c50"))                      # wash rock — a touch warmer
+var _mat_hull := _mat(Color("22333d"), 0.55, 0.6)           # alien wreck — dark teal sheen
+var _mat_concrete := _mat(Color("4e4a5e"))
+var _mat_rust := _mat(Color("5a4148"))                      # muted warm hint, no glow
+var _mat_metal := _mat(Color("444c58"))
+var _mat_asphalt := _mat(Color("24222e"))
+var _mat_frame := _mat(Color("6a667e"))                     # light lattice structures
+var _mat_mountain := _mat(Color("322c42"))                  # horizon ring — dark shapes
 
 
 func _enter_tree() -> void:
 	var t0 := Time.get_ticks_msec()
 	_rng.seed = SEED
-	_mat_sand.vertex_color_use_as_albedo = true
-	# grid winding is authored for top-down view; two-sided is cheap insurance
-	_mat_sand.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_build_terrain()
 	_build_crater()
 	_build_mesa_maze()
@@ -89,7 +91,50 @@ func _enter_tree() -> void:
 	_build_outskirts()
 	_populate_abductables()
 	_place_respawn_points()
+	# 6.1 toon pipeline: every arena material to banded moonlight, NO outlines
+	# (§3.2 — scenery never outlines; abductables/saucers toonify themselves)
+	ArtPipeline.toonify(self, false)
+	# environment needs the HOST scene's light — siblings may not exist yet
+	_build_night.call_deferred()
 	print("[sector51] arena built in %d ms" % (Time.get_ticks_msec() - t0))
+
+
+## Sector 51 is night under moonlight (6.1, spec §4.2): procedural sky
+## (gradient + haze band + stars + the oversized moon) and ONE directional
+## light — the scene's existing sun is retargeted into the moon so the sky
+## disc and the banding provably agree. No realtime shadows (PERFORMANCE.md).
+func _build_night() -> void:
+	var host := get_parent()
+	if host == null:
+		return
+	var has_env := false
+	var moon: DirectionalLight3D = null
+	for n in host.get_children():
+		if n is WorldEnvironment:
+			has_env = true
+		elif n is DirectionalLight3D and moon == null:
+			moon = n
+	if not has_env:
+		var sky := Sky.new()
+		sky.sky_material = ArtPipeline.sky_material()
+		var env := Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.10, 0.09, 0.16)  # faint violet for the accents
+		var we := WorldEnvironment.new()
+		we.name = "NightEnvironment"
+		we.environment = env
+		add_child(we)
+	if moon == null:
+		moon = DirectionalLight3D.new()
+		moon.name = "Moon"
+		add_child(moon)
+	moon.light_color = ArtPipeline.MOON_LIGHT_COLOR
+	moon.light_energy = 1.0
+	moon.shadow_enabled = false
+	moon.global_transform = Transform3D(
+			Basis.looking_at(-ArtPipeline.MOON_DIR), Vector3(0.0, 80.0, 0.0))
 
 
 # ---------------------------------------------------------------- terrain ----
@@ -131,15 +176,17 @@ func _rect_mask(x: float, z: float, x0: float, x1: float,
 ## District tinting rides the terrain verts — at speed you read WHERE you are
 ## from the ground color alone (spec: readability).
 func _terrain_color(x: float, z: float, h: float) -> Color:
-	var c := Color(0.76, 0.62, 0.42)   # base desert sand
+	# NIGHT PALETTE (6.1, §4.1): moonlit sand base; district reads survive in
+	# violet — the toon terrain shader derives the shadow band from these.
+	var c := Color("4a4258")           # spec moonlit sand
 	var r := Vector2(x, z).length()
 	if r < 75.0:                       # scorch darkens toward the crash site
-		c = c.lerp(Color(0.35, 0.28, 0.24), (1.0 - r / 75.0) * 0.8)
-	# high ground goes rockier and redder (mesa country)
-	c = c.lerp(Color(0.72, 0.44, 0.30), clampf((h - 6.0) / 10.0, 0.0, 0.6))
-	if z > 50.0:                       # washes bleach pale
-		c = c.lerp(Color(0.85, 0.74, 0.55), smoothstep(50.0, 90.0, z) * 0.7)
-	c = c.lerp(Color(0.52, 0.51, 0.47),
+		c = c.lerp(Color("221e30"), (1.0 - r / 75.0) * 0.8)
+	# high ground gets the sparing warm dune-top hint (spec #5A4E5C)
+	c = c.lerp(Color("5a4e5c"), clampf((h - 6.0) / 10.0, 0.0, 0.6))
+	if z > 50.0:                       # washes lift paler — the chase floor reads
+		c = c.lerp(Color("5c5468"), smoothstep(50.0, 90.0, z) * 0.7)
+	c = c.lerp(Color("45425a"),        # facility apron — man-made grey-violet
 			_rect_mask(x, z, -175.0, -72.0, -80.0, 80.0, 12.0) * 0.65)
 	# faint mottling so the open flats aren't dead flat color
 	c = c.darkened(0.06 * (sin(x * 0.31) * sin(z * 0.29) * 0.5 + 0.5))
@@ -206,7 +253,8 @@ func _build_terrain() -> void:
 	body.add_child(cs)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _mat_sand
+	# banded vertex-color terrain shader (6.1) — two-sided for the grid winding
+	mi.material_override = ArtPipeline.terrain_material()
 	body.add_child(mi)
 	add_child(body)
 

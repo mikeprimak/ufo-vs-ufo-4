@@ -5,6 +5,7 @@ extends StaticBody3D
 ## rewards a missile over gun chip. Dead = scorched wreck left in place, so a
 ## cleared area READS cleared. Doesn't score, doesn't regen. Silent (4.2).
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const SHELL_SCRIPT := preload("res://scripts/tank_shell.gd")
 const SHELL_POOL := 3
 const FLASH_TIME := 0.08
@@ -29,6 +30,9 @@ var _wreck_mat := StandardMaterial3D.new()
 func _ready() -> void:
 	add_to_group("targets")
 	health = Tuning.tank_health
+	# 6.1: banded lighting, NO outline (not abductable — §3.2). Must run before
+	# the base-material cache so the hit-flash restores the TOON material.
+	ArtPipeline.toonify(self, false)
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.albedo_color = Color(1, 1, 1)
 	_wreck_mat.albedo_color = Color(0.12, 0.11, 0.1)

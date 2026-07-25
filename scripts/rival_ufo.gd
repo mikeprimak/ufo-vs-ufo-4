@@ -22,6 +22,7 @@ enum State { HUNT, FIGHT, FLEE }
 ## profile per rival.
 @export var saucer_id := ""
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -77,6 +78,11 @@ func _ready() -> void:
 	_goal = global_position
 	_ram_cd = Tuning.rival_ram_interval * randf_range(0.5, 1.0)  # desync multiple rivals
 	apply_profile(saucer_id if saucer_id != "" else "classic")
+	# 6.1: hero-object treatment (banded + outline) + identity strips — the
+	# combatant index keys the color, so five rivals get five different noses
+	ArtPipeline.toonify(self, true)
+	ArtPipeline.apply_identity(_visual,
+			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
 
 
 ## Saucer roster (Phase 5, mirror of the player's): stats only — the AI's

@@ -2,7 +2,33 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-25, thirteenth sitting) — PHASE 5 ROSTER BUILT ("continue building" ruling) → **THE WHOLE 4.2→5 STACK AWAITS THE BATCH PLAYTEST**
+## ⚑ CURRENT STATE (2026-07-25, thirteenth sitting, close) — 6.1 TOON PIPELINE BUILT ON TOP → **THE BATCH PLAYTEST NOW COVERS 4.2 → 4.5 → 5 → 6.1, ALL UNTESTED**
+
+**Session ended at the usage limit** — 6.1 committed headless-clean but **NO ONE has SEEN the night look render** (headless can't; the movie-writer visual check was skipped). First thing next session or first thing Mike does: open `tests/arena_test.tscn` in the editor and LOOK. If the world renders black/wrong, the suspects are `light()` support in the Compatibility renderer and the sky shader — all in `assets/shaders/` + `scripts/art_pipeline.gd`, and reverting the commit tagged in git restores the daytime look wholesale.
+
+## Phase 6.1 block (this sitting) — TOON PIPELINE: banded night, outlines, sky (ART_DIRECTION_SPEC §3/§4)
+
+- **Banded moonlight:** custom `light()` shaders, 3 hard steps, band colors per material (spec palette exact, shadow = lit × cool ratio). Terrain variant rides the repainted vertex colors. No ambient/specular — two colors ARE the lighting.
+- **Outlines = semantic** (§3.2): shared inverted-hull next_pass on saucers + abductables ONLY, applied by `ArtPipeline.toonify(root, outline)` — humans/vehicles/saucers call it themselves; the arena builder toonifies scenery with outline OFF. Materials cached per-source (87 humans share one).
+- **Night world:** arena `_mat_*` + terrain ramp repainted to §4.1 violet at source; sky is procedural (`night_sky.gdshader` — gradient, haze band, stars, OVERSIZED moon) built by the arena's deferred `_build_night()`, which also retargets the host scene's Sun into the moon (one shared MOON_DIR so sky disc and banding agree). Flat test scenes keep their plain look on purpose (only entities toonify there).
+- **Legibility accents (§4.3):** humans + shotgunners carry a warm ember dot (new mesh in their scenes), jeeps a red running light, vans an amber beacon — warm dots = health · red = weapon · amber = defensive, no UI needed. Saucer hulls #1A1A24; identity emissive strips per combatant index (azure player / yellow / violet / orange / silver / lime — spec open #2 first guess).
+- **Deferred to 6.3:** facility glow (§4.4), bloom, magenta fire recolor, beam VFX (hex already exact #4DFFC3).
+- **Verified:** 9 scenes headless exit 0, zero SCRIPT/engine/shader ERROR; probe PASS. **Not verified: any actual pixel.** Committed; tag `step-6.1-toon` after your verdict.
+
+## How to playtest 6.1 (tests/arena_test.tscn — LOOK first, fly second)
+- **Does it render at all?** Night violet world, gradient sky, big warm moon, stars. Black screen / hot pink = shader failure on your GPU — report, revert is one commit.
+- **The organising principle (§1):** cool dark world, warm/neon only on things that matter. Screenshot-test it: is a random frame instantly THIS game?
+- **Banding:** hard 2–3 step light edges on mesas/dunes/props — no smooth falloff anywhere. Band thresholds are shader uniforms (`band_hi`/`band_lo`).
+- **Outlines:** saucers + loot outlined, scenery NOT. Does outlined-means-grabbable read? Width uniform on `outline_hull.gdshader`.
+- **Legibility at speed:** from cruise height at night — can you tell human (warm dot) / jeep (red) / van (amber) / cow (bulk) apart without reading silhouettes? That's §4.3's whole job.
+- **Identity strips:** six saucers, six emissive colors — who's who in a furball? Do any two read as the same? (Open #2 — these are swappable constants in art_pipeline.gd.)
+- **CLOAK CHECK (known open):** cloak a rival (or yourself) — does the OUTLINE fade with the hull, or does a ghost outline float around? If it ghosts, that's a real bug to log.
+- **Perf (F3):** the outline pass doubles draw calls on ~90 hero objects and every material became a ShaderMaterial. Integrated graphics must still hold ~60 — if it dips vs the twelfth sitting, say by how much.
+- **The question worth answering:** does the game suddenly look like a GAME — and is the night+toon+outline identity strong enough to build 6.2 (Synty silhouettes) on?
+
+---
+
+## Previous (2026-07-25, thirteenth sitting, part 1) — PHASE 5 ROSTER BUILT ("continue building" ruling)
 
 **User said "continue building game" — per the standing workflow that means BUILD, not a playtest verdict**, so Phase 5 (five-saucer roster, stats only) is now code-complete on top of the untested Phase 4 stack. **The batch playtest now covers 4.2 → 4.3 → 4.4 → 4.5 → 5** (checklists stacked below, play in that order; sandbox scenes first, then the arena). No tags have landed for ANY of it — `step-4.2-blast-drones` / `step-4.3-sniper` / `step-4.4-defensive` / `step-4.5-distribution` / `step-5-roster` all wait on verdicts. Every number is still a first guess; 4.5's deferred balance half + the roster spread tune on what the playtest finds. **NOTE:** arena_test's five rivals now each fly a roster profile (stats only — all Phase 4 mechanics identical), so the 4.x arena checklists run against a varied field; if a 4.x number feels off, check whether it's the weapon or the profile flying it. **After the verdicts → PHASE 6 (presentation).**
 

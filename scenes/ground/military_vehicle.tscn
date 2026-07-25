@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/abductable_vehicle.gd" id="1_vehicle"]
 
@@ -6,19 +6,29 @@
 size = Vector3(1.7, 0.7, 3.6)
 
 [sub_resource type="StandardMaterial3D" id="olive_mat"]
-albedo_color = Color(0.32, 0.4, 0.22, 1)
+albedo_color = Color(0.29, 0.333, 0.408, 1)
 
 [sub_resource type="BoxMesh" id="cab_mesh"]
 size = Vector3(1.5, 0.6, 1.4)
 
 [sub_resource type="StandardMaterial3D" id="olive_dark_mat"]
-albedo_color = Color(0.24, 0.3, 0.16, 1)
+albedo_color = Color(0.227, 0.259, 0.329, 1)
 
 [sub_resource type="BoxMesh" id="barrel_mesh"]
 size = Vector3(0.18, 0.18, 2.2)
 
 [sub_resource type="StandardMaterial3D" id="gunmetal_mat"]
-albedo_color = Color(0.2, 0.22, 0.2, 1)
+albedo_color = Color(0.165, 0.188, 0.235, 1)
+
+[sub_resource type="SphereMesh" id="running_light_mesh"]
+radius = 0.11
+height = 0.22
+
+[sub_resource type="StandardMaterial3D" id="running_light_mat"]
+albedo_color = Color(1, 0.231, 0.231, 1)
+emission_enabled = true
+emission = Color(1, 0.231, 0.231, 1)
+emission_energy_multiplier = 2.0
 
 [node name="MilitaryVehicle" type="Node3D"]
 script = ExtResource("1_vehicle")
@@ -41,3 +51,8 @@ surface_material_override/0 = SubResource("olive_dark_mat")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -1.4)
 mesh = SubResource("barrel_mesh")
 surface_material_override/0 = SubResource("gunmetal_mat")
+
+[node name="RunningLight" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0.7)
+mesh = SubResource("running_light_mesh")
+surface_material_override/0 = SubResource("running_light_mat")

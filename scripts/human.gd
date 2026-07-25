@@ -10,6 +10,7 @@ extends Node3D
 
 signal abducted
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const SUCK_POINT_DROP := 0.8   # pull target sits this far under the hull
 const DROP_TIME := 0.7         # s of tumble from the wreck to the ground (cosmetic)
 
@@ -38,6 +39,9 @@ func _ready() -> void:
 	add_to_group("abductable")  # the beam's opt-in flag — scenery never joins
 	add_to_group("humans")      # human-specific subset (rival hunt AI, drop bookkeeping)
 	add_to_group("human")       # materialized (present in the world) — for the pool spawner's field count
+	# 6.1: banded lighting + the inverted-hull outline — abductables are one of
+	# the two things that outline (§3.2: outlined = interactable)
+	ArtPipeline.toonify(self, true)
 
 
 ## Yield metadata (3.3, ECONOMY_V2 §5): what the voomp gives the abductor.

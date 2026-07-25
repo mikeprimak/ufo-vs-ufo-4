@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## and shoot it like a rival, not outrun it. Fragile — a short burst or one
 ## missile. Death = nose-dive to the ground, then the burst. Doesn't score.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const FLASH_TIME := 0.08
@@ -32,6 +33,8 @@ func _ready() -> void:
 	add_to_group("targets")
 	health = Tuning.plane_health
 	_dir = -transform.basis.z
+	# 6.1: banded lighting, no outline; before the flash cache (see tank.gd)
+	ArtPipeline.toonify(self, false)
 	_base_mat = _mesh.get_surface_override_material(0)
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.albedo_color = Color(1, 1, 1)

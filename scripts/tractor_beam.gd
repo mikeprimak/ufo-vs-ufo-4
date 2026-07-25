@@ -36,7 +36,9 @@ func _ready() -> void:
 	_cone_mat = StandardMaterial3D.new()
 	_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_cone_mat.albedo_color = Color(0.45, 1.0, 0.8, 0.0)
+	# reserved combat color (ART_DIRECTION_SPEC §4.5): the beam owns acid
+	# #4DFFC3 — this hue appears NOWHERE else in the world
+	_cone_mat.albedo_color = Color(0.302, 1.0, 0.765, 0.0)
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = CONE_TOP_FRAC
 	mesh.bottom_radius = 1.0
