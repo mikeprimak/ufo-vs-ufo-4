@@ -20,6 +20,7 @@ var owns_match := true
 var _live: Array[Node3D] = []       # per-slot current object (null = empty)
 var _cd: Array[float] = []          # per-slot countdown; <0 = not yet started
 var _was: Array[bool] = []          # edge-detect: had an object last tick
+var _filled := false                # initial fill done (it must be deferred)
 
 
 func _ready() -> void:
@@ -28,14 +29,25 @@ func _ready() -> void:
 	_live.resize(slots.size())
 	_cd.resize(slots.size())
 	_was.resize(slots.size())
-	# initial fill is instant AT the spot — regen is what must be diegetic,
-	# the pre-match arena just starts populated
+	# DEFERRED initial fill: our _ready runs while the arena is still mid
+	# scene-setup, and add_child into a busy parent is rejected outright
+	# ("Parent node is busy setting up children") — every slot would silently
+	# fail. Same trap the retired human_spawner documented. The fill is still
+	# instant AT the spots — regen is what must be diegetic, the pre-match
+	# arena just starts populated.
+	_initial_fill.call_deferred()
+
+
+func _initial_fill() -> void:
 	for i in slots.size():
 		_live[i] = _spawn(slots[i], false)
 		_was[i] = true
+	_filled = true
 
 
 func _process(delta: float) -> void:
+	if not _filled:
+		return  # before the deferred fill, empty slots aren't "eaten"
 	for i in slots.size():
 		if is_instance_valid(_live[i]):
 			continue

@@ -356,7 +356,7 @@ Applied before playtesting 2.1. Details in DECISIONS (2.1r block).
 
 ## How to run
 - Editor: open the project in Godot 4.7.1 (`C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64.exe`).
-- Headless smoke test (exit 0 = clean; run `--import` first when assets were added):
+- Headless smoke test (run `--import` first when assets were added). **Exit 0 alone is NOT clean** — also grep the output for `SCRIPT ERROR` *and* engine `^ERROR:` lines (the 3.6 empty-arena bug exited 0 silently — a rejected add_child is an engine ERROR, not a script error):
   ```
   C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64_console.exe --headless --path . --import
   C:\Users\avoca\Godot\Godot_v4.7.1-stable_win64_console.exe --headless --path . --quit-after 120
