@@ -2,9 +2,27 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-24, twelfth sitting, close) — PHASE 4 CODE-COMPLETE, **ENTIRELY UNTESTED** (user: "this stuff is untested. i will next time")
+## ⚑ CURRENT STATE (2026-07-25, thirteenth sitting) — PHASE 5 ROSTER BUILT ("continue building" ruling) → **THE WHOLE 4.2→5 STACK AWAITS THE BATCH PLAYTEST**
 
-**NEXT SESSION IS THE BATCH PLAYTEST, not Phase 5.** Steps 4.2 → 4.5 (radial blast + drone swarm with three same-day retunes · sniper laser + zoom exception · the full six-item defensive set · the §5 district distribution) are all built, harness-verified, and headless-clean — but **NONE have been played**. Every damage/duration number is a first guess; the deferred "balance half" of 4.5 runs on what the playtest finds. Work the four checklists below in play order (4.2 → 4.3 → 4.4 → 4.5, sandbox `tests/weapons4_test.tscn` first, then the arena) and expect retune rounds like 4.2's before any tags land (`step-4.2-blast-drones` / `step-4.3-sniper` / `step-4.4-defensive` / `step-4.5-distribution`). Phase 5 (saucer roster) only starts after the verdicts.
+**User said "continue building game" — per the standing workflow that means BUILD, not a playtest verdict**, so Phase 5 (five-saucer roster, stats only) is now code-complete on top of the untested Phase 4 stack. **The batch playtest now covers 4.2 → 4.3 → 4.4 → 4.5 → 5** (checklists stacked below, play in that order; sandbox scenes first, then the arena). No tags have landed for ANY of it — `step-4.2-blast-drones` / `step-4.3-sniper` / `step-4.4-defensive` / `step-4.5-distribution` / `step-5-roster` all wait on verdicts. Every number is still a first guess; 4.5's deferred balance half + the roster spread tune on what the playtest finds. **NOTE:** arena_test's five rivals now each fly a roster profile (stats only — all Phase 4 mechanics identical), so the 4.x arena checklists run against a varied field; if a 4.x number feels off, check whether it's the weapon or the profile flying it. **After the verdicts → PHASE 6 (presentation).**
+
+## Phase 5 block (this sitting) — FIVE-SAUCER ROSTER, STATS ONLY (PROJECT_BRIEF §4)
+
+**Five profiles, zero specials, one mechanism:** `Tuning.saucer_profiles` = multipliers on the shared baselines, applied by `apply_profile()` on both saucer bodies. Axes: speed · accel · turn (= aim speed) · durability · beam radius · **beam strength (divides the ~1s draw-up — a strong beam shrinks the swipe steal window, so beam speed IS swipe safety)** · size (visual + real hitbox).
+
+- **The roster** (full table in NUMBERS.md): **Classic** (baseline) · **Mothership** (0.8 spd, 210 hp, 1.6 beam radius, WEAK 0.75 beam = 1.33s transit, 1.3 size — the designed swipe magnet) · **Scout** (1.2 spd, 97 hp, 0.75 beam, 0.8 size) · **Interceptor** (turn 1.3 — the duelist; my pick) · **Harvester** (1.5 beam = 0.67s transit, 165 hp — the economy character; my pick). The two extra picks cover the axes the suggested trio left unused — swap freely.
+- **Player selects via `Tuning.player_saucer`** ("classic"); the real select screen is Phase 7. **Rivals default to classic** (legacy scenes byte-identical in behavior); arena_test's five each fly one profile.
+- **Rival AI handicaps stack on top** of profiles (a Scout rival is fast but still a moderate shot). Flee/food/shield thresholds stay ABSOLUTE hp — a fat Mothership flees "later" in pool terms; deliberate, revisit in balance.
+- **Verified:** throwaway harness (deleted) 13/13 — pools 210/150/165 land, hitbox+visual scale without re-apply compounding, per-body beam radius, classic fallback, and a REAL measured 39-frame (~0.65s) harvester draw-up vs the 1.0s baseline. All 10 scenes headless exit 0, zero SCRIPT/engine ERROR; probe PASS with the roster live.
+- Committed; tag `step-5-roster` after your verdict — **that closes PHASE 5 → next is PHASE 6 (presentation: toon pipeline, Synty import, VFX, audio).**
+
+## How to playtest 5 (roster sandbox: tests/roster_test.tscn · full brawl: tests/arena_test.tscn)
+- **The lineup:** five parked saucers W→E — Classic, Mothership, Scout, Interceptor, Harvester. The size read alone (0.8 vs 1.3) should tell you who's who at a glance.
+- **Keys 1-5 switch YOUR saucer live** (label top-left). Fly a lap as each: Scout should feel darty and twitchy, Mothership like a barge with authority, Interceptor's nose should SNAP onto targets (turn is aim).
+- **The beam stats:** vacuum the human row as Mothership (huge swathe, SLOW draw — watch the catch dangle) then as Harvester (narrower, the voomp lands visibly sooner). Steal from the parked Mothership mid-transit — its 1.33s window should feel like an open door vs the Harvester's 0.67s.
+- **In the arena:** the Scout rival should be the annoying one, the Mothership the one you farm steals off, the Interceptor the one that out-guns you in a straight duel. Do the five READ as different pilots before any art lands?
+- **Durability check:** kill the Mothership rival (210 hp) vs the Scout (97) — does tanky-vs-fragile parse in fight length without a health bar over their heads?
+- **The question worth answering:** with stats only — no specials — do you have a FAVORITE after ten minutes, and is any profile an obvious never-pick (the 4.5-style balance data for the roster spread)?
 
 ---
 

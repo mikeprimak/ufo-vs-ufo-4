@@ -26,18 +26,23 @@ target_path = NodePath("../PlayerUFO")
 
 [node name="Rival1" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 15, -60)
+saucer_id = "mothership"
 
 [node name="Rival2" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 15, 30)
+saucer_id = "scout"
 
 [node name="Rival3" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 15, 60)
+saucer_id = "interceptor"
 
 [node name="Rival4" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 15, 120)
+saucer_id = "harvester"
 
 [node name="Rival5" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15, -100)
+saucer_id = "classic"
 
 [node name="Tanks" type="Node3D" parent="."]
 

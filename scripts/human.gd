@@ -22,7 +22,9 @@ var _drop_to := Vector3.ZERO
 var _drop_t := 0.0
 var _puller: Node3D = null
 var _grab_from := Vector3.ZERO # where the beam caught it — the transit path start
-var _transit_t := 0.0          # 0..1 over Tuning.beam_transit_time
+var _transit_t := 0.0          # 0..1 over the puller's transit time
+var _transit_time := 1.0       # this draw-up's duration — the PULLER's beam strength
+							   # sets it (Phase 5 roster), captured per grab/steal
 var _t := 0.0
 var _walking := false          # diegetic entry (3.5) — en route from source to spot
 var _walk_to := Vector3.ZERO
@@ -79,6 +81,7 @@ func begin_abduct(puller: Node3D) -> void:
 	_puller = puller
 	_grab_from = global_position
 	_transit_t = 0.0
+	_transit_time = _puller_transit_time(puller)
 
 
 ## Abduction swipe hand-off (WEAPONS_SPEC §4, 3.2): mid-transit theft. The
@@ -90,6 +93,15 @@ func swipe_to(thief: Node3D) -> void:
 	_puller = thief
 	_grab_from = global_position
 	_transit_t = 0.0
+	_transit_time = _puller_transit_time(thief)
+
+
+## Saucer roster (Phase 5): beam strength scales the draw-up — a strong beam
+## lands the voomp sooner, so its steal window is genuinely shorter. Guarded
+## for pullers without a profile (baseline ~1s stands for them).
+func _puller_transit_time(puller: Node3D) -> float:
+	return puller.beam_transit_time() if puller.has_method("beam_transit_time") \
+			else Tuning.beam_transit_time
 
 
 ## Drop-on-wreck spill (§7): tumble visibly out of the wreck point and fall to
@@ -140,7 +152,7 @@ func _process(delta: float) -> void:
 	# catch along beneath it and the swipe window (3.2) is the same length for
 	# everyone. Lerp from the static grab point to the live puller position
 	# lands exactly under the hull at t = 1 no matter how the saucer moves.
-	_transit_t = minf(_transit_t + delta / Tuning.beam_transit_time, 1.0)
+	_transit_t = minf(_transit_t + delta / _transit_time, 1.0)
 	var rise := _transit_t * _transit_t  # accelerating suction — slow lift-off, fast finish
 	var target := _puller.global_position + Vector3.DOWN * SUCK_POINT_DROP
 	global_position = _grab_from.lerp(target, rise)

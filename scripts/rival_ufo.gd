@@ -17,6 +17,11 @@ enum State { HUNT, FIGHT, FLEE }
 ## live: a stationary abduction dummy to practice the steal on.
 @export var hold_position := false
 
+## Saucer roster (Phase 5 — stats only): "" = classic baseline, so every
+## legacy test scene keeps today's rival unchanged; arena_test assigns one
+## profile per rival.
+@export var saucer_id := ""
+
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -44,6 +49,12 @@ var _ram_hit_cd := 0.0              # s between rams WE deal (mirror of player's
 var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
 var _swipe_dive_len := 1.0          # this dive's full arc duration (fitted to the pass)
 var _avoid_sign := 1.0              # preferred dodge side — sticky so whiskers don't jitter
+var _stat_speed := 1.0              # resolved roster profile (Phase 5 — apply_profile)
+var _stat_accel := 1.0
+var _stat_turn := 1.0
+var _stat_beam_radius := 1.0
+var _stat_beam_strength := 1.0
+var _base_shape: Shape3D = null     # unscaled collision disc — size re-applies from it
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -65,6 +76,38 @@ func _ready() -> void:
 	_health.regenerated.connect(_on_regenerated)
 	_goal = global_position
 	_ram_cd = Tuning.rival_ram_interval * randf_range(0.5, 1.0)  # desync multiple rivals
+	apply_profile(saucer_id if saucer_id != "" else "classic")
+
+
+## Saucer roster (Phase 5, mirror of the player's): stats only — the AI's
+## rival_* handicaps (speed scale, aim error, think tick) stack ON TOP of the
+## profile, so a Scout rival is a fast moderate pilot, not a fast crack shot.
+func apply_profile(id: String) -> void:
+	var p: Dictionary = Tuning.saucer_profile(id)
+	_stat_speed = p.speed
+	_stat_accel = p.accel
+	_stat_turn = p.turn
+	_stat_beam_radius = p.beam_radius
+	_stat_beam_strength = p.beam_strength
+	_health.set_max_health(Tuning.max_health * p.durability)
+	if _base_shape == null:
+		_base_shape = _shape.shape
+	var s: float = p.size
+	_visual.scale = Vector3.ONE * s
+	var shape: CylinderShape3D = _base_shape.duplicate()
+	shape.radius *= s
+	shape.height *= s
+	_shape.shape = shape
+
+
+## Beam stats (Phase 5): shared beam + drawn-up objects read the owner's
+## profile — see the player's twin for the swipe-window reasoning.
+func beam_radius() -> float:
+	return Tuning.beam_capture_radius * _stat_beam_radius
+
+
+func beam_transit_time() -> float:
+	return Tuning.beam_transit_time / _stat_beam_strength
 
 
 ## Body-level contracts (§5b pattern) — weapons, rams, and the beam talk to
@@ -144,9 +187,9 @@ func _physics_process(delta: float) -> void:
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 
 	# steer toward the goal with arrival ease (the creep that lets dwell build)
-	var max_speed := Tuning.max_move_speed * Tuning.rival_speed_scale
+	var max_speed := Tuning.max_move_speed * _stat_speed * Tuning.rival_speed_scale
 	if _ram_left > 0.0:
-		max_speed = Tuning.max_move_speed  # the lunge is the one full-speed moment
+		max_speed = Tuning.max_move_speed * _stat_speed  # the lunge is the one full-speed moment
 	if _sniper and _sniper.is_charging():
 		max_speed *= Tuning.sniper_charge_speed_scale  # committed to the 3-2-1, same cost as the player
 	if _boost and _boost.is_boosting():
@@ -158,7 +201,7 @@ func _physics_process(delta: float) -> void:
 	if dist > ARRIVE_RADIUS:
 		desired = to_goal / dist * max_speed * clampf(dist / SLOW_RADIUS, 0.2, 1.0)
 	desired = _avoid(desired)  # nav fix (3.6): whiskers bend intent around walls
-	_flat = _flat.move_toward(desired, Tuning.rival_accel * delta)
+	_flat = _flat.move_toward(desired, Tuning.rival_accel * _stat_accel * delta)
 
 	# hover: hold height above terrain, same probe as the player
 	_swipe_dive_t = maxf(_swipe_dive_t - delta, 0.0)
@@ -501,7 +544,7 @@ func _apply_facing(delta: float) -> void:
 		return
 	var target_yaw := atan2(-face_dir.x, -face_dir.z)  # facing is -Z
 	rotation.y = rotate_toward(rotation.y, target_yaw,
-			deg_to_rad(Tuning.rival_turn_deg) * delta)
+			deg_to_rad(Tuning.rival_turn_deg * _stat_turn) * delta)
 
 
 ## Contacts (1.7 rules, mirrored from the player): saucer hit at speed = ram
@@ -525,7 +568,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if _swipe_dive_t > 0.0 \
 			or (other.has_method("is_swipe_diving") and other.is_swipe_diving()):
 		return
-	var frac := clampf(speed / Tuning.max_move_speed, 0.0, 1.0)
+	var frac := clampf(speed / (Tuning.max_move_speed * _stat_speed), 0.0, 1.0)
 	if frac < Tuning.ram_min_speed_frac:
 		return
 	_ram_hit_cd = Tuning.ram_cooldown

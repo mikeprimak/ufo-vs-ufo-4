@@ -266,6 +266,39 @@ var crash_anim_time := 1.0               # explosion moment before the respawn c
 var weapon_hit_speed_penalty := 0.12     # decaying penalty SHAPE lifted; re-decide the
 var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 caveat)
 
+# ---- Saucer roster (PHASE 5 — PROJECT_BRIEF §4: five saucers, STATS ONLY,
+# ---- the Mario Kart model, no specials). Every entry is a MULTIPLIER on the
+# ---- shared baselines above, so retuning a baseline retunes the whole roster.
+# ---- Axes: speed (move+strafe) · accel · turn (= aim speed) · durability
+# ---- (max health) · beam_radius (vacuum swathe) · beam_strength (DIVIDES the
+# ---- draw-up time — a strong beam lands the voomp sooner, which SHRINKS the
+# ---- swipe steal window: beam speed IS swipe safety) · size (visual + hitbox
+# ---- — bigger is easier to hit and easier to fly through for the steal) ----
+var player_saucer := "classic"           # profile the player flies (select UI is Phase 7; roster_test keys 1-5 cycle it)
+var saucer_profiles := {
+	"classic": {"name": "Classic", "speed": 1.0, "accel": 1.0, "turn": 1.0,
+			"durability": 1.0, "beam_radius": 1.0, "beam_strength": 1.0, "size": 1.0},
+	# slow, tanky, HUGE beam — and the roster's swipe magnet: big hull, weak
+	# (slow) beam = the longest, easiest-to-rob transit in the game
+	"mothership": {"name": "Mothership", "speed": 0.8, "accel": 0.8, "turn": 0.85,
+			"durability": 1.4, "beam_radius": 1.6, "beam_strength": 0.75, "size": 1.3},
+	# fast, fragile, small beam — wins by picking fights and leaving them
+	"scout": {"name": "Scout", "speed": 1.2, "accel": 1.25, "turn": 1.15,
+			"durability": 0.65, "beam_radius": 0.75, "beam_strength": 1.0, "size": 0.8},
+	# the duelist: turn rate is aim speed, so this is the gunfighter profile
+	"interceptor": {"name": "Interceptor", "speed": 1.05, "accel": 1.1, "turn": 1.3,
+			"durability": 0.85, "beam_radius": 0.9, "beam_strength": 1.0, "size": 0.95},
+	# the economy character: strong FAST beam (0.67s transit — the safest
+	# steal profile), sturdy, slightly under-gunned in speed and aim
+	"harvester": {"name": "Harvester", "speed": 0.95, "accel": 1.0, "turn": 0.9,
+			"durability": 1.1, "beam_radius": 1.15, "beam_strength": 1.5, "size": 1.05},
+}
+
+
+func saucer_profile(id: String) -> Dictionary:
+	return saucer_profiles.get(id, saucer_profiles["classic"])
+
+
 # ---- Collision / ram (LIFTED three-feel: graze / thud / shove) ----
 var hard_hit_angle_deg := 45.0           # steeper than this = thud: speed crushed + rebound
 var crash_impact_angle_deg := 70.0       # near-perpendicular — the big-damage tier

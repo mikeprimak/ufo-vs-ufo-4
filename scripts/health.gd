@@ -15,6 +15,7 @@ signal regenerated
 signal health_changed(health: float)
 
 var health := 0.0
+var max_health := 0.0    # per-entity pool (saucer roster durability scales it, Phase 5)
 var wrecked := false
 
 var _regen_left := 0.0
@@ -26,7 +27,8 @@ var _burst: CPUParticles3D
 
 
 func _ready() -> void:
-	health = Tuning.max_health
+	max_health = Tuning.max_health
+	health = max_health
 	entity.add_to_group("targets")
 	_burst = _make_burst()
 	add_child(_burst)
@@ -52,7 +54,7 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 func heal(amount: float) -> void:
 	if wrecked:
 		return
-	health = minf(health + amount, Tuning.max_health)
+	health = minf(health + amount, max_health)
 	health_changed.emit(health)
 
 
@@ -81,9 +83,17 @@ func _die() -> void:
 	died.emit()
 
 
+## Saucer roster (Phase 5): the body applies its durability-scaled pool at
+## spawn — refill to the new max so a profile lands as a clean full tank.
+func set_max_health(value: float) -> void:
+	max_health = value
+	health = value
+	health_changed.emit(health)
+
+
 func _regen() -> void:
 	wrecked = false
-	health = Tuning.max_health
+	health = max_health
 	entity.add_to_group("targets")
 	health_changed.emit(health)
 	regenerated.emit()

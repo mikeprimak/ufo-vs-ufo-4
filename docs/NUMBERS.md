@@ -125,6 +125,16 @@
 ## Combatants
 | Player + rivals | 6 total (5 rivals, hand-placed per district in arena_test) | the `rival_count` dial was never wired — deleted 3.6 |
 
+## Saucer roster (PHASE 5 — PROJECT_BRIEF §4: five saucers, STATS ONLY, no specials)
+All values are MULTIPLIERS on the shared baselines (movement / health / beam tables above), so retuning a baseline retunes the roster. `beam strength` DIVIDES the ~1s draw-up — a strong beam lands the voomp sooner, which shrinks the swipe steal window (beam speed IS swipe safety). `size` scales visual + collision hitbox. Player profile = `player_saucer` ("classic"; select UI is Phase 7 — `tests/roster_test.tscn` keys 1-5 meanwhile). arena_test's five rivals fly one profile each; the AI's `rival_*` handicaps stack on top.
+| Profile | speed | accel | turn (=aim) | durability | beam radius | beam strength | size | Character |
+|---|---|---|---|---|---|---|---|---|
+| Classic | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | the baseline |
+| Mothership | 0.8 | 0.8 | 0.85 | 1.4 (210 hp) | 1.6 | 0.75 (1.33s transit) | 1.3 | slow tank, HUGE beam — the swipe magnet |
+| Scout | 1.2 | 1.25 | 1.15 | 0.65 (97 hp) | 0.75 | 1.0 | 0.8 | fast + fragile — picks fights and leaves them |
+| Interceptor | 1.05 | 1.1 | 1.3 | 0.85 (127 hp) | 0.9 | 1.0 | 0.95 | the duelist — turn is aim speed |
+| Harvester | 0.95 | 1.0 | 0.9 | 1.1 (165 hp) | 1.15 | 1.5 (0.67s transit) | 1.05 | the economy character — safest steal profile |
+
 ## Ground forces
 | Value | Start | Notes |
 |---|---|---|

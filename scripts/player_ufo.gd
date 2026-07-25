@@ -11,7 +11,16 @@ const RAY_UP := 60.0                     # terrain probe span above/below the sa
 const RAY_DOWN := 120.0
 const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
 
+## Saucer roster (Phase 5 — stats only): "" = fly Tuning.player_saucer.
+@export var saucer_id := ""
+
 var look_rate := 0.0                     # abs smoothed yaw rate, deg/s — camera reads it
+var _stat_speed := 1.0                   # resolved profile multipliers (apply_profile)
+var _stat_accel := 1.0
+var _stat_turn := 1.0
+var _stat_beam_radius := 1.0
+var _stat_beam_strength := 1.0
+var _base_shape: Shape3D = null          # unscaled collision disc — size re-applies from it
 
 var _move_input := Vector2.ZERO          # buffered in _process, consumed in physics
 var _steer_input := 0.0                  # right stick X — rotation only (no vertical axis)
@@ -49,7 +58,43 @@ func _ready() -> void:
 	_health.died.connect(_on_died)
 	_health.regenerated.connect(_on_regenerated)
 	_health.health_changed.connect(_on_health_changed)
-	_on_health_changed(Tuning.max_health)
+	apply_profile(saucer_id if saucer_id != "" else Tuning.player_saucer)
+
+
+## Saucer roster (Phase 5, PROJECT_BRIEF §4 — stats only): resolve a profile
+## into the multipliers the movement/aim math reads, scale the pool, and scale
+## the body (visual + collision + shadow) — a bigger saucer is genuinely
+## easier to hit and to fly through for the steal. Re-appliable at runtime
+## (roster_test cycles profiles live), so size always rebuilds from the
+## original unscaled shape instead of compounding.
+func apply_profile(id: String) -> void:
+	var p: Dictionary = Tuning.saucer_profile(id)
+	_stat_speed = p.speed
+	_stat_accel = p.accel
+	_stat_turn = p.turn
+	_stat_beam_radius = p.beam_radius
+	_stat_beam_strength = p.beam_strength
+	_health.set_max_health(Tuning.max_health * p.durability)
+	if _base_shape == null:
+		_base_shape = _col.shape
+	var s: float = p.size
+	_visual.scale = Vector3.ONE * s
+	_shadow.scale = Vector3(s, 1.0, s)
+	var shape: CylinderShape3D = _base_shape.duplicate()
+	shape.radius *= s
+	shape.height *= s
+	_col.shape = shape
+
+
+## Beam stats (Phase 5): the beam and the object it draws up read the OWNER's
+## profile. A strong beam finishes the voomp sooner — beam_transit_time is the
+## swipe steal window, so beam strength is literally swipe safety.
+func beam_radius() -> float:
+	return Tuning.beam_capture_radius * _stat_beam_radius
+
+
+func beam_transit_time() -> float:
+	return Tuning.beam_transit_time / _stat_beam_strength
 
 
 ## Body-level damage entry (§5b pattern: weapons talk to the body, the body
@@ -130,8 +175,8 @@ func _physics_process(delta: float) -> void:
 	# x = strafe, y = fwd/back — full-speed circle-strafe (AIMING_SPEC §3).
 	_apply_steering(delta)
 	var desired: Vector3 = Basis(Vector3.UP, rotation.y) \
-			* Vector3(_move_input.x * Tuning.strafe_speed,
-					0.0, _move_input.y * Tuning.max_move_speed)
+			* Vector3(_move_input.x * Tuning.strafe_speed * _stat_speed,
+					0.0, _move_input.y * Tuning.max_move_speed * _stat_speed)
 	if _sniper and _sniper.is_charging():
 		# sniper charge (4.3, §2.5): slowed, not frozen — full speed is too
 		# safe, a dead stop is a death sentence in a five-way fight
@@ -147,7 +192,8 @@ func _physics_process(delta: float) -> void:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
-		flat = flat.move_toward(desired * _speed_ramp, Tuning.move_accel * delta)
+		flat = flat.move_toward(desired * _speed_ramp,
+				Tuning.move_accel * _stat_accel * delta)
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 	_scrape_cooldown = maxf(_scrape_cooldown - delta, 0.0)
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)
@@ -214,13 +260,14 @@ func _apply_steering(delta: float) -> void:
 		assist *= Tuning.sniper_zoom_turn_scale
 	# settle-lerp on the turn RATE (donor trick): the turn eases up to speed
 	# and eases to rest — smooth, controllable, no snap
-	var desired := steer * Tuning.turn_rate_deg * Tuning.aim_sensitivity * assist
+	var desired := steer * Tuning.turn_rate_deg * _stat_turn \
+			* Tuning.aim_sensitivity * assist
 	_turn_vel = lerpf(_turn_vel, desired, 1.0 - exp(-Tuning.turn_settle_lerp * delta))
 	look_rate = absf(_turn_vel)
 	var yaw_delta := -deg_to_rad(_turn_vel) * delta
 	# mouse steers raw — mouse users supply their own smoothing
 	yaw_delta += -_mouse_delta.x * deg_to_rad(Tuning.mouse_turn_deg_per_px) \
-			* Tuning.aim_sensitivity * assist
+			* _stat_turn * Tuning.aim_sensitivity * assist
 	_mouse_delta = Vector2.ZERO
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
 
@@ -320,7 +367,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if _swipe_dive_t > 0.0 \
 			or (other.has_method("is_swipe_diving") and other.is_swipe_diving()):
 		return
-	var frac := clampf(speed / Tuning.max_move_speed, 0.0, 1.0)
+	var frac := clampf(speed / (Tuning.max_move_speed * _stat_speed), 0.0, 1.0)
 	if frac < Tuning.ram_min_speed_frac:
 		return
 	_ram_cooldown = Tuning.ram_cooldown
@@ -395,7 +442,8 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	# The saucer stays FLAT in travel — no lean, no bank (user call). Feel
 	# lives in the hover bob + an occasional gentle wobble (also user calls).
 	_bob_time += delta
-	var speed_frac: float = clampf(flat_vel.length() / Tuning.max_move_speed, 0.0, 1.0)
+	var speed_frac: float = clampf(
+			flat_vel.length() / (Tuning.max_move_speed * _stat_speed), 0.0, 1.0)
 	var bob_scale: float = 1.0 - 0.7 * speed_frac
 	_visual.position.y = Tuning.hover_bob_amplitude * bob_scale \
 			* sin(TAU * Tuning.hover_bob_hz * _bob_time)

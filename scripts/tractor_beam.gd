@@ -258,14 +258,23 @@ func is_engaged() -> bool:
 func _find_captures() -> Array[Node3D]:
 	var caught: Array[Node3D] = []
 	var p := player.global_position
+	var radius := _capture_radius()
 	for a in get_tree().get_nodes_in_group("abductable"):
 		var a3 := a as Node3D
 		if a3 == null or a3.global_position.y > p.y - 1.0:
 			continue
 		var d := Vector2(a3.global_position.x - p.x, a3.global_position.z - p.z).length()
-		if d <= Tuning.beam_capture_radius:
+		if d <= radius:
 			caught.append(a3)
 	return caught
+
+
+## Saucer roster (Phase 5): the vacuum swathe is a character stat — read the
+## owner's profile. Guarded so bodies without a roster (decoys etc.) keep the
+## baseline radius.
+func _capture_radius() -> float:
+	return player.beam_radius() if player.has_method("beam_radius") \
+			else Tuning.beam_capture_radius
 
 
 ## Transient visual (ECONOMY §11): full-width column while anything is in
@@ -277,7 +286,7 @@ func _update_cone(ground_y: float) -> void:
 		_cone.visible = false
 		return
 	var length := maxf(global_position.y - ground_y, 0.1)
-	var radius := Tuning.beam_capture_radius
+	var radius := _capture_radius()
 	_cone.visible = true
 	_cone.scale = Vector3(radius, length, radius)
 	_cone.position = Vector3(0.0, -length * 0.5, 0.0)
