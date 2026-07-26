@@ -2,7 +2,34 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-25, thirteenth sitting, close) — 6.1 TOON PIPELINE BUILT ON TOP → **THE BATCH PLAYTEST NOW COVERS 4.2 → 4.5 → 5 → 6.1, ALL UNTESTED**
+## ⚑ CURRENT STATE (2026-07-26, fourteenth sitting) — FIVE BESPOKE HULLS (SPIKE, out of roadmap order) + THE 6.1 NIGHT LOOK ACTUALLY RENDERED FOR THE FIRST TIME
+
+**User asked for different-looking UFOs (Twisted Metal 2 idea test) — flagged as out of order (this is 6.2 territory) and built anyway, as a LOOKS-ONLY spike.** Every roster profile now wears its own hull; no stat, hitbox, or number changed.
+
+- **`scripts/saucer_hulls.gd`** (new): static toolbox, one silhouette per profile, built from low-segment Godot primitives. Called from `apply_profile()` on BOTH saucer bodies, so it lights up everywhere the roster already reaches — arena_test's five rivals, roster_test's parked lineup, and free: drones (0.22× copies of your Visual) and decoys (full-scale copies) inherit the hull you fly.
+- **The five:** Classic (bevelled disc + dome, the icon) · Mothership (stepped barge, bridge, underslung collector ring) · Scout (flattened teardrop, coned nose, swept fins) · Interceptor (delta arrowhead, twin nacelles, chin cannon) · Harvester (octagonal drum, flared intake funnel, two silo tanks).
+- **Three rules each hull obeys:** a forward tell at -Z (facing IS the aim), hull parts on the shared dark StandardMaterial3D so ArtPipeline folds them into ONE cached toon material, and the `Lights` node is REUSED not replaced (player_ufo.gd holds an @onready ref and spins it).
+- Scene-authored Disc/Dome/Nose meshes in the two .tscn files are now discarded at spawn and rebuilt — left in place on purpose so the scenes still preview in the editor.
+
+## ⚠ THE 6.1 NIGHT LOOK WAS BROKEN — two real bugs, found by finally LOOKING
+
+The thirteenth sitting's open question ("has anyone seen it render?") is answered: **no, and it was wrong.** A throwaway screenshot harness (deleted) rendered the toon world to PNG on the Intel UHD 630:
+
+1. **Everything rendered PURE BLACK** except emissives — the entire world, both renderers. Cause: `toon_world`/`toon_terrain` set `ALBEDO = vec3(0.0)` and pushed all color through `DIFFUSE_LIGHT`, but Godot **multiplies DIFFUSE_LIGHT by ALBEDO** when compositing, so the banded color was zeroed. Fix: `ALBEDO = vec3(1.0)` (the multiply becomes a no-op, palette stays exact). NOT a Compatibility-renderer `light()` limitation — Forward+ was identically black, so that suspect is cleared.
+2. **Then it rendered washed-out pale grey.** The §4.1 palette is authored in sRGB but `DIFFUSE_LIGHT` is linear. Fix: `ArtPipeline._linear()` converts the band pair on upload (shadow derived FIRST, since the ratio is an sRGB relationship), and toon_terrain linearizes its vertex colors in `vertex()`.
+
+**Verified by eye, not by exit code:** night sky gradient + stars, violet ground at the intended value, hard band steps, outlines on saucers only.
+
+**STILL OPEN (found, NOT fixed — ran out of session):** `tests/arena_test.tscn` renders in DAYLIGHT — blue sky, tan smooth-lit mesas, no banding or outlines on scenery. The saucers are correct (dark toon hulls, outlines, identity lights), so the entity half of 6.1 works; the world half is not being applied in the arena. Start at `sector51_arena.gd _build_night()` and its `has_env` / `get_parent()` guards, and at `ArtPipeline.toonify(self, false)` (line 96) — the mesas plainly aren't getting it. **This is the first thing to chase next session.**
+
+## How to look at the hulls
+- `tests/roster_test.tscn` — parked lineup W→E (Classic · Mothership · Scout · Interceptor · Harvester), keys 1-5 re-skin YOUR saucer live; the hull swaps with the stats now.
+- `tests/arena_test.tscn` — five rivals each flying their profile's hull in a real brawl. **Read at combat distance: can you name who you're fighting from the silhouette alone, before you read the identity color?** That is the whole question this spike exists to answer.
+- Known reads from the screenshots: hulls are #1A1A24 per §4.6, so they're near-black and the banding barely shows on them — silhouette + outline + identity emissive do all the work. If they read as flat blobs in motion, the lever is a lighter hull value, not more geometry.
+
+---
+
+## Previous (2026-07-25, thirteenth sitting, close) — 6.1 TOON PIPELINE BUILT ON TOP → **THE BATCH PLAYTEST NOW COVERS 4.2 → 4.5 → 5 → 6.1, ALL UNTESTED**
 
 **Session ended at the usage limit** — 6.1 committed headless-clean but **NO ONE has SEEN the night look render** (headless can't; the movie-writer visual check was skipped). First thing next session or first thing Mike does: open `tests/arena_test.tscn` in the editor and LOOK. If the world renders black/wrong, the suspects are `light()` support in the Compatibility renderer and the sky shader — all in `assets/shaders/` + `scripts/art_pipeline.gd`, and reverting the commit tagged in git restores the daytime look wholesale.
 

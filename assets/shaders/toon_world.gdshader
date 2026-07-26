@@ -13,7 +13,11 @@ uniform float band_hi = 0.35;   // N.L at/above this = fully moonlit
 uniform float band_lo = 0.02;   // between lo and hi = the half band; below = shadow
 
 void fragment() {
-	ALBEDO = vec3(0.0);   // all color arrives through the banded DIFFUSE_LIGHT
+	// MUST be 1.0, not 0.0: Godot multiplies DIFFUSE_LIGHT by ALBEDO when it
+	// composites, so a zero albedo zeroes the banded color and the whole world
+	// renders pure black (found by screenshot, both renderers). White albedo
+	// makes that multiply a no-op — the band colors below stay exact.
+	ALBEDO = vec3(1.0);
 }
 
 void light() {

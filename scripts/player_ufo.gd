@@ -8,6 +8,7 @@ extends CharacterBody3D
 ## and cosmetic tilt kept.
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
 const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
@@ -91,6 +92,14 @@ func apply_profile(id: String) -> void:
 	shape.radius *= s
 	shape.height *= s
 	_col.shape = shape
+	# Looks: each profile wears its own hull (ART_DIRECTION open #3). Geometry
+	# only — the collision disc above is still the shared one, scaled by size.
+	# Rebuilt meshes are raw StandardMaterial3D, so the 6.1 treatment has to be
+	# re-applied here (this also covers roster_test swapping profiles live).
+	SaucerHulls.build(_visual, id)
+	ArtPipeline.toonify(_visual, true)
+	ArtPipeline.apply_identity(_visual,
+			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
 
 
 ## Beam stats (Phase 5): the beam and the object it draws up read the OWNER's

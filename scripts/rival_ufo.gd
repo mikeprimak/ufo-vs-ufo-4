@@ -23,6 +23,7 @@ enum State { HUNT, FIGHT, FLEE }
 @export var saucer_id := ""
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -104,6 +105,12 @@ func apply_profile(id: String) -> void:
 	shape.radius *= s
 	shape.height *= s
 	_shape.shape = shape
+	# Looks (mirror of the player's): the profile's own hull, then the 6.1
+	# treatment re-applied over the fresh meshes. Geometry only, no stats.
+	SaucerHulls.build(_visual, id)
+	ArtPipeline.toonify(_visual, true)
+	ArtPipeline.apply_identity(_visual,
+			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
 
 
 ## Beam stats (Phase 5): shared beam + drawn-up objects read the owner's

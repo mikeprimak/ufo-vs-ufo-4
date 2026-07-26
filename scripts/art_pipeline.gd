@@ -113,14 +113,23 @@ static func _convert(src: Material, outline: bool) -> Material:
 		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
+	# The band pair is authored in sRGB (the §4.1 hex palette) and the shadow
+	# ratio is an sRGB relationship, so derive the shadow FIRST and convert both
+	# to linear afterwards — the shader writes DIFFUSE_LIGHT, which is linear.
+	# Skipping this washes the whole world out to pale grey (found by screenshot).
 	var c := std.albedo_color
-	m.set_shader_parameter("lit_color", Vector3(c.r, c.g, c.b))
-	m.set_shader_parameter("shadow_color",
-			Vector3(c.r * SHADOW_RATIO.x, c.g * SHADOW_RATIO.y, c.b * SHADOW_RATIO.z))
+	var shadow := Color(c.r * SHADOW_RATIO.x, c.g * SHADOW_RATIO.y, c.b * SHADOW_RATIO.z)
+	m.set_shader_parameter("lit_color", _linear(c))
+	m.set_shader_parameter("shadow_color", _linear(shadow))
 	if outline:
 		m.next_pass = _shared_outline()
 	_cache[key] = m
 	return m
+
+
+static func _linear(c: Color) -> Vector3:
+	var l := c.srgb_to_linear()
+	return Vector3(l.r, l.g, l.b)
 
 
 static func _shared_outline() -> ShaderMaterial:
