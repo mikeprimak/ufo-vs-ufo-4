@@ -1,17 +1,25 @@
 extends Node
-## Sniper laser (4.3 — WEAPONS_SPEC §2.5): the long-range execution weapon —
-## an aim test converted into a COMMITMENT test. Tap RB to start: the target
-## under the nose (the assist mark) is captured, a thin telegraph beam paints
-## it for the full 3-2-1 (visible to everyone — that warning is what makes the
-## weapon fair), movement drops to ~40%, and the player's camera goes to the
-## zoomed forward view (the game's ONE approved camera exception — the chase
-## cam reads is_charging()). Tap again to cancel, weapon retained. At zero it
-## fires AUTOMATICALLY: if the target stayed inside sniper_hold_cone and kept
-## LOS it is obliterated; otherwise the shot fires along the facing and
-## MISSES — more honest and more dramatic than fizzling (§2.5). A shield
-## absorbs the hit and pops (missile-class rule). One script serves player
-## and rival: the rival brain calls try_fire(enemy) instead of tapping.
-## Silent until the audio phase, like everything.
+## Sniper laser (4.3 — WEAPONS_SPEC §2.5): the long-range weapon — an aim test
+## converted into a COMMITMENT test. Tap RB to start: the camera goes to the
+## zoomed scope view (the game's ONE approved camera exception — the chase cam
+## reads is_charging()), movement drops to ~40%, and a thin telegraph beam
+## paints whoever you're pointing at for the whole countdown (visible to
+## everyone — that warning is what makes the weapon fair). Tap again to cancel,
+## weapon retained. At zero it fires AUTOMATICALLY. One script serves player and
+## rival: the rival brain calls try_fire(enemy) instead of tapping.
+##
+## 2026-07-27 USER REWORK — THE RETICLE IS THE WEAPON:
+##  · The scope circle (sniper_hold_cone_deg, drawn by sniper_scope.gd) IS the
+##    hit test. Anyone inside it reads as TARGETED; at zero, whoever is inside
+##    it takes the shot. Outside it, the shot fires along the facing and MISSES
+##    — more honest and more dramatic than fizzling (§2.5).
+##  · The target is re-evaluated LIVE, every tick, instead of being captured
+##    once at the start. What the scope shows you is what the shot will do.
+##  · 2 seconds, not 3 (Tuning.sniper_charge_s), shown as a ring around the
+##    reticle rather than a 3-2-1 numeral.
+##  · 33% of a health pool, not 100% (Tuning.sniper_damage 150 → 50). It is a
+##    heavy hit now, not a delete.
+## A shield still absorbs the hit and pops (missile-class rule).
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const FLASH_TIME := 0.25      # s the fired-beam flash lives
@@ -19,7 +27,7 @@ const TELEGRAPH_ALPHA := 0.6
 const MUZZLE_OFFSET := 2.0
 
 var _charge_t := 0.0          # > 0 = charging, counts down to the shot
-var _target: Node3D = null    # captured at charge start — the painted victim
+var _target: Node3D = null    # whoever is in the reticle RIGHT NOW — re-read every tick
 var _toggle_queued := false
 var _flash_t := 0.0
 var _tinted := false          # identity paint (2026-07-27) — applied on first charge
@@ -30,7 +38,6 @@ var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _burst: CPUParticles3D
 var _burst_mat: StandardMaterial3D
-var _count_label: Label = null   # player only — the on-screen 3-2-1
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
@@ -71,19 +78,8 @@ func _ready() -> void:
 	_burst.mesh = burst_mesh
 	_burst.top_level = true
 	add_child(_burst)
-
-	if body.is_in_group("player"):
-		_count_label = Label.new()
-		_count_label.add_theme_font_size_override("font_size", 72)
-		_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_count_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		_count_label.offset_top = 120.0
-		_count_label.offset_left = -60.0
-		_count_label.offset_right = 60.0
-		_count_label.visible = false
-		var ui := body.get_node_or_null("AimSystem/UI")
-		if ui:
-			ui.add_child.call_deferred(_count_label)
+	# the on-screen 3-2-1 numeral is GONE (2026-07-27): the scope's countdown
+	# ring around the reticle is the timer now — see sniper_scope.gd
 
 
 func _make_beam(mat: StandardMaterial3D, width: float) -> MeshInstance3D:
@@ -104,10 +100,6 @@ func _process(delta: float) -> void:
 		_flash_t = maxf(_flash_t - delta, 0.0)
 		_flash_mat.albedo_color.a = 0.9 * (_flash_t / FLASH_TIME)
 		_flash.visible = _flash_t > 0.0
-	if _count_label:
-		_count_label.visible = _charge_t > 0.0
-		if _charge_t > 0.0:
-			_count_label.text = str(int(ceilf(_charge_t)))
 	# tap-to-start / tap-to-cancel (§2.5): one button, toggled
 	if body.is_in_group("player") and Input.is_action_just_pressed("fire_gun") \
 			and (_charge_t > 0.0 or _slots.offensive_is("sniper")):
@@ -128,9 +120,13 @@ func _physics_process(delta: float) -> void:
 		_cancel()  # weapon retained (§2.5)
 		return
 	if body.is_wrecked() or not _slots.offensive_is("sniper"):
-		_cancel()  # died, or the slot was replaced by a fresh abduction mid-charge
+		_cancel()  # died, or the slot emptied mid-charge
 		return
 	_charge_t -= delta
+	# LIVE reticle (2026-07-27): whoever is inside the scope circle right now is
+	# the target — painted by the telegraph, shown as TARGETED by the scope HUD,
+	# and hit if they're still there at zero. No captured lock, no lock-on state.
+	_target = _best_in_reticle()
 	_update_telegraph()
 	if _charge_t <= 0.0:
 		_fire()
@@ -149,6 +145,18 @@ func is_charging() -> bool:
 	return _charge_t > 0.0
 
 
+## Scope HUD contract (sniper_scope.gd, player only): how much of the countdown
+## is left (1 → 0) and who is currently inside the circle. Nothing else in the
+## game gets a target readout — this is the scope, and AIMING_SPEC §4's assist
+## layer stays invisible everywhere outside it.
+func charge_frac() -> float:
+	return clampf(_charge_t / maxf(Tuning.sniper_charge_s, 0.001), 0.0, 1.0)
+
+
+func scope_target() -> Node3D:
+	return _target if is_instance_valid(_target) else null
+
+
 func _start(target: Node3D) -> void:
 	if not _tinted:
 		# identity paint (2026-07-27): the telegraph is the SHOOTER'S colour, so
@@ -161,6 +169,8 @@ func _start(target: Node3D) -> void:
 		_flash_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.45)
 	_charge_t = Tuning.sniper_charge_s
+	# the assist mark seeds the paint for frame one; from the next tick the
+	# reticle re-decides for itself (see _physics_process)
 	_target = target
 	_update_telegraph()
 
@@ -193,10 +203,12 @@ func _update_telegraph() -> void:
 	_telegraph_mat.albedo_color.a = TELEGRAPH_ALPHA + 0.3 * (1.0 - _charge_t / Tuning.sniper_charge_s)
 
 
-## Zero. The judgement (§2.5): target still inside the hold cone AND in LOS →
-## obliterated (a shield absorbs it and pops — missile-class rule). Otherwise
-## the weapon fires along the FACING and misses — though anything standing in
-## that line is honestly hit (a straight laser is a straight laser).
+## Zero. THE JUDGEMENT IS THE RETICLE (2026-07-27 rework): whoever is inside the
+## scope circle with LOS at this instant takes the hit — the same test that was
+## showing them as TARGETED a frame ago, so the shot never surprises you. Nobody
+## in the circle → the weapon fires along the FACING and misses, though anything
+## standing in that line is honestly hit (a straight laser is a straight laser).
+## A shield absorbs it and pops (missile-class rule).
 func _fire() -> void:
 	_slots.consume_offensive()
 	_telegraph.visible = false
@@ -204,7 +216,8 @@ func _fire() -> void:
 	var dir := _fwd()
 	var end := from + dir * Tuning.sniper_range
 
-	if _target_still_held():
+	_target = _best_in_reticle()
+	if _target != null:
 		end = _target.global_position
 		_impact(_target, end)
 	else:
@@ -231,21 +244,49 @@ func _impact(target: Node, at: Vector3) -> void:
 	target.take_hit(Tuning.sniper_damage, body)  # kill credit (3.4)
 
 
-func _target_still_held() -> bool:
-	if not is_instance_valid(_target) or not _target.is_in_group("targets"):
-		return false
-	if _target.has_method("is_wrecked") and _target.is_wrecked():
-		return false
-	var to_t := _target.global_position - body.global_position
-	var flat := Vector3(to_t.x, 0.0, to_t.z)
-	if flat.length() < 0.5 or to_t.length() > Tuning.sniper_range:
-		return false
-	if _fwd().angle_to(flat.normalized()) > deg_to_rad(Tuning.sniper_hold_cone_deg):
-		return false  # left the reticle — fires and misses
+## WHO IS IN THE CIRCLE. The scope reticle is a circle on screen, so the test is
+## the FULL 3-D angle off the facing — bearing and elevation together — against
+## sniper_hold_cone_deg, which is exactly the half-angle sniper_scope.gd draws
+## the circle at. What you see is the hit test; nothing is hidden in either
+## direction. Cover still wins outright (the LOS ray), and a cloaked saucer is
+## not in the scope at all (4.4). Nearest-to-centre wins ties.
+func _best_in_reticle() -> Node3D:
+	var from := body.global_position
+	var fwd := _fwd()
+	var cone := deg_to_rad(Tuning.sniper_hold_cone_deg)
+	var best: Node3D = null
+	var best_angle := cone
+	for t in get_tree().get_nodes_in_group("targets"):
+		if not is_instance_valid(t):
+			continue
+		var t3 := t as Node3D
+		if t3 == null or t3 == body:
+			continue
+		if t3.get("owner_body") == body:
+			continue  # our own drones buzz the nose — they are not the shot
+		if t3.has_method("is_wrecked") and t3.is_wrecked():
+			continue
+		if t3.has_method("is_cloaked") and t3.is_cloaked():
+			continue
+		var to_t := t3.global_position - from
+		var dist := to_t.length()
+		if dist < 0.5 or dist > Tuning.sniper_range:
+			continue
+		var angle := fwd.angle_to(to_t / dist)
+		if angle >= best_angle:
+			continue
+		if not _clear_los(t3):
+			continue  # cover beats the sniper, every time
+		best = t3
+		best_angle = angle
+	return best
+
+
+func _clear_los(target: Node3D) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(
-			body.global_position, _target.global_position, 0xFFFFFFFF, [body.get_rid()])
+			body.global_position, target.global_position, 0xFFFFFFFF, [body.get_rid()])
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.is_empty() or hit.collider == _target  # cover breaks the execution
+	return hit.is_empty() or hit.collider == target
 
 
 func _muzzle() -> Vector3:

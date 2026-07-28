@@ -14,7 +14,6 @@ const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 24
 const SPARK_POOL := 8
-const MUZZLE_OFFSET := 2.0  # spawn just outside the saucer's own collider
 
 var _firing := false
 var _cooldown := 0.0
@@ -157,7 +156,9 @@ func _fire() -> void:
 		perp = perp.normalized().rotated(dir, randf() * TAU)
 		dir = dir.rotated(perp, randf() * deg_to_rad(Tuning.gun_spread_deg)).normalized()
 
-	var muzzle := player.global_position + dir * MUZZLE_OFFSET
+	# clear of the WIDEST saucer's collider (a Mothership's rim is 1.82u), because
+	# the bolt now grows forward from exactly here — see gun_tracer._make_bolt
+	var muzzle := player.global_position + dir * Tuning.gun_muzzle_offset
 	var tracer := _next_tracer()
 	tracer.activate(muzzle, dir, player)
 	_flash.global_position = muzzle

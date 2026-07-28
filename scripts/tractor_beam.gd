@@ -271,10 +271,24 @@ func _find_captures() -> Array[Node3D]:
 		var a3 := a as Node3D
 		if a3 == null or a3.global_position.y > p.y - 1.0:
 			continue
+		if not _wants(a3):
+			continue  # slot already full — leave it parked (2026-07-27 ruling)
 		var d := Vector2(a3.global_position.x - p.x, a3.global_position.z - p.z).length()
 		if d <= radius:
 			caught.append(a3)
 	return caught
+
+
+## USE IT BEFORE YOU REFILL IT (2026-07-27 user ruling). A vehicle whose slot is
+## already occupied is simply NOT picked up: the beam flies straight over it and
+## it stays in the world for later. Eating it into a locked slot would destroy
+## loot for nothing, which is the opposite of what the ruling is for. Health is
+## never refused (heal clamps at the pool), and a body with no slots at all —
+## a decoy — behaves exactly as it did before.
+func _wants(obj: Node3D) -> bool:
+	if _slots == null or not obj.has_method("yield_kind"):
+		return true
+	return _slots.slot_free(obj.yield_kind())
 
 
 ## Saucer roster (Phase 5): the vacuum swathe is a character stat — read the

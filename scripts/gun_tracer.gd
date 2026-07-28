@@ -35,17 +35,38 @@ func set_look(color: Color) -> void:
 	_bolt_color(_glow, Color(color.r, color.g, color.b, 0.5))
 
 
+## One bolt mesh. Two 2026-07-27 user fixes live here:
+##
+## 1. IT GREW OUT OF THE MIDDLE OF YOUR OWN SAUCER. The mesh was centred on the
+##    node, so half of a 7u bolt spawned BEHIND the muzzle — i.e. inside the
+##    hull, where an additive material read as a bright bar through your own
+##    ship. The mesh is now pushed a full half-length FORWARD (-Z is travel), so
+##    a bolt begins at the muzzle and only ever extends away from you.
+## 2. ROUNDER EDGES. Boxes read as rectangular prisms up close. A low-segment
+##    capsule costs ~70 tris more per live bolt and NOT ONE extra draw call —
+##    free at this scale (PERFORMANCE.md). `gun_tracer_round` reverts it.
 func _make_bolt(width: float, length: float, additive: bool) -> MeshInstance3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if additive:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(width, width, length)
-	mesh.material = mat
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	if Tuning.gun_tracer_round:
+		var caps := CapsuleMesh.new()
+		caps.radius = width * 0.5
+		caps.height = maxf(length, width * 1.01)  # height INCLUDES the two caps
+		caps.radial_segments = Tuning.gun_tracer_sides
+		caps.rings = 1
+		caps.material = mat
+		mi.mesh = caps
+		mi.rotation.x = -PI * 0.5  # a capsule stands on +Y; travel is -Z
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(width, width, length)
+		box.material = mat
+		mi.mesh = box
+	mi.position.z = -length * 0.5  # grow FORWARD from the muzzle, never back into the hull
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi

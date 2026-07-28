@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=34 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -21,6 +21,8 @@
 [ext_resource type="Script" path="res://scripts/combat_hud.gd" id="13_combat_hud"]
 [ext_resource type="Script" path="res://scripts/hit_feedback.gd" id="14_hitfx"]
 [ext_resource type="Script" path="res://scripts/target_hud.gd" id="15_target_hud"]
+[ext_resource type="Script" path="res://scripts/sniper_scope.gd" id="16_scope"]
+[ext_resource type="Script" path="res://scripts/ufo_engine.gd" id="17_engine"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -162,15 +164,21 @@ grow_horizontal = 0
 horizontal_alignment = 2
 script = ExtResource("11_score")
 
-[node name="MatchResult" type="Label" parent="AimSystem/UI"]
+[node name="SniperScope" type="Control" parent="AimSystem/UI"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 34
-horizontal_alignment = 1
-vertical_alignment = 1
+mouse_filter = 2
+script = ExtResource("16_scope")
+
+[node name="MatchResult" type="Control" parent="AimSystem/UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("12_result")
 
 [node name="MachineGun" type="Node" parent="."]
@@ -211,6 +219,9 @@ script = ExtResource("11_decoy")
 
 [node name="HitFeedback" type="Node" parent="."]
 script = ExtResource("14_hitfx")
+
+[node name="Engine" type="Node" parent="."]
+script = ExtResource("17_engine")
 
 [node name="TractorBeam" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)

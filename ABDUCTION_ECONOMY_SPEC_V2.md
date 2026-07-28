@@ -97,7 +97,16 @@ The player carries **two items simultaneously**:
 - **One offensive weapon** — fired with the right bumper
 - **One defensive item** — deployed with the left bumper
 
-Abducting a military vehicle replaces the current offensive weapon. Abducting a civilian vehicle replaces the current defensive item. There is no inventory beyond these two slots.
+~~Abducting a military vehicle replaces the current offensive weapon. Abducting a civilian vehicle replaces the current defensive item.~~ There is no inventory beyond these two slots.
+
+**[AMENDED 2026-07-27, USER RULING — A FULL SLOT IS LOCKED. Supersedes replace-on-abduct.]**
+"Abducting a new item should not replace the one you have if you already have one (offensive and defensive). You have to use the item to clear your slot before it can refill."
+
+- A grant into an occupied slot is **rejected**; what you hold is untouched.
+- **The beam will not even pick the vehicle up** while the matching slot is full — it flies straight over and the jeep/van **stays parked for later**. Eating loot into a locked slot would destroy it for nothing, which is the opposite of what the ruling is for.
+- Health is never refused (the heal clamps at the pool).
+- Rivals live under the identical rule.
+- **Design consequence:** the slot decision moved from *pickup* to *spend*. You can no longer drive over a better weapon to upgrade — you must first commit the one you're carrying, which makes a held item a real cost and makes "what do I want to be holding when I turn this corner" a question. It also removes the old feel-bad of losing a sniper round to an accidental machine-gun jeep.
 
 **Defensive item examples:** shield, chaff/flare (breaks homing), proximity mine, smoke/scrambler, deflector, **drone swarm** (deploys harassing drones), **cloak** (brief invisibility).
 

@@ -2,8 +2,14 @@ extends Node
 ## The two-slot item system (3.3 — ECONOMY_V2 §7 / WEAPONS_SPEC §1): ONE
 ## offensive item fired on RB ("fire_gun") and ONE defensive item deployed on
 ## LB ("defensive"). Slots fill ONLY by abduction — military vehicle →
-## offensive, civilian vehicle → defensive — and abducting the matching type
-## REPLACES what you hold (no stacking, no top-up). Empty slot = nothing.
+## offensive, civilian vehicle → defensive. Empty slot = nothing.
+##
+## A FULL SLOT IS LOCKED (2026-07-27 user ruling, SUPERSEDES §7's
+## replace-on-abduct): abducting the matching type while you already hold one
+## does NOT swap it — you must SPEND what you have before the slot can refill.
+## The beam enforces the other half of that ruling: it will not even pick a
+## vehicle up while the matching slot is full, so the jeep stays parked and
+## grabbable instead of being eaten for nothing (tractor_beam._find_captures).
 ## There is no default weapon anymore: the machine gun is a regular ammo item
 ## like everything else. The firing engines (MachineGun/MissileLauncher) stay
 ## separate components — they ask this node who owns the trigger and pay ammo
@@ -31,16 +37,35 @@ func _physics_process(_delta: float) -> void:
 		_deploy_defensive()
 
 
-## Replace-on-abduct (§7): whatever the slot held is simply gone.
-func grant_offensive(id: String, ammo: int) -> void:
+## USE IT BEFORE YOU REFILL IT (2026-07-27 ruling): a full slot rejects the
+## grant outright. Returns whether the item actually landed — the caller (the
+## beam) uses that to decide whether the pickup was legal in the first place.
+func grant_offensive(id: String, ammo: int) -> bool:
+	if offensive_id != "":
+		return false
 	offensive_id = id
 	offensive_ammo = ammo
 	changed.emit()
+	return true
 
 
-func grant_defensive(id: String) -> void:
+func grant_defensive(id: String) -> bool:
+	if defensive_id != "":
+		return false
 	defensive_id = id
 	changed.emit()
+	return true
+
+
+## The beam's pre-check: is this kind of loot worth stopping for? (Also what
+## keeps a full-slot player from vacuuming a jeep into nothing.)
+func slot_free(kind: String) -> bool:
+	match kind:
+		"offensive":
+			return offensive_id == ""
+		"defensive":
+			return defensive_id == ""
+	return true  # health always fits — heal() clamps at the pool
 
 
 ## Trigger arbitration: does `id` own RB right now?

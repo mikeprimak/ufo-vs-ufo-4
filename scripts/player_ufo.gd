@@ -34,6 +34,9 @@ var _contact_gap := 0.0                  # s since we last touched geometry
 var _ram_cooldown := 0.0                 # s between saucer-bump events
 var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion (X steers; Y ignored)
 var _bob_time := 0.0
+var _bob_norm := 0.0                     # the bob as ±1 (top/bottom), published for the ENGINE HUM —
+										 # the sound is generated from this exact number, so what you
+										 # hear revving is what you're watching sink (2026-07-27)
 var _wobble_timer := 0.0                 # counts down to the next wobble
 var _wobble_t := 0.0                     # time inside the current wobble
 var _wobble_axis := 0.0                  # random horizontal tilt axis, radians
@@ -146,6 +149,13 @@ func heal(amount: float) -> void:
 
 func is_wrecked() -> bool:
 	return _health.wrecked
+
+
+## The hover bob as ±1 — +1 at the top of the arc, -1 at the bottom, already
+## scaled by the speed flattening so it goes quiet when the bob does. Read by
+## ufo_engine.gd, which revs the hum UP as this goes DOWN (2026-07-27 user spec).
+func bob_norm() -> float:
+	return _bob_norm
 
 
 ## Shield contracts (§5b): weapons ask the BODY before connecting; the body
@@ -423,7 +433,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 		return
 	dir = dir.normalized()
 	_kick_tumble(frac * Tuning.tumble_ram_kick)  # both hulls rock on a ram —
-	                                             # theirs comes via their take_hit
+												 # theirs comes via their take_hit
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
 		# boosted contact is a WEAPON (4.4, §3.2) — the mushroom's second use
@@ -558,8 +568,10 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	var speed_frac: float = clampf(
 			flat_vel.length() / (Tuning.max_move_speed * _stat_speed), 0.0, 1.0)
 	var bob_scale: float = 1.0 - 0.7 * speed_frac
-	_visual.position.y = Tuning.hover_bob_amplitude * bob_scale \
-			* sin(TAU * Tuning.hover_bob_hz * _bob_time)
+	# ONE number drives the hull's height and the engine hum's rev (2026-07-27) —
+	# they cannot drift apart because there is nothing to drift
+	_bob_norm = bob_scale * sin(TAU * Tuning.hover_bob_hz * _bob_time)
+	_visual.position.y = Tuning.hover_bob_amplitude * _bob_norm
 
 	# rim lights spin lazily — idle personality
 	_lights.rotate_y(deg_to_rad(Tuning.rim_spin_deg) * delta)

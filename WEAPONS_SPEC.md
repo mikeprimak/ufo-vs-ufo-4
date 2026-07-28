@@ -19,12 +19,19 @@
 
 Five weapons, each with a distinct skill demand.
 
-### 2.1 Homing Missile
+### 2.1 Homing Missile → **PHOTON TORPEDOES**
 **Skill demand:** prediction, cover-reading. **The core weapon of the game.**
 
 - Soft lock, curving flight, leads the target.
 - **Must lose tracking when line of sight breaks.** This is what makes arena geometry meaningful.
 - Reference feel: Twisted Metal / Mario Kart — the joy is in watching it travel and seeing whether it connects.
+
+**[AMENDED 2026-07-27, user call — THE LOOK AND THE PAIR]**
+- **It is a Star Trek TNG photon torpedo:** no fins, no fuselage, no body — a **glowing ball of light**. A near-white core inside an additive halo in the shooter's identity colour (`torpedo_radius` · `torpedo_glow_scale`), so the one-colour ruling still names the shooter.
+- **They launch in PAIRS, as TNG always did: two torpedoes per trigger pull, ONE round of ammo** (`missile_salvo`). Ammo economics are unchanged — a jeep still yields 3 pulls; you simply get two objects in the air per pull.
+- **The two behave differently, on purpose.** #1 flies the normal lazy pursuit above. #2 is **WILD**: it exits ~40° off the aim line (`missile_wild_launch_deg`), runs **blind** for `missile_wild_swoop_s` — no homing at all, so the peel-off is a real arc rather than a wobble — and then turns at `missile_wild_turn_mult`× the normal rate to swoop back onto the **same** target. Two arrival angles from one pull: the dodge that beats one may feed you to the other.
+- Cover still beats both (the LOS drop is unchanged), and the wild one performs no opportunist retargeting while its nose is pointed away.
+- Rivals fire the identical pair. An item must behave the same in anyone's hands or it isn't worth stealing a jeep for.
 
 ### 2.2 Machine Gun
 **Skill demand:** sustained tracking.
@@ -70,11 +77,19 @@ The long-range execution weapon. Converts an aim test into a commitment test.
 **Required behaviours:**
 - **Camera transition ~0.2s** — fast, but visibly *happening to you*, so an accidental trigger is legible rather than instant.
 - **Movement while charging: slowed to ~40%.** Full speed is too safe; frozen is a death sentence in a five-way fight.
-- **Telegraph is mandatory.** A thin bright beam paints the target for the full three seconds, visible to everyone. This is what makes the weapon fair — the target gets a chance to break line of sight, honouring the cover-is-king constraint. Without a telegraph it is an unavoidable execution.
+- **Telegraph is mandatory.** A thin bright beam paints the target for the full countdown, visible to everyone. This is what makes the weapon fair — the target gets a chance to break line of sight, honouring the cover-is-king constraint. Without a telegraph it is an unavoidable execution.
 - **On break:** if the target leaves the reticle or breaks LOS, the weapon **fires anyway and misses.** More honest and more dramatic than fizzling.
-- **On hit:** obliterates. This is the highest-damage weapon in the game.
 
-**Cost of the mechanic:** during the three seconds the player cannot see the rest of the arena. Four other saucers may be converging. That blindness is the tension and should not be mitigated.
+**[AMENDED 2026-07-27, user rework — THE SCOPE IS THE WEAPON]**
+The counted-down execution above stands; what changed is that the reticle became real, and the damage stopped being a delete.
+
+- **A real scope, drawn while zoomed** (`sniper_scope.gd`): a **large circle reticle with a dot in the middle**, everything **outside the circle covered by a dark semi-transparent overlay**, and a **circular bar around the reticle counting the timer down**.
+- **THE CIRCLE IS THE HIT TEST.** Its pixel radius is *derived* from `sniper_hold_cone_deg` (8°) and the camera's live FOV, so the ring you see is exactly the angle the weapon tests. **An enemy inside it reads as TARGETED** (corner brackets + the word, and the whole reticle goes red); inside it the shot lands, **outside it the shot misses.** Because the radius rides the live FOV, the circle visibly *opens* as the 0.2s zoom blends in.
+- **The target is re-evaluated live, every tick** — not captured once at the start. What the scope shows you is what the shot will do. Still not a lock-on: nothing snaps, nothing is held, and cover cancels it outright.
+- **Countdown is 2 seconds** (was 3), shown by the ring rather than a 3-2-1 numeral, which is now deleted.
+- **On hit: 33% of a health pool** (`sniper_damage` 150 → 50). It is the heaviest single hit in the game and no longer an instant kill — the old 150 deleted a full-health Classic from across the map, which made the counter (break LOS) the *only* answer. A shield still absorbs it and pops.
+
+**Cost of the mechanic:** during the countdown the player cannot see the rest of the arena — the blackout outside the circle now enforces that literally. Four other saucers may be converging. That blindness is the tension and should not be mitigated.
 
 ---
 

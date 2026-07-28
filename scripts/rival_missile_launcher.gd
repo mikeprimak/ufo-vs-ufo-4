@@ -8,7 +8,7 @@ extends Node
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
-const POOL_SIZE := 3
+const POOL_SIZE := 6    # doubled with the salvo (2026-07-27) — rivals fire pairs too
 const EXPLOSION_POOL := 2
 const MUZZLE_OFFSET := 2.5
 
@@ -65,8 +65,15 @@ func try_fire(target: Node3D) -> void:
 			m.set_look(c)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
 	var dir := (target.global_position - body.global_position).normalized()
-	var missile := _next_missile()
-	missile.activate(body.global_position + dir * MUZZLE_OFFSET, dir, target, body)
+	# same TNG pair the player fires (2026-07-27) — you face the weapon you use
+	var right := dir.cross(Vector3.UP)
+	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
+	var muzzle := body.global_position + dir * MUZZLE_OFFSET
+	var n: int = maxi(Tuning.missile_salvo, 1)
+	for i in n:
+		var lateral := 0.0 if n < 2 else (float(i) / float(n - 1) - 0.5) * Tuning.missile_spread
+		var missile := _next_missile()
+		missile.activate(muzzle + right * lateral, dir, target, body, i > 0)
 
 
 func _next_missile() -> Node3D:

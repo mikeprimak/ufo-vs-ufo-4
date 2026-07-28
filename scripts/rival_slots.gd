@@ -12,14 +12,31 @@ var offensive_ammo := 0
 var defensive_id := ""       # "" = empty; "shield"
 
 
-## Replace-on-abduct (§7): whatever the slot held is simply gone.
-func grant_offensive(id: String, ammo: int) -> void:
+## USE IT BEFORE YOU REFILL IT (2026-07-27 ruling — same rule the player lives
+## under, item_slots.gd): a full slot rejects the grant. Rivals get no exception,
+## so "spend it or you can't restock" is a pressure they feel too.
+func grant_offensive(id: String, ammo: int) -> bool:
+	if offensive_id != "":
+		return false
 	offensive_id = id
 	offensive_ammo = ammo
+	return true
 
 
-func grant_defensive(id: String) -> void:
+func grant_defensive(id: String) -> bool:
+	if defensive_id != "":
+		return false
 	defensive_id = id
+	return true
+
+
+func slot_free(kind: String) -> bool:
+	match kind:
+		"offensive":
+			return offensive_id == ""
+		"defensive":
+			return defensive_id == ""
+	return true
 
 
 func offensive_is(id: String) -> bool:

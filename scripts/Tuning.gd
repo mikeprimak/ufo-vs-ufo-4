@@ -24,6 +24,20 @@ var wobble_amp_deg := 4.0                # peak tilt of a wobble — slight, gen
 var wobble_hz := 1.1                     # wobble oscillation speed
 var wobble_decay := 1.4                  # /s exponential settle back to flat
 var rim_spin_deg := 35.0                 # °/s lazy rim-light spin (idle personality)
+# ---- THE TRAVEL SOUND (2026-07-28, converged BY EAR over eight rounds —
+# ---- supersedes the bob-synced hum; see ufo_engine.gd header). Constant
+# ---- car-like presence: pulsing deep bed + 252 Hz warble + sparse accents.
+# ---- The reference render is travel_mix_v4; retune by EAR via the bench
+# ---- (tests/sound_lab.tscn), never by prose. NO pitch coupling to anything.
+var engine_master := 2.55                # overall level into the tanh soft ceiling (calibrated to the approved render)
+var engine_bed_gain := 0.75              # deep hum level within the mix (the v3 "turn it down a bit")
+var engine_bed_pulse := 0.55             # slow-throb depth — the "hum-HUM-hum" (v3: deepened 0.38 → 0.55)
+var engine_warble_gain := 0.052          # the UFO wobble layer (v2: "slightly more")
+var engine_accent_gain := 1.0            # master on all three accents (v4 set their ratio; halve/boost together)
+var engine_pulse_period := 54.0          # s mean between pulse accents (v4: halved occurrence)
+var engine_trill_period := 62.0          # s mean between trills
+var engine_rise_period := 44.0           # s mean between rises
+var engine_accent_jitter := 0.3          # ± fraction randomising every interval — never a tape loop
 var cam_breath_fov_deg := 0.6            # idle camera FOV breathing, barely-there
 var cam_breath_hz := 0.06                # one breath ~17 s; fades out in action
 
@@ -82,13 +96,31 @@ var gun_tracer_length := 7.0             # units of visible beam (was a 2.2 dart
 var gun_tracer_width := 0.30             # the hot core's thickness
 var gun_tracer_glow_scale := 2.8         # sheath thickness as a multiple of the core
 var gun_muzzle_flash_s := 0.05           # s the muzzle pop lives — one shared billboard per gun
+# 2026-07-27 user report: "the bullets are visible through my own ufo — they appear
+# in the middle of it and then travel forward". The bolt mesh was CENTRED on the
+# spawn point, so half its 7u length sat inside the hull. It now grows FORWARD
+# from the spawn point, and the spawn point itself clears the widest saucer.
+var gun_muzzle_offset := 2.9             # u ahead of the hull centre where a bolt is born (Mothership rim is 1.82)
+var gun_tracer_round := true             # capsule bolts instead of rectangular prisms (user ask —
+var gun_tracer_sides := 8                # cost is ~70 extra tris per live bolt, zero extra draw calls)
 
-# ---- Homing missile (LIFTED) — a SLOT ITEM since 3.3 ----
+# ---- Homing missile (LIFTED) — a SLOT ITEM since 3.3.
+# ---- 2026-07-27 user call: it is a PHOTON TORPEDO now (TNG). A glowing ball of
+# ---- light, and — like the show — they come in PAIRS: one trigger pull launches
+# ---- TWO for ONE round of ammo. The first flies the normal lazy pursuit; the
+# ---- second peels off wide and swoops back onto the same target. ----
 var missile_damage := 25.0
 var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carries to lock-on range
 var missile_cooldown := 0.6
+var missile_salvo := 2                   # torpedoes per pull, ONE ammo — the TNG pair
+var missile_spread := 1.6                # u the pair are separated by at launch (they leave as two)
+var missile_wild_launch_deg := 40.0      # the WILD twin exits this far off the aim line...
+var missile_wild_swoop_s := 0.5          # ...runs blind that long (no homing, so the arc is real)...
+var missile_wild_turn_mult := 2.0        # ...then turns HARDER than its twin to make the intercept
+var torpedo_radius := 0.40               # the orb itself — a ball of light, no fins, no body
+var torpedo_glow_scale := 2.3            # additive halo around it, as a multiple of the core radius
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
 var missile_retarget_range := 300.0
 var missile_retarget_bias := 0.7         # new target must be this fraction of current dist
@@ -153,14 +185,21 @@ var drone_ram_radius := 2.2              # enemy saucer inside this = the drone 
 # ---- for everyone to see; fires AUTOMATICALLY at zero — and if the target
 # ---- broke the reticle or LOS it fires anyway and MISSES. The zoom charge
 # ---- view is the game's ONE approved camera exception) ----
-var sniper_damage := 150.0               # obliterates — a full health pool, the game's biggest number
+## 2026-07-27 USER REWORK. The scope is now a real scope: a big circle reticle
+## with a dot in the middle, everything outside it blacked out, a circular bar
+## counting the charge down, and anything inside the circle reads as TARGETED.
+## The circle IS the hit test — inside it the shot lands, outside it misses.
+## And it no longer deletes you: 33% of a pool, not 100%.
+var sniper_damage := 50.0                # 33% of the 150 pool (was 150 = an instant delete)
 var sniper_range := 300.0                # aim-line reach, same as the gun
-var sniper_charge_s := 3.0               # the 3-2-1
+var sniper_charge_s := 2.0               # was 3.0 (user call) — the countdown ring shows it
 var sniper_charge_speed_scale := 0.4     # movement while charging (§2.5: full speed too safe, frozen a death sentence)
-var sniper_hold_cone_deg := 10.0         # the target must stay this close to the facing or the shot misses
+var sniper_hold_cone_deg := 8.0          # THE RETICLE: half-angle of the scope circle; the HUD derives its
+                                         # pixel radius from this + the zoom FOV, so what you see is the hit test
 var sniper_zoom_fov := 30.0              # the zoomed forward view (normal cam 75)
 var sniper_cam_blend_s := 0.2            # camera transition — fast but visibly HAPPENING to you (§2.5)
 var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
+var sniper_scope_dim := 0.78             # opacity of the blackout outside the scope circle
 var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
 
 # ---- Defensive set (4.4 — WEAPONS_SPEC §3: LB deploys, slot empties on

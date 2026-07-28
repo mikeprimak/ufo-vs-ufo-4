@@ -45,8 +45,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode == KEY_R:
 		if GameState.match_over:
-			get_tree().paused = false
-			get_tree().reload_current_scene()
+			GameState.play_again()  # the results screen's own button does the same
 		else:
 			var y: float = $Sector51.ground_height(SPAWN.x, SPAWN.z) + Tuning.hover_height
 			$PlayerUFO.relocate_to(Vector3(SPAWN.x, y, SPAWN.z))

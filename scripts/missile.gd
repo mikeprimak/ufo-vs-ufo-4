@@ -1,13 +1,21 @@
 extends Node3D
-## One pooled homing missile (LIFTED, GAME_SPEC §10): slow enough to watch,
-## lazy enough to miss — the anticipation weapon. Pursues the target it was
-## fired with (the assist mark at launch); dumbfires straight otherwise.
-## Cover is real: pursuit AND retargeting drop any target without LOS (§6).
-## Painted in the SHOOTER'S identity colour (2026-07-27) — see set_look().
+## One pooled PHOTON TORPEDO (2026-07-27 user call; was a boxy homing missile,
+## LIFTED, GAME_SPEC §10). Star Trek TNG: no fins, no fuselage — a glowing ball
+## of light. It is still the anticipation weapon underneath — slow enough to
+## watch, lazy enough to miss — and it still pursues the target it was fired
+## with (the assist mark at launch), dumbfiring straight otherwise. Cover is
+## real: pursuit AND retargeting drop any target without LOS (§6). Painted in
+## the SHOOTER'S identity colour — see set_look().
+##
+## TNG fires them in PAIRS, so the launcher fires two per pull for one round of
+## ammo. This script serves both halves: the second is flagged WILD — it exits
+## well off the aim line, runs blind for half a second (so the peel-off is a
+## real arc, not a wobble), then turns harder than its twin to swoop back onto
+## the SAME target. Two very different approach lines, one trigger pull.
+##
 ## The chaff counter was CUT with the item itself (2026-07-27 user call):
-## cover and the cloak are what beat a missile now.
-## Owned/recycled by missile_launcher.gd. Silent for now (audio waits for 4.2 —
-## the donor's rising engine pitch comes back then).
+## cover and the cloak are what beat a torpedo now.
+## Owned/recycled by missile_launcher.gd.
 
 signal exploded(position: Vector3, collider: Object)
 
@@ -17,24 +25,54 @@ var _life := 0.0
 var _excludes: Array[RID] = []
 var _shooter: Node3D = null   # never retargets onto whoever fired it
 var _retarget_cd := 0.0
+var _swoop_t := 0.0           # > 0 = the WILD twin's blind run, no homing yet
+var _turn_mult := 1.0         # the wild one turns harder once it commits
 
 var _looked := false
+var _glow: MeshInstance3D = null
 
 @onready var trail: CPUParticles3D = $Trail
 
 
-## Identity paint (2026-07-27): the missile body and its exhaust take the
-## SHOOTER'S colour. material_override on the hull and a duplicated trail mesh —
-## the scene's baked sub-resources are shared by every saucer's pool, so tinting
-## them in place would repaint everybody's missiles at once.
+## Identity paint + the orb itself (2026-07-27). The scene's baked mesh is a
+## shared sub-resource across every saucer's pool, so the torpedo is REBUILT
+## here per pool rather than tinted in place — otherwise one saucer firing would
+## repaint everybody's. A near-white core inside an additive halo in the
+## shooter's colour: a ball of light that still tells you who launched it.
 func set_look(color: Color) -> void:
 	if _looked:
 		return
 	_looked = true
-	var body_mat := StandardMaterial3D.new()
-	body_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	body_mat.albedo_color = color.lerp(Color(1, 1, 1), 0.35)
-	$Mesh.material_override = body_mat
+	var core_mat := StandardMaterial3D.new()
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.albedo_color = color.lerp(Color(1, 1, 1), 0.8)  # the hot centre
+	var core := SphereMesh.new()
+	core.radius = Tuning.torpedo_radius
+	core.height = Tuning.torpedo_radius * 2.0
+	core.radial_segments = 10
+	core.rings = 6
+	core.material = core_mat
+	var mesh: MeshInstance3D = $Mesh
+	mesh.mesh = core
+	mesh.material_override = null
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var glow_mat := StandardMaterial3D.new()
+	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow_mat.albedo_color = Color(color.r, color.g, color.b, 0.42)
+	var halo := SphereMesh.new()
+	halo.radius = Tuning.torpedo_radius * Tuning.torpedo_glow_scale
+	halo.height = halo.radius * 2.0
+	halo.radial_segments = 10
+	halo.rings = 6
+	halo.material = glow_mat
+	_glow = MeshInstance3D.new()
+	_glow.mesh = halo
+	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_glow)
+
 	var trail_mesh: Mesh = trail.mesh.duplicate()
 	var trail_mat := StandardMaterial3D.new()
 	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -43,9 +81,24 @@ func set_look(color: Color) -> void:
 	trail.mesh = trail_mesh
 
 
-func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObject3D) -> void:
+## `wild` = the second torpedo of the pair. It launches off the aim line and
+## runs blind for missile_wild_swoop_s before it starts hunting, which is what
+## turns "two missiles" into two genuinely different approach lines.
+func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObject3D,
+		wild := false) -> void:
 	global_position = from
 	_dir = dir
+	_swoop_t = 0.0
+	_turn_mult = 1.0
+	if wild:
+		# peel off to a random side, with a little vertical bias so the pair
+		# don't just mirror each other on the flat
+		var side := 1.0 if randf() < 0.5 else -1.0
+		var up_bias := randf_range(-0.35, 0.6)
+		var axis := (Vector3.UP + dir.cross(Vector3.UP).normalized() * up_bias).normalized()
+		_dir = dir.rotated(axis, deg_to_rad(Tuning.missile_wild_launch_deg) * side).normalized()
+		_swoop_t = Tuning.missile_wild_swoop_s
+		_turn_mult = Tuning.missile_wild_turn_mult
 	_target = target
 	_life = Tuning.missile_lifetime
 	# the shooter's own drones (4.2) hunt the shooter's target — exclude them
@@ -56,8 +109,8 @@ func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObj
 		_excludes.append_array(swarm.drone_rids())
 	_shooter = shooter
 	_retarget_cd = Tuning.missile_retarget_interval
-	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
-	look_at(from + dir, up)
+	var up := Vector3.UP if absf(_dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	look_at(from + _dir, up)
 	visible = true
 	trail.emitting = true
 	set_physics_process(true)
@@ -70,25 +123,29 @@ func deactivate() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# the WILD twin's blind run: it flies its launch line, hunting nothing, so
+	# the peel-off is a real arc away before it commits back in
+	_swoop_t = maxf(_swoop_t - delta, 0.0)
 	_retarget_cd -= delta
 	if _retarget_cd <= 0.0:
 		_retarget_cd = Tuning.missile_retarget_interval
-		# LOS audit (AIMING_SPEC §6): a missile that follows a target around a
+		# LOS audit (AIMING_SPEC §6): a torpedo that follows a target around a
 		# mesa is a bug, not a feature — cover breaks the pursuit. Checked at
 		# the scan cadence, not per frame (perf).
 		if is_instance_valid(_target) and not _clear_los(_target):
 			_target = null
-		_scan_nose_cone()
+		if _swoop_t <= 0.0:
+			_scan_nose_cone()  # mid-swoop the nose points AWAY — no opportunist swaps
 
 	# lazy pursuit: bend toward the target, capped at the (slow) turn rate.
-	# Protect this slowness — it's what makes watching the missile a moment.
+	# Protect this slowness — it's what makes watching the torpedo a moment.
 	# Targets contract: a dead target leaves the "targets" group -> fly straight.
-	if is_instance_valid(_target) and _target.is_in_group("targets"):
+	if _swoop_t <= 0.0 and is_instance_valid(_target) and _target.is_in_group("targets"):
 		var to_target := (_target.global_position - global_position).normalized()
 		var angle := _dir.angle_to(to_target)
 		var axis := _dir.cross(to_target)
 		if angle > 0.001 and axis.length() > 0.0001:
-			var max_turn := deg_to_rad(Tuning.missile_turn_rate_deg) * delta
+			var max_turn := deg_to_rad(Tuning.missile_turn_rate_deg * _turn_mult) * delta
 			_dir = _dir.rotated(axis.normalized(), minf(angle, max_turn)).normalized()
 
 	var step := _dir * Tuning.missile_speed * delta

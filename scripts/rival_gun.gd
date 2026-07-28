@@ -12,7 +12,6 @@ const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 12
 const SPARK_POOL := 4
-const MUZZLE_OFFSET := 2.0
 
 var _target: Node3D = null
 var _cooldown := 0.0
@@ -115,7 +114,7 @@ func _fire() -> void:
 	dir = dir.rotated(perp, randf() * deg_to_rad(error)).normalized()
 
 	var tracer := _next_tracer()
-	tracer.activate(body.global_position + dir * MUZZLE_OFFSET, dir, body)
+	tracer.activate(body.global_position + dir * Tuning.gun_muzzle_offset, dir, body)
 
 
 func _next_tracer() -> Node3D:

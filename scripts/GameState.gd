@@ -22,6 +22,13 @@ signal match_ended(winner: String, reason: String)
 ## instead of each weapon learning about FX. `attacker` may be null (terrain).
 signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
 
+## Game flow (2026-07-27 user ask — "open to a start menu with an option start
+## game; when the game's over, play again or return to menu"). The two scenes
+## the shell moves between live here so the menu, the results screen and the
+## arena all agree on them.
+const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const GAME_SCENE := "res://tests/arena_test.tscn"
+
 var match_time_left := 0.0
 var match_running := false
 var match_over := false
@@ -43,6 +50,45 @@ func start_match() -> void:
 	for c in _scores:
 		_scores[c] = 0
 	changed.emit()
+
+
+## ---- Game flow ----------------------------------------------------------
+## This is an AUTOLOAD, so it outlives every scene change: the scoreboard it
+## holds is keyed on saucer nodes that the next match will not contain. Every
+## transition therefore wipes it. Without this a second match starts with five
+## freed rivals still on the board.
+
+func start_game() -> void:
+	_leave_match()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+func play_again() -> void:
+	_leave_match()
+	get_tree().reload_current_scene()
+
+
+func go_to_menu() -> void:
+	_leave_match()
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## Unfreeze, give the mouse back, and forget the match. Safe to call from a
+## paused results screen — that is its main caller.
+func _leave_match() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	reset()
+
+
+func reset() -> void:
+	_combatants.clear()
+	_scores.clear()
+	_names.clear()
+	match_running = false
+	match_over = false
+	match_time_left = 0.0
+	_last_shown_sec = -1
 
 
 func _process(delta: float) -> void:

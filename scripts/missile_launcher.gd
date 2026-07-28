@@ -10,7 +10,7 @@ extends Node
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
-const POOL_SIZE := 6
+const POOL_SIZE := 12   # doubled: one pull now launches a PAIR (2026-07-27)
 const EXPLOSION_POOL := 3
 const MUZZLE_OFFSET := 2.5
 
@@ -89,8 +89,20 @@ func _fire() -> void:
 	var target: Node3D = null
 	if Tuning.missile_point_and_shoot and is_instance_valid(aim.highlighted_target):
 		target = aim.highlighted_target
-	var missile := _next_missile()
-	missile.activate(player.global_position + dir * MUZZLE_OFFSET, dir, target, player)
+
+	# TNG fires them in PAIRS (2026-07-27 user call): missile_salvo torpedoes for
+	# the ONE round consumed above. #0 flies the normal lazy pursuit; every one
+	# after it is WILD — off the aim line, blind for half a second, then a hard
+	# swoop back onto the same target. Same target, two arrival angles.
+	var right := dir.cross(Vector3.UP)
+	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
+	var muzzle := player.global_position + dir * MUZZLE_OFFSET
+	var n: int = maxi(Tuning.missile_salvo, 1)
+	for i in n:
+		# spread the tubes across the nose: -half .. +half
+		var lateral := 0.0 if n < 2 else (float(i) / float(n - 1) - 0.5) * Tuning.missile_spread
+		var missile := _next_missile()
+		missile.activate(muzzle + right * lateral, dir, target, player, i > 0)
 
 
 func _next_missile() -> Node3D:
