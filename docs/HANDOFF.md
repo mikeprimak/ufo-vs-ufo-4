@@ -2,6 +2,220 @@
 
 > Read me first each session. Update at the end of every change set.
 
+## ⚑ CURRENT (2026-07-28, nineteenth sitting, close) — **✅ THE TRAVEL SOUND IS CONVERGED AND PORTED INTO THE GAME**
+
+**travel_mix_v4 was approved ("ok this is good. proceed") and `scripts/ufo_engine.gd` is fully rewritten** — the rejected pass-1 bob-hum is gone from the game. The engine now synthesises the converged recipe live: DEEPSUB pulsing bed + 9 Hz warble + sparse randomised accents (pulse ~54s / trill ~62s / rise ~44s, ±30% jitter), all levels breathing on slow LFOs, tanh soft ceiling, wreck fade. **The ACCENT BUS is in:** every accent fires `accent_started(kind, dur)` and `accent_env(kind)` returns the live 0..1 envelope — the contract for future antenna lights + hull micro-wobbles (Visual node only, never yaw; note `Tuning.wobble_*` already exists as reusable machinery).
+
+**Verified, measured not guessed:** `tests/_render_engine.tscn` (new, permanent) renders the live engine to WAV; against approved `travel_mix_v4`: bed share 90.0% vs 90.0%, warble 9.9% vs 9.9%, RMS 0.173 vs 0.169 (engine_master calibrated 2.55), floor 0.08 (never silent), ~6 accents/100s on the randomised schedule. `arena_test` + `sound_lab` headless exit 0 (known ObjectDB warning only).
+
+**Docs all updated:** Tuning `engine_hum_*` → `engine_*` block (9 dials) · NUMBERS.md travel-sound table rewritten · **CLAUDE.md's bob-sync load-bearing bullet replaced** (bob-sync was user-dropped) · DECISIONS.md entry with the full convergence story + banked-for-later list (phrases 2/6/7/8 = comms/personality · phrase 3 grumble = damage-sound candidate · glass whirr = shield/cloak/boost · accent bus).
+
+**COMMITTED (2026-07-28, Mike: "doc. then commit. im done work for today"):** `e6a80dd` = the six-item gameplay batch (STILL UNPLAYED — its checklist below stands) + the rewritten `ufo_engine.gd` + Tuning; the follow-up commit = the sound bench (`sound_lab` v4 voicings, `_calibrate_hums`, all four `_render_*` tools, `_analyse_refs.py`, `audio/candidates`) + CLAUDE/NUMBERS/DECISIONS/this file. **Deliberately NOT committed: `pasted_files/`** — freesound reference clips, licences unchecked (CC-BY-NC can't ship); they were measurement targets only. **Playtest ask next session:** fly with sound on — does the in-game engine feel like travel_mix_v4? Perf check F3 (~15 sines/sample is new). **Then:** the six-item batch checklist above + roadmap 6.2.
+
+---
+
+## ⚑ EARLIER THIS SITTING (2026-07-27) — **PURE VARIATIONS RENDERED, AWAITING MIKE'S EAR** — superseded by the convergence above
+
+Mike asked for variations on the chosen PURE base ("perhaps one that is deeper") and for layering advice (his TNG-transporter idea). Six candidates are rendered, level-matched (RMS 0.159–0.161) and on his Desktop at **`Desktop\ufo-hums\pure-variations\`** (Explorer opened there):
+
+| # | name | one idea varied |
+|---|---|---|
+| 1 | PURE | the chosen base, **bit-identical** to `audio/candidates/ufo_2_pure_loop.wav` (hash-verified) — the anchor |
+| 2 | DEEP | same voice a fourth down (84 Hz), 2nd partial nudged up for laptop-speaker body |
+| 3 | DEEPER | 70 Hz, strong 2nd/3rd at 140/210 Hz carry the presence (centroid measured 179 Hz — still inside the 143–476 reference band, not the pass-1 fridge) |
+| 4 | SUB | PURE + quiet 56 Hz sub-octave (8% of energy) — depth **without** moving the approved pitch |
+| 5 | GLASS | PURE + an independent 560 Hz detuned shimmer pair with its own 0.7 Hz breath — **layering demo** (mixed post-filter, a separate track over the bed) |
+| 6 | BLOOP | PURE + a soft sonar droplet every 5 s alternating two pitches — **event-layer demo** (verified: 5× the bed in its band, envelope ~zero at the wrap so the loop holds) |
+
+Both deep voicings keep the fast warble at ~¼ of the fundamental (21/17 Hz, not 26) — same AM rate on a lower carrier would push sidebands into one critical band, the pass-4 roughness trap.
+
+**Mechanically:** `tests/sound_lab.gd` SPEC/NAMES/TRIM replaced (keys 1–6 now), with two new optional spec keys — `layer` (post-filter detuned pair + own AM) and `drop` (periodic droplet, closed-form phase so `exp()` only runs 0.6 s per event). TRIM recalibrated. All renders seamless (seam < largest in-signal step). Lab scene headless exit 0 (known ObjectDB warning only). **Nothing committed; the envelope (see previous sitting) is still the remaining build item once a variation is picked.**
+
+### ROUND 3 (same sitting) — Mike's verdicts on the set above, and what got built from them
+Verbatim rulings: **DEEP (84 Hz) is the base tone now** ("i like 2 as a base tone. can i hear it with a sub loop") · GLASS liked **but must be its own track**, independently controllable · BLOOP concept liked, that droplet rejected — *"too cartoony. i am imagining a variety of bips and boops, think a droid in star wars"* · the base must **NOT be constant** — *"come in and out. maybe randomly, maybe very sparsely, like in BOTW music… maybe to do with speed… i dont want to overstimulate the player. there will be other sounds, like lasers and explosions."* (This confirms the eighteenth-sitting envelope spec, now with BOTW as the reference feel.)
+
+Delivered to **`Desktop\ufo-hums\deep-and-sparse\`** (all level-matched, loops seamless):
+- `ufo_1_deep_loop.wav` — the chosen base, bit-identical to round 2's file (hash-verified anchor)
+- `ufo_2_deepsub_loop.wav` — DEEP + 42 Hz sub-octave (7.7% of energy; only differs on speakers with bass)
+- `ufo_3_glasstem_loop.wav` — the shimmer ALONE as its own stem, retuned 560 → **504 Hz** (6th harmonic of 84) so it stays consonant over the new base
+- `droid_bips_sampler.wav` — **ten numbered droid bips, each played twice** (weep-up · weep-down · boo-weep · trill · double-blip · boop · wheep-hold · three-step-down · quizzical · purr). Pure-sine whistles with exponential pitch glides — droid character is pitch GESTURE, not timbre, so they sit in the hum's family. Mike picks numbers; specs are the `BIPS` table in `tests/_render_sparse.gd`.
+- `sparse_travel_demo.wav` — 64 s of the intended BEHAVIOUR: DEEPSUB bed swelling in/out on raised-cosine bumps with real silence between (measured 55% near-silent), five soft bips mostly in the air between swells, one glass drift. Demo of the autonomous half only; in-game, motion (speed/accel) adds swells on top.
+
+**Bench state:** `sound_lab.gd` SPEC is now 4 voicings (1 DEEP · 2 DEEPSUB · 3 GLASSTEM · 4 PURE-reference), TRIM recalibrated (GLASSTEM trims UP ×2.25 — it's a whisper raw). New permanent-ish tool **`tests/_render_sparse.tscn`** renders the sampler + demo (same `-- "out/dir"` convention); it drives sound_lab instances for bed/glass so files and bench can't disagree. Droplet machinery in the lab is now unused but kept. Still nothing committed; `ufo_engine.gd` still ships rejected pass 1. **Next: Mike's verdicts on sub / glass level / which bips / demo pacing → then build the real envelope + engine.**
+
+### ROUND 4 (same sitting) — SPARSE IS DEAD, THE SHIP MUST SOUND LIKE A SHIP. Full brainstorm delivered.
+Round-3 verdicts, verbatim where it matters:
+- **Droid bips: "all too long. the need to be shorter, sharper."** Redone at 25–50 ms (were 120–300).
+- **Sparse travel demo REJECTED.** *"the ufo needs to have a constant hum, but like driving in a car, it needs to be basically background noise. sometimes more audible sometimes less."* → the eighteenth-sitting "real silence between events" envelope model is DEAD. New model: constant bed, level wandering on two incommensurate slow LFOs (~0.72 ± 0.28), never zero.
+- **The deeper problem:** *"this sound has the right tone and warmth and feel, but its just a tone, not a ufo sound… a bit of a warble, some vents exhausting every now and then, a beep as a bay door opens, the ping of a communications device."* Asked for a step-back brainstorm with options.
+- **Mid-round he named THE reference: the SNES F-Zero pit-strip recharge sound** (health beaming down from the overhead recharger). That sound = bright tone + FAST periodic flutter (~8–14 Hz pulse/trill/rising micro-sweep). Fast periodicity fuses into texture — it does NOT re-trigger pass 1's fault (that was 0.6 Hz, trackable as events); pass 3's verdict ("the WARBLE is the sound type I want") already pointed here.
+
+**The brainstorm decomposition** (the stereotype = four stackable elements): ① constant warm bed (have it — DEEPSUB) ② PITCH movement/warble — the movie trope is FM and the approved tone had none, only AM ③ a second register above the bed (one register = tone, two = machine) ④ diegetic events (vents/beeps/pings = an inhabited ship).
+
+Delivered to **`Desktop\ufo-hums\scapes\`** (all scapes RMS-matched at 0.169–0.170, none ever silent — verified):
+| file | what it argues |
+|---|---|
+| `scape_1_classic.wav` | bed + prominent 6 Hz warble on a 336 Hz pair (4th harmonic) — the 1950s saucer, no events |
+| `scape_2_cruiser.wav` | bed + faint vent-air hiss + 2 vents/1 ping in 40 s — the understated daily-driver |
+| `scape_3_retro.wav` | bed + faster shallower warble (252 Hz, 9 Hz) + soft ping every 6.5 s — B-movie panel |
+| `scape_4_alive.wav` | bed + glass drift + full event vocabulary at irregular times — TNG inhabited bridge |
+| `scape_5_beam_pulse.wav` | **F-Zero direction:** 672 Hz pair pulsing at 14 Hz over the bed |
+| `scape_6_beam_trill.wav` | **F-Zero direction:** rapid 3-note trill on harmonics 6/8/10 of 84 — the "dililili", closest to the SNES grammar |
+| `scape_7_beam_rise.wav` | **F-Zero direction:** 504 Hz micro-glisses rising/resetting 8×/s — energy streaming upward |
+| `ufo_events_sampler.wav` | ten numbered parts, each twice: 1 bip-up · 2 bip-down · 3 tick · 4 double-tick · 5 chirp · 6 boop · 7 comms ping w/ echo · 8 bay two-tone beep · 9 vent psshh · 10 door thunk |
+
+**Tool:** `tests/_render_scapes.tscn` (+`.gd`) — bed/glass from sound_lab instances, warble/flutter/hiss/events synthesised in-script, every scape normalised to one RMS. Config dicts at the top of `_ready` are the whole recipe per scape. Seed-fixed RNG for the noise events. **Next: Mike picks a scape direction (or a combination) + event numbers → build it into `ufo_engine.gd` with the constant-wander level model.**
+
+### ROUND 5 (2026-07-28) — RETRO WINS. The travel sound has converged; first full assembly rendered.
+Round-4 verdicts:
+- **RETRO is the pick** — *"really like… a really nice wobble, in addition to the hum up and down"* — **minus the pings**. CLASSIC "goodish but with much less of the high pitched part" (re-rendered at 40% warble level as `scape_1b_classic_soft.wav`).
+- **All pings/events rejected again**: *"sound like airline attendant buttons. i want star trek droid talk. robotic. blips. whrrrrs"* and *"too singular. they need to be patterns of sounds, like blip-blop-blop-blip. also these sounds are very 1990 video game sounds."* → new **droid PHRASES** bank: multi-syllable legato utterances (phase never resets → connected speech, no per-note attack), portamento on every syllable, WHIRR syllables (deep 42 Hz vibrato), 2nd+3rd harmonic body.
+- **Pulse/trill/rise ARE the wanted "blips and bloops"** — but as occasional gently-faded bursts: *"a very quiet trill every 30 sec… 1 sec of rise every [20-45] sec, gently faded out in the background so its not like an alarm, but clearly a secondary ufo sound."* Implemented as hann-gated `flutters` (period/dur/t0 per burst).
+- **⚑ NOTED FOR LATER (user): the ALIVE whirr-type sound (the glass/shimmer drift layer) is reserved for SPECIAL STATES — shield up, cloak, or boost.** Do not spend it on travel.
+
+Delivered to **`Desktop\ufo-hums\travel\`**:
+- **`travel_mix_v1.wav` — the first full assembly, 100 s**: DEEPSUB bed (wandering 0.72±0.28) + retro warble (252 Hz pair, 9 Hz vibrato, level 0.040) + pulse burst 2.5 s every 27 s + quiet trill burst 2 s every 31 s + rise burst 1.2 s every 22 s (staggered t0s so they interleave) + two droid phrases at 44/83 s. Verified: bursts land on schedule, bed never below 0.10 env, RMS 0.169.
+- `scape_1b_classic_soft.wav` — the classic-warble comparison at 40% level.
+- `droid_phrases_sampler.wav` — eight numbered phrases, each twice: 1 blip-blop-blop-blip · 2 quizzical (rise, then a doubtful whirr) · 3 grumble · 4 chatter · 5 call-and-fall · 6 purr-blip · 7 whirr-up-down · 8 double-take.
+
+**Next:** verdicts on travel_mix_v1 (burst spacing/level, phrase numbers, warble level) → then port the winning recipe into `ufo_engine.gd`: constant synthesis with the wander model, burst timers with randomised periods, phrases as occasional colour; promote numbers to Tuning/NUMBERS. The CLAUDE.md bob-sync bullet must be rewritten when that lands.
+
+### ROUND 6 (2026-07-28) — v1 notes applied timestamp-by-timestamp → **travel_mix_v2**
+Mike gave per-timestamp notes on v1; every one mapped onto exactly one generator (schedule: rise 6/28/50/72/94 · pulse 14/41/68/95 · trill 29/60/91 · phrases 44/83):
+- **bed slightly down** (bed_mult 0.85), **warble slightly up** (0.040 → 0.052)
+- **RISE** ("come in slower, last longer, stay lower" ×4 sightings): dur 1.2→2.8, level 0.045→0.028, atk 1.3/rel 1.4
+- **TRILL** ("slower, lower, longer fade out" ×3): dur 2.0→3.6, level 0.038→0.029, atk 1.5/rel 1.9
+- **PULSE** (0:14 "perfect"; later ones "longer/softer fades"): level KEPT 0.045, dur 2.5→3.2, atk 1.2/rel 1.7
+- **both phrases REMOVED from the travel mix** (0:44, 1:22 — "no good. remove")
+- **phrase verdicts:** KEEP **2 quizzical · 3 grumble · 6 purr-blip (sparse) · 7 whirr-up-down · 8 double-take**; CUT 1, 4, 5. **Mike on 3: "this sounds like taking damage" — banked as the hurt-sound candidate for later.**
+- **classic_soft** "pretty good… low end thrum less overwhelming" → `scape_1c_classic_softer.wav` (bed_mult 0.78). Still alive as the alternate wobble.
+
+Delivered `travel_mix_v2.wav` + `scape_1c_classic_softer.wav` to `Desktop\ufo-hums\travel\`. Verified: warble spectral share doubled (3.9→8.0%), bursts land longer/softer on schedule, no phrase at 44/83 (the 42-44s activity is the pulse burst, rated good).
+
+### ROUND 7 (2026-07-28) — **"the accents are now good."** Bed made quieter and PULSING → travel_mix_v3
+Accents are settled. Remaining note was the bed itself: *"turned down a bit… more variance in volume during its cycle… reads as a pretty steady hummmmmm… i want a bit more of a pulsing sound."* Two changes, accents byte-untouched:
+- **DEEPSUB voicing slow AM deepened 0.38 → 0.55** in `sound_lab.gd` (this is TOWARD the references' measured strong slow AM ×32-39; the roughness trap was only ever the FAST warble's depth, untouched). TRIM recalibrated (0.1920 → 0.1859).
+- **bed_mult 0.85 → 0.75** in the mix.
+Delivered `travel_mix_v3.wav`; measured bed cycle depth 0.71 → 0.80 (trough now 20% of crest), bed share down. NOTE: `scape_1c_classic_softer` was dropped from the render list on purpose — it shares the DEEPSUB bed and re-rendering would have silently changed a judged file.
+
+### ROUND 8 (2026-07-28) — **"the base hum is good"**; accents halved both ways → travel_mix_v4
+Bed byte-untouched. Accents: **levels ×0.5** (pulse 0.045→0.0225 · trill 0.029→0.0145 · rise 0.028→0.014) and **occurrence halved** (periods 27→54 · 31→62 · 22→44 s — each accent type now surfaces roughly once a minute). Verified on schedule: rise 6/50/94 · pulse 14/68 · trill 30/92. ("frequency by about half" was read as occurrence rate, not pitch — flagged to Mike in delivery in case he meant an octave down.)
+
+### ⚑ ARCHITECTURE NOTE (user, this round) — **ACCENT SOUNDS SYNCED TO ANTENNA LIGHTS *AND* HULL MICRO-ANIMATIONS**
+Mike: put lights/antennae on the UFO eventually and *"have the trills and accent sounds coincide with the antennae lighting up"* — and, follow-up, *"possibly couple the sounds with ufo wobbles or other little animations."* **Contract for the `ufo_engine.gd` port:** the burst scheduler must be event-based, not baked — each accent (pulse/trill/rise/phrase) fires a signal (`accent_started(kind, dur)`) and exposes its live 0..1 envelope (the same `gate` value that scales the audio), so ANY subscriber — antenna glow, a hull micro-wobble, a light-strip shimmer — reads ONE number and can never drift from the sound. The flutter `gate` in `_render_scapes.gd` is already exactly that value. **Constraint on the animation half:** accent wobbles must ride the `Visual` node only, exactly like crash knocks — NEVER the body's yaw, because facing IS the aim (CLAUDE.md load-bearing rule).
+
+---
+
+## ⚑ PREVIOUS SITTING (2026-07-27, eighteenth) — **UFO SOUND REWORK: BASE TIMBRE CHOSEN, ENVELOPE NOT BUILT**
+
+**Mike rejected the shipped engine hum outright** ("annoying… something I have to endure, not enjoy") and we spent the sitting finding a replacement by ear. **A base timbre is now chosen. The behaviour on top of it is not built.** Nothing has been wired into the game — `scripts/ufo_engine.gd` still plays the rejected pass-1 hum. Nothing committed.
+
+### ✅ DECIDED: the base timbre is `PURE`
+`audio/candidates/ufo_2_pure_loop.wav` — Mike: *"ufo_2_pure_loop is good as a base."* Its exact spec is entry **1** of `SPEC` in `tests/sound_lab.gd`:
+
+> **112 Hz · 2 unison voices detuned 4 cents · partials 1.0 / 0.25 / 0.07 · slow wobble 1.4 Hz at 0.38 · fast warble 26 Hz at 0.06 · low-pass 750 Hz, q 0.5**
+
+That is the whole sound. It loops seamlessly (every frequency is snapped to the 1/40 s grid, verified sample-accurate at the wrap).
+
+### ⏳ NEXT, AND THE ONLY THING LEFT ON THE SOUND: the envelope
+Mike's spec, verbatim: *"I don't want it to be constant or continuous. It should come in and out. It should be related to acceleration and deceleration and also should just kind of fade out and in on its own sometimes, and be very minimal."*
+
+So: the tone is right, the **behaviour** is unbuilt. Intended model (not yet written) — level driven by `max(accel_swell, autonomous_swell)`:
+- **accel_swell** — target from `|d(speed)/dt|`, so *both* accelerating and braking bring it in; fast attack, slow release so a throttle stab swells and lingers. This is the "footstep."
+- **autonomous_swell** — 2–3 very slow LFOs at incommensurate rates, soft-thresholded so it is silent most of the time and swells occasionally without ever being periodic.
+- **floor** — probably zero. Real silence between events is the point.
+- No pitch movement of any kind. Revs are rejected twice over.
+
+### The four rejected passes, and *why* — do not re-tread these
+| pass | what it was | verdict |
+|---|---|---|
+| 1 | 58 Hz sine hum, pitch swinging ±7.5% with the visual bob | *"annoying… something I have to endure"* |
+| 2 | filtered-noise ambient beds, pitch deliberately frozen | *"that's a hum. I want UFO sounds. Spaceship sounds."* |
+| 3 | speed-driven glides + acceleration kick (GLIDE/WARBLE/THEREMIN) | *"the WARBLE is the sound type I want… but not the rev ups"* |
+| 4 | that warble made constant, built on a **sawtooth** | *"2 DEEP is closest. However they all have a buzz… I want a pure timbre and a warm tone"* |
+
+Diagnoses worth keeping, all measured rather than guessed:
+- **Pass 1's fault was never "pitch moved" — it was that pitch moved *cyclically and forever*.** ±7.5% is 2.5 semitones; at 0.6 Hz the ear tracks every swell as a separate *event*, so the sound re-announced itself twice a second. That is what "endure" meant. Modulation above ~2 Hz fuses into texture instead.
+- **Pass 1 also had 0% of its energy above 1 kHz and sat at 65 Hz** — under what a laptop speaker reproduces. That is why it read as a fridge.
+- **The buzz in pass 4 had two separate causes:** the sawtooth (every harmonic at 1/k — the textbook buzzy wave), *and* a 26 Hz warble ~10× too deep. On a 112 Hz carrier a 26 Hz modulation puts sidebands at 86 and 138 Hz, both inside one critical band — the textbook recipe for acoustic **roughness**. Fixing both cut measured roughness 3.2×.
+- **"Purer" and "fuller" only sound contradictory until you split the spectrum:** buzz lives in *high* harmonics (6th+) and in roughness; warmth and body live in *strong low* harmonics (2nd–4th) and in unison detuning. An intermediate build cut both together and measured a 111–140 Hz centroid — repeating pass 1's mistake.
+
+### The measured recipe from Mike's references (`pasted_files/`, seven clips)
+Do not re-derive this; `tests/_analyse_refs.py` regenerates it (`python tests/_analyse_refs.py "pasted_files/*.wav"`, needs the MP3s transcoded to WAV first — VLC is on this machine and ffmpeg is not).
+- energy centred **143–476 Hz**
+- **1–6%** of energy above 1 kHz
+- pitch sweeps of **3–5×** — but always as *gestures* tied to an event, never as a cycle
+- a **fast warble at 27.6 / 28.1 Hz, WEAK (×4–5)**, and a **slow one at 0.6–2.0 Hz, STRONG (×32–39)**. Getting that balance backwards is what caused the buzz.
+
+### The bench (permanent, keep these)
+- **`tests/sound_lab.tscn`** — live A/B on keys 1–4, arrows for volume and wobble depth. The only way to judge this; instant switching matters because memory of the previous candidate decays in seconds.
+- **`tests/_calibrate_hums.tscn`** — measures each voicing's raw RMS and prints the `TRIM` line to paste back into `sound_lab.gd`. **Level-matching is not housekeeping:** in an A/B the louder option wins on loudness alone whatever its character.
+- **`tests/_render_hums.tscn`** — renders every voicing to seamless-looping 40 s WAVs. Run headless with the output dir after `--`: `… tests/_render_hums.tscn -- "C:/some/dir"`.
+- **`tests/_analyse_refs.py`** — spectral centroid, >1 kHz fraction, pitch sweep and AM-rate analysis. Needs numpy + scipy (both present).
+- **Perf note:** `pow()`/`round()` inside the per-sample loop made an offline render exceed two minutes. The voice table is now precomputed in `_build_table`; the inner loop is one add, fmod, sin and multiply-add per oscillator. Keep it that way.
+
+### Carried open items on this thread
+- **`scripts/ufo_engine.gd` still ships pass 1.** It must be replaced with the PURE spec plus the envelope, and its numbers promoted into `Tuning.gd` + `docs/NUMBERS.md` (the `engine_hum_*` block is entirely obsolete).
+- **`CLAUDE.md` has a load-bearing bullet mandating that the hum be synthesised from the bob.** Mike explicitly dropped that requirement ("I'd rather optimize for good sound than require sync"). It must be rewritten when the new engine lands, not before.
+- **Licence check before shipping any reference clip.** `pasted_files/` are freesound.org uploads (CC0 / CC-BY / CC-BY-NC all appear on that site; NC cannot ship commercially). Nothing built here carries an obligation — the clips were used only as *measurement* targets, never sampled — but if any actual clip is wanted in the game its licence needs checking on its freesound page first.
+- **Still unsounded, per Mike's list:** cows mooing, humans screaming as they run, weapon fire, crashes. His rule for those is *synthesise the sci-fi, source the organic* — a synthesised cow is a joke. Sonniss GDC bundles and CC0 freesound are free and commercially safe.
+
+---
+
+## ⚑ PREVIOUS SITTING (2026-07-27, seventeenth) — SIX-ITEM USER BATCH: **SOUND, SHELL, TORPEDOES, SCOPE, SLOT LOCK, BOLT FIX** — ⏳ STILL AWAITING PLAYTEST
+
+> **Item 1 (the engine hum) is SUPERSEDED — see the sitting above.** The other five stand and are still unplayed.
+
+**Mike sent six asks in one message; all six are built.** Nothing here has been played. Not committed — suggested message at the bottom.
+
+> **NOTE — a parallel session is live in this repo.** `scripts/showcase.gd`, `run_showcase.bat`, `run_lowspec.bat` and edits to `art_pipeline.gd` / `health.gd` / `sector51_arena.gd` / `crucible_arena.gd` are **theirs, not this batch's** — untouched here. Their in-progress showcase rig currently throws `MAX_GLOW_LEVELS` errors when a scene is run with a window (harmless, headless is clean, and it is their fix to make).
+
+### 1. THE ENGINE HUM — the first sound in the game
+A low, gentle, oscillating hum, **synthesised live** (`scripts/ufo_engine.gd`, an `AudioStreamGenerator` — no audio files, nothing to import). 58 Hz fundamental + a quiet octave + a slightly detuned twin whose slow beat does the hypnotic work; sine waves only, so it can never get harsh. **It is generated from `player_ufo.bob_norm()` — the exact number that positions the hull** — with the rev as its inverse: the engines swell as the saucer sinks and ease off as it rises. Pitch *and* volume both ride it. Speed adds a little pitch and loudness on top. Player saucer only for now.
+
+### 2. GAME WRAPPING — menu → game → results
+The project **boots to `scenes/ui/main_menu.tscn`** (START GAME · QUIT). The end-of-match screen is rebuilt with **PLAY AGAIN** and **RETURN TO MENU** buttons that work on the frozen arena. Every transition goes through `GameState`, which unpauses, frees the mouse and wipes the match books.
+
+### 3. PHOTON TORPEDOES
+The homing missile is a **TNG photon torpedo**: a glowing ball of light, no fins or body. And they come in **pairs — two per trigger pull for ONE round of ammo**. #1 flies the normal lazy pursuit; **#2 is wild** — 40° off the aim line, blind for half a second so the peel-off is a real arc, then turning twice as hard to swoop back onto the same target. Rivals fire the same pair.
+
+### 4. THE SNIPER SCOPE
+Large circle reticle + centre dot, everything outside it blacked out, a **circular bar counting the 2 seconds down** around it, and anyone inside reads as **TARGET** (brackets + the reticle goes red). **The circle is the hit test** — its radius is derived from the weapon's own cone and the live FOV, so what you see is what the shot does: inside it lands, outside it misses. Damage **150 → 50 (33% of a pool)**, charge **3s → 2s**, the 3-2-1 numeral deleted.
+
+### 5. A FULL SLOT IS LOCKED
+Abducting no longer replaces what you hold — **spend it first**. And the beam won't even pick the vehicle up while its slot is full, so the jeep **stays parked** instead of being eaten for nothing. Rivals too.
+
+### 6. THE MACHINE GUN BOLT
+**Found the through-the-hull bug:** the 7u bolt mesh was *centred* on the spawn point, so half of it sat inside your saucer. It now grows forward only, from 2.9u out. And on your "how much does rounder cost" question — **~70 tris per live bolt and zero extra draw calls, i.e. free**, so the bolts are capsules now (`gun_tracer_round` reverts it).
+
+### Verified
+Throwaway harness (deleted) **25/25** — slot rejection + the beam declining a full-slot jeep and taking it once spent · one pull = 2 torpedoes / 1 round, 40° apart, exactly one running blind · in-reticle shot lands 50, out-of-reticle misses *and still spends the round* · rev tracks the inverted bob 39/40 frames · bolt tail outside the hull, mesh is a capsule. All **19 scenes headless exit 0, zero SCRIPT/engine ERROR**. One new, accepted piece of noise: scenes containing the player now print `1 ObjectDB instance was leaked at exit` — the AudioServer holds its own reference to the hum's `AudioStreamGeneratorPlayback` and releases it on a mix that never comes during shutdown. A **warning**, not an error; exit code and gameplay unaffected; documented in `ufo_engine.gd` so nobody chases it as a regression. **Plus eight rendered PNGs** — and looking at them caught three things exit codes couldn't: the rev lagged the bob by ~0.17s (an ease that shouldn't have been there), the results screen's verdict collided with the combat HUD, and the menu's saucer rendered as a dark blob. All three fixed and re-shot.
+
+## How to playtest this batch
+- **The hum first, and just listen.** Hover still and watch the saucer bob. Does the rev rise as it sinks and fall as it rises — genuinely locked, or slightly off? Is it the "could lull a baby to sleep" register, or too loud / too high / too busy? Dials: `engine_hum_hz` (58) · `engine_hum_gain` (0.17) · `engine_hum_pitch_swing` (0.075) · `engine_hum_volume_swing` (0.42). Then fly at speed — the bob flattens with speed, so the sound flattens with it. Right, or should travelling keep the swing?
+- **The shell:** launch → menu → START GAME → play a match out → PLAY AGAIN → play → RETURN TO MENU → START GAME again. That whole loop should never leave you with a captured mouse, a frozen tree, or rivals from the last match on the board.
+- **Fire torpedoes at a rival across open ground and WATCH.** Do the two arrival angles read as deliberate? Does the wild one's swoop look like a torpedo hunting or like a bug? Dials: `missile_wild_launch_deg` (40) · `missile_wild_swoop_s` (0.5) · `missile_wild_turn_mult` (2.0). And do they look like photon torpedoes — `torpedo_radius` (0.40) / `torpedo_glow_scale` (2.3)?
+- **The scope is the big one.** Tap RB with a sniper round and hold someone in the circle: TARGET should appear, the ring should drain over 2s, and the shot should land for 50. Then deliberately let them drift *just* outside the circle before zero — it must miss. **Does the circle feel like the right size?** It is 8°; that is the single dial (`sniper_hold_cone_deg`) and it moves the visual and the mechanic together. Is 33% the right weight now, or has it lost its teeth?
+- **Play a whole match under the slot lock.** This is the biggest gameplay change in the batch. Does "spend it before you can restock" make you value what you hold, or does it just leave you flying past loot you want? Watch specifically for: sitting on a 1-round sniper you don't want to waste, and whether the rivals' behaviour reads worse (their AI hunts for weapons it can now be refused).
+- **Machine gun:** fire while circling. Nothing should ever appear inside your own hull. Do the round bolts read better or worse than the boxes at speed?
+- **Perf (F3):** a live audio generator, capsule bolts and doubled torpedo pools are all new. Integrated graphics must still hold ~60.
+
+### Suggested commit message
+`Sound, shell and weapon batch: engine hum, start menu + results flow, photon torpedoes, sniper scope, slot lock, gun bolt fix`
+
+---
+
+## ⚑ PARALLEL SESSION (2026-07-27) — NEW OPTIONAL ARENA: **THE CRUCIBLE** ✅ flown, "good enough for today's testing, we will refine later"
+
+Built in a second window alongside the mechanics work below; **nothing existing was touched** and Sector 51 is still the default. Committed `ee9fa5e` (10 new files, no tag yet — refinement pending).
+
+- **What it is:** a purpose-built UFO combat arena instead of a desert — a machined deck inside a containment wall. Five districts: **THE PIT** (centre, 10u down, four lit gates, the Core spire) · **THE LATTICE** (N, offset column grid + the killbox lane) · **THE GALLERY** (E, blast-wall duel lanes, Range Tower) · **THE SPIRAL** (S, arc-wall chase lanes + two hoops) · **THE WORKS** (W, module stacks + the duct, the one enclosed pocket). Painted deck markings, floodlight masts, stepped spectator bowl.
+- **Play it:** `tests/crucible_test.tscn` (same match, same economy, one node swapped — so anything that feels different is the LEVEL). Full spec + open items: **`ARENA_CRUCIBLE.md`**.
+- **Same rules kept:** terrain is surface / objects are walls (min cover clearance 12.5u vs hover 9; steepest ramp 32°), nothing overhead collides, abundance economy at Sector 51's density (108 slots at 54 points), the §5 loot bias, respawn markers, the 6.1 toon night look. Chaff was dropped from its tables when the item was cut.
+- **Two departures** (a walled arena has no horizon): regen walkers enter from 20 lit **service hatches**, and this builder **owns the host environment**, so the night look actually applies to the world — that is why the Crucible renders at night while `arena_test` still renders in daylight (Sector 51's own daytime `WorldEnvironment` wins; the fix is one line in `sector51.tscn` whenever someone wants it).
+- **`tests/crucible_probe.tscn` is permanent** — arena-only (no player), so it audits stock, the §5 rules, cover height vs hover, respawn clearance and terrain slope even while combat scripts are mid-edit. Currently PASS.
+- **Refine-later list (nothing blocking):** rival whisker avoidance was tuned on round mesas — watch for sliding along long straight blast walls; the pit's gated rim may camp rather than brawl; arena lighting is cold blue #9FD8FF, which now sits near the player's azure identity colour under the 2026-07-27 one-colour-per-combatant ruling; no arena-select UI (test scene only); perf unmeasured (171 obstacles vs Sector 51's ~140).
+
 ## ⚑ CURRENT STATE (2026-07-27, sixteenth sitting, close) — ✅ PLAYTEST-APPROVED ("i played it its good"). THE WHOLE UNTESTED BATCH IS CLEARED.
 
 **Mike played it and approved.** That verdict covers everything that had been stacking up unplayed since the twelfth sitting:
