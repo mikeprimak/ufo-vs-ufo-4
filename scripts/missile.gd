@@ -3,6 +3,9 @@ extends Node3D
 ## lazy enough to miss — the anticipation weapon. Pursues the target it was
 ## fired with (the assist mark at launch); dumbfires straight otherwise.
 ## Cover is real: pursuit AND retargeting drop any target without LOS (§6).
+## Painted in the SHOOTER'S identity colour (2026-07-27) — see set_look().
+## The chaff counter was CUT with the item itself (2026-07-27 user call):
+## cover and the cloak are what beat a missile now.
 ## Owned/recycled by missile_launcher.gd. Silent for now (audio waits for 4.2 —
 ## the donor's rising engine pitch comes back then).
 
@@ -15,7 +18,29 @@ var _excludes: Array[RID] = []
 var _shooter: Node3D = null   # never retargets onto whoever fired it
 var _retarget_cd := 0.0
 
+var _looked := false
+
 @onready var trail: CPUParticles3D = $Trail
+
+
+## Identity paint (2026-07-27): the missile body and its exhaust take the
+## SHOOTER'S colour. material_override on the hull and a duplicated trail mesh —
+## the scene's baked sub-resources are shared by every saucer's pool, so tinting
+## them in place would repaint everybody's missiles at once.
+func set_look(color: Color) -> void:
+	if _looked:
+		return
+	_looked = true
+	var body_mat := StandardMaterial3D.new()
+	body_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	body_mat.albedo_color = color.lerp(Color(1, 1, 1), 0.35)
+	$Mesh.material_override = body_mat
+	var trail_mesh: Mesh = trail.mesh.duplicate()
+	var trail_mat := StandardMaterial3D.new()
+	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.albedo_color = color
+	trail_mesh.material = trail_mat
+	trail.mesh = trail_mesh
 
 
 func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObject3D) -> void:
@@ -52,10 +77,6 @@ func _physics_process(delta: float) -> void:
 		# mesa is a bug, not a feature — cover breaks the pursuit. Checked at
 		# the scan cadence, not per frame (perf).
 		if is_instance_valid(_target) and not _clear_los(_target):
-			_target = null
-		# chaff (4.4, §3.5): inside the target's chaff field the lock DIES —
-		# the narrow, deliberate counter to the signature weapon
-		if is_instance_valid(_target) and _chaff_protected(_target):
 			_target = null
 		_scan_nose_cone()
 
@@ -108,8 +129,6 @@ func _scan_nose_cone() -> void:
 			continue  # never re-home onto the shooter's own drones (4.2)
 		if t3.has_method("is_cloaked") and t3.is_cloaked():
 			continue  # cloaked saucers can't be acquired (4.4)
-		if _chaff_protected(t3):
-			continue  # nor chaff-protected ones (4.4)
 		var to_t := t3.global_position - global_position
 		var dist := to_t.length()
 		if dist > Tuning.missile_retarget_range or dist < 0.01:
@@ -124,11 +143,6 @@ func _scan_nose_cone() -> void:
 	# switch when meaningfully closer than the current mark — or targetless
 	if not have_current or best_dist < current_dist * Tuning.missile_retarget_bias:
 		_target = best
-
-
-func _chaff_protected(target: Node3D) -> bool:
-	var chaff := target.get_node_or_null("ChaffItem")
-	return chaff != null and chaff.chaff_protects(global_position)
 
 
 func _clear_los(target: Node3D) -> bool:

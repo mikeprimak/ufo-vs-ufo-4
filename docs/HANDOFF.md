@@ -2,7 +2,92 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-26, fourteenth sitting) — FIVE BESPOKE HULLS (SPIKE, out of roadmap order) + THE 6.1 NIGHT LOOK ACTUALLY RENDERED FOR THE FIRST TIME
+## ⚑ CURRENT STATE (2026-07-27, sixteenth sitting) — THIRTEEN USER CALLS IN ONE BATCH: IDENTITY COLOUR, HIT FEEDBACK, WIPEOUTS, CUTS
+
+**Mike sent one long list of changes; all thirteen are built.** Nothing here has been played yet — **this ADDS to the untested batch (4.2 → 6.1 + hulls + HUD + aim fix), it does not clear it.** Not committed; suggested message at the bottom.
+
+### The load-bearing one: ONE COLOUR PER PLAYER, ON EVERYTHING THEY EMIT
+Your saucer's lights, your **tractor beam**, and **every weapon you fire** — machine gun, sniper, homing missile, radial blast, drone lasers, mines — are now your identity colour (you are azure; rivals are yellow / violet / orange / silver / lime). Weapons no longer have colours of their own. **You can now tell who is shooting at you from the shot alone.** This deliberately supersedes ART_DIRECTION_SPEC §4.5's reserved acid-green beam and magenta fire — a per-weapon palette and a per-player palette can't both be the primary read, and you picked per-player.
+
+### What else changed
+- **Machine gun beams are much bigger** — a hot near-white core inside an additive sheath in your colour, 7u long (was a 2.2u dart) and 2× thicker, plus a muzzle pop at the nose. Dials: `gun_tracer_length` / `gun_tracer_width` / `gun_tracer_glow_scale`.
+- **Radial blast is horizontal only.** Shock sphere deleted, debris pinned flat; replaced by two fat torus waves — fast leading edge, slower trailing one — thicker, wider and with a real vertical bite.
+- **Tanks and fighter jets are GONE** (scripts, scenes, dials, placements). Shotgunners stay — they're abductables that bite back. Nothing shoots you but other saucers now.
+- **Hit feedback, three layers, one signal.** The victim's hull FLASHES in the ATTACKER'S colour · a hitmarker snaps around your crosshair and a **KILL** callout lands when you finish someone · taking damage washes the screen edges red.
+- **Enemy health bar over their UFO** whenever you're damaging them, fading ~4s after you stop. Not a permanent nameplate — it appears *because* you hurt them.
+- **Mine: no more owner immunity.** Trigger 5u → 9u, blast 8u → 14u. Whoever goes near it eats it, you included. The 1s arm delay is your only grace.
+- **Chaff is cut** from the game entirely. Cover and the cloak are what beat a missile now.
+- **Cloak: your own hull is a real semi-transparent ghost.** It never was before — the old code drove `GeometryInstance3D.transparency`, which does nothing in the Compatibility renderer this project ships. Rebuilt on a ghost material, which also kills the 6.1 "floating outline on a cloaked saucer" bug.
+- **Speed boost is STAR MODE**, not a mushroom: 8s (was 3) of ×1.35 speed **plus ×1.7 accel and ×1.35 turn** (turn is aim, so you out-aim too), with a pulsing halo ring at the rim.
+- **Big round timer** centre-top (red and throbbing under 30s) and a **big kill count** top-right. The corner board dropped to listing rivals.
+- **CRASHES AND WIPEOUTS.** A ram, a wall or a big hit visibly ROCKS the hull (pitch/roll only — never your yaw, facing is aim). And death is now a **1.2s tumble that ends in the explosion**: the wreck pops up, flips on all three axes, falls, skips off the ground and sheds sparks, *then* blows up.
+- **Beam camera zoom-out is OFF** (your follow-up: it read as speeding up). One dial restores it: `cam_beam_zoom_out` 0.0 → 0.35.
+
+### Verified
+Throwaway harness (deleted) **36/36** — per-owner colours on beams and both guns' pools, tracer geometry from Tuning, chaff/tank/plane genuinely absent, blast has no sphere and flat debris, boost multipliers, **a player killed by their own mine**, `damage_dealt` with the right attacker/victim/lethal, a cloaked player ghosted while a cloaked rival is hidden outright, and a wreck still visible and spinning mid-tumble then hidden after. All 19 scenes headless exit 0, zero SCRIPT/engine ERROR; population probe PASS. **Plus eight rendered PNGs** — and looking at them caught four things exit codes couldn't: the blast whited out the whole screen, the boost aura swallowed the saucer, the cloak ghost rendered as a solid blob, and the muzzle flash sat as a permanent haze over the crosshair. All four fixed and re-shot.
+
+### Known, NOT mine, still open
+`tests/arena_test.tscn` **still renders in DAYLIGHT** — the 6.1 world-half bug from the fourteenth sitting is untouched and shows in every screenshot. Start at `sector51_arena._build_night()` as that handoff says.
+
+## How to playtest this batch (`tests/arena_test.tscn`)
+- **The colour question first:** get three rivals shooting at you at once. Can you tell who's who *from the shots* without looking at the saucers? That's the whole point of the ruling — if two colours read the same at speed, name them and I'll swap the constants.
+- **Does a hit feel like a hit?** Land machine gun fire on a rival: crosshair ticks, their hull flashes YOUR azure, their health bar appears overhead. Then kill one — bigger flash, KILL callout. Is the reward moment there now, or does it need to be louder?
+- **Watch a saucer die.** Kill a rival close up and just watch: pop, flip, fall, bounce, bang. Is 1.2s the right length? Dials: `wreck_tumble_s`, `wreck_spin_*`, `wreck_launch_up`, `wreck_bounce`.
+- **Get rammed into a mesa** and watch your own hull rock and right itself. Too subtle, too much, or does it ever hurt your aim? (It shouldn't — the tumble never touches yaw.) Dials: `tumble_*`.
+- **Drop a mine and don't leave.** It should kill you. Then mine a chase lane and see whether it makes you respect your own ground.
+- **Pop a boost and just fight for eight seconds** — chase, duel, ram, abduct. Is star mode a window you enjoy being in, or is ×1.35 too weak to feel? Dials: `item_boost_s`, `boost_speed_mult`, `boost_accel_mult`, `boost_turn_mult`.
+- **Cloak yourself and fly.** Can you still fly your own ship comfortably? `cloak_self_alpha` (0.18 per surface) is the dial.
+- **Blast someone at orbit range.** Can you still see the fight through it? If not, `RING_ALPHA` in `radial_blast.gd`.
+- **The HUD:** can you read the clock and your kills mid-fight without looking away? Sizes are `TIMER_PX` / `KILLS_PX` in `combat_hud.gd`.
+- **Perf (F3):** more transparent surfaces are in play now (thicker tracers, two blast waves, flash shells, boost auras). Integrated graphics must still hold ~60 — if it dips, say when.
+
+### Suggested commit message
+`Batch of user calls: identity colour on all weapons, hit feedback, crash wipeouts, cut tanks/jets/chaff`
+
+---
+
+## Previous (2026-07-26, fifteenth sitting, part 2) — AIM: THE CROSSHAIR NOW SHOWS WHERE THE SHOT LANDS
+
+**Mike's report: "using the gun or sniper the reticle stays on a horizontal plane, but the terrain varies — an opponent may be on higher or lower ground, and my aim is horizontal only, so it's impossible to aim at them."** Diagnosed as a READ problem, and Mike confirmed it: *"the bullets travel to the target but my reticle won't."*
+
+- **The elevation assist was never missing.** `machine_gun.gd:96-99` bends elevation straight to the assist mark, and the sniper's hold test is horizontal-only, so both already hit up-mesa and down-wash targets. The crosshair was projecting the aim line 300u out **at your own altitude**, so the shot looked impossible and you wouldn't take it.
+- **Fix:** `aim_system._shot_landing_point()` — the crosshair's HEIGHT now follows the assist mark (what the weapons bend to), or failing that whatever the aim line actually hits, so with nothing marked it rides the mesa/ground ahead. Eased at `reticle_elevation_lerp` (14/s), never snapped. **X is untouched, pure facing** — §7's "never moves independently of facing" holds on the axis you actually aim. Still no lock-on, no target UI, and cover still kills the assist outright.
+- **A real bug fell out of making it visible:** the mark was scored by HORIZONTAL bearing only, so a tank or drone almost underneath you (~0° bearing) BEAT the rival 60u ahead — and your bullets elevated into the dirt. New `assist_max_pitch_deg` (35°) rejects near-vertical candidates. A tank 20u out / 9u down is 24°, so ground forces still mark normally.
+- **Plus a latent error, pre-existing:** a mark freed mid-frame (drone shot down, decoy expiring) threw on the TYPED assignment before its own validity guard — `player_ufo._apply_steering` and `machine_gun._fire` now use untyped locals.
+- **Verified:** throwaway harness (deleted) 6/6 — targets +17u and -7.5u both take the mark and the crosshair lands within 8px of them on screen; 68°-below clutter rejected; crosshair rides a rise with nothing marked. Two PNGs confirm by eye. All 15 scenes headless exit 0, zero SCRIPT/engine ERROR.
+- **NOT committed** — waiting on your verdict, with the HUD below.
+
+## How to playtest the aim fix (`tests/arena_test.tscn` — it needs real terrain)
+- **The shot you couldn't take:** find a rival up on a mesa or down in the wash and point at them. The crosshair should climb/drop onto them. Fire — it should connect, and now it should LOOK like it will.
+- **The sniper is the real test:** paint someone at a different elevation across the Test Range. Does the 3-2-1 feel aimable now?
+- **Watch for the crosshair diving at ground clutter** — that's the pitch cap being too loose (`assist_max_pitch_deg`, 35°). If it feels jumpy over broken ground instead, that's the ease rate (`reticle_elevation_lerp`, 14).
+- **Cover must still win:** duck a rival behind a mesa mid-burst — the crosshair should let go of them and drop to the rock, and your shots should stop bending.
+- **The question worth answering:** does elevation stop being something you fight, without the game feeling like it's aiming for you?
+
+---
+
+## Previous (2026-07-26, fifteenth sitting, part 1) — COMBAT HUD: TWO BIG ITEM SQUARES + A BIG HEALTH BAR (user request, out of roadmap order — this is 6.4 UI territory)
+
+**Mike's ask: "add indicators that show what defensive and offensive weapon u have — right now it's just small text at the bottom. Make it big, square, with an image of the weapon inside, at the top of screen. Also add a big visual health bar at the top."** Built exactly that; nothing else touched. **Everything below this section is still UNPLAYTESTED (4.2 → 6.1 + the hull spike) — this adds to that batch, it doesn't clear it.**
+
+- **`scripts/combat_hud.gd`** (new, at `AimSystem/UI/CombatHUD`) draws the whole top strip in one Control: **[LB square] — [HEALTH BAR] — [RB square]**, left-to-right in bumper order. 112px squares, 440×40 bar, centred, clear of the top-right KILLS board and the sniper's 3-2-1.
+- **The old readout is GONE** — the three small bottom-left labels (HP / RB / LB) were deleted from `player_ufo.tscn`, along with `item_slots._repaint()` and `player_ufo._on_health_changed`.
+- **Icons are drawn, not imported** — eleven vector glyphs, one per item (gun · missile · blast · drones · sniper / shield · boost · mine · cloak · chaff · decoy), a handful of polys each in a unit box. No textures, no atlas, nothing to import; primitive-stage rule intact and free on the UHD 630.
+- **Color language matches the world** (§4.3): red square = offensive/RB, amber square = defensive/LB, green-cyan = health — the same code the jeeps' and vans' lights already teach.
+- **Bar reads more than a number:** segment ticks every 50 hp (a 210hp Mothership's pool is visibly longer than a 97hp Scout's on the same bar), a draining damage-trail behind the hit, a pulse under 25%, "DOWN" while wrecked. Empty slots read `EMPTY` with a dim dash; a new item flashes its square for 0.5s.
+- **Verified:** all 15 scenes headless exit 0, zero SCRIPT/engine ERROR — **plus seven rendered PNGs** (throwaway harness, deleted) covering every slot state, because 6.1 proved exit codes can't see pixels. Looking at them fixed three real problems: the mine icon read as a sun, the bar's empty half disappeared into the black sky, and the HP number lost contrast at the fill edge.
+- **NOT committed** — waiting on your verdict, per the standing workflow. Suggested message in the change-set note.
+
+## How to playtest the HUD (any scene with the player; `tests/slots_test.tscn` is the fastest — one of every item is parked in a row)
+- **The glance test:** mid-fight, can you tell what RB and LB will do WITHOUT reading the words? That's what the icons are for — if any glyph fails that (mine vs blast are the two most similar shapes), name it and I'll redraw it.
+- **Abduct a jeep then a van** — the matching square should flash and swap its icon instantly. Fire dry: the count ticks down and the square goes `EMPTY`.
+- **Health:** take tank fire and watch the trail drain behind the hit; eat a cow and watch it climb. Under 25% the bar pulses — is that warning loud enough, or too loud?
+- **Roster read:** switch saucers in `tests/roster_test.tscn` (keys 1-5) — the Mothership's 210 pool should show more tick segments than the Scout's 97 on the same-width bar. Does pool size read?
+- **Size and position:** the squares are 112px and the bar 440×40 at 1280×720. Too big / too small / wrong place? Those are three constants at the top of `combat_hud.gd` (`PANEL`, `BAR_W`, `BAR_H`).
+
+---
+
+## Previous (2026-07-26, fourteenth sitting) — FIVE BESPOKE HULLS (SPIKE, out of roadmap order) + THE 6.1 NIGHT LOOK ACTUALLY RENDERED FOR THE FIRST TIME
 
 **User asked for different-looking UFOs (Twisted Metal 2 idea test) — flagged as out of order (this is 6.2 territory) and built anyway, as a LOOKS-ONLY spike.** Every roster profile now wears its own hull; no stat, hitbox, or number changed.
 

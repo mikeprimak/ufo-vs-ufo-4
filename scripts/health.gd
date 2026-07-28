@@ -18,10 +18,16 @@ var health := 0.0
 var max_health := 0.0    # per-entity pool (saucer roster durability scales it, Phase 5)
 var wrecked := false
 
+## Wipeout hand-off (2026-07-27): saucer bodies play a tumbling crash BEFORE
+## they blow up, so they set this and call explode() when the tumble lands.
+## Everything else (decoys, bare dummies) keeps the instant burst.
+var defer_burst := false
+
 var _regen_left := 0.0
 var _last_attacker: Node = null   # most recent damager that could take kill credit
 var _credit_left := 0.0           # s the memory stays valid (shove-into-wall kills)
 var _burst: CPUParticles3D
+var _trail: CPUParticles3D        # smoke/sparks streaming off a wreck mid-tumble
 
 @onready var entity: Node3D = get_parent()
 
@@ -32,6 +38,8 @@ func _ready() -> void:
 	entity.add_to_group("targets")
 	_burst = _make_burst()
 	add_child(_burst)
+	_trail = _make_trail()
+	add_child(_trail)
 
 
 ## Damage without control loss. `attacker` (optional) is whoever dealt it —
@@ -45,6 +53,10 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 		_last_attacker = attacker
 		_credit_left = Tuning.kill_credit_window
 	health_changed.emit(health)
+	# THE hit-feedback chokepoint (2026-07-27): every weapon, ram and wall in the
+	# game lands here, so the victim flash / hitmarker / enemy health tag all
+	# subscribe once instead of being wired weapon by weapon.
+	GameState.damage_dealt.emit(attacker, entity, damage, health <= 0.0)
 	if health <= 0.0:
 		_die()
 
@@ -71,8 +83,11 @@ func _die() -> void:
 	wrecked = true
 	_regen_left = Tuning.respawn_delay
 	entity.remove_from_group("targets")
-	_burst.global_position = entity.global_position
-	_burst.restart()
+	if defer_burst:
+		_trail.global_position = entity.global_position
+		_trail.emitting = true   # the wreck streams sparks through its tumble
+	else:
+		explode()
 	# kill credit: the killing blow's attacker, or the recent aggressor whose
 	# shove/stagger put us into the wall. Suicides and pure terrain deaths
 	# credit nobody (GameState ignores unregistered killers like tanks).
@@ -81,6 +96,20 @@ func _die() -> void:
 	_last_attacker = null
 	_credit_left = 0.0
 	died.emit()
+
+
+## The explosion itself. Immediate for anything without a wipeout; saucer
+## bodies call it at the END of their tumble (2026-07-27) so the crash reads as
+## crash → BANG instead of bang → invisible debris.
+func explode() -> void:
+	_trail.emitting = false
+	_burst.global_position = entity.global_position
+	_burst.restart()
+
+
+## The wreck trail follows the tumbling hull — called from the body's wipeout.
+func move_wreck_fx(to: Vector3) -> void:
+	_trail.global_position = to
 
 
 ## Saucer roster (Phase 5): the body applies its durability-scaled pool at
@@ -119,4 +148,26 @@ func _make_burst() -> CPUParticles3D:
 	p.gravity = Vector3.ZERO
 	p.mesh = mesh
 	p.top_level = true  # burst stays at the death point, not glued to the body
+	return p
+
+
+## Wreck trail: sparks shed continuously while a dead saucer tumbles, so the
+## wipeout has a smear behind it and you can follow the crash across the sky.
+func _make_trail() -> CPUParticles3D:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.22, 0.22, 0.22)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.5, 0.15)
+	mesh.material = mat
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 26
+	p.lifetime = 0.55
+	p.spread = 180.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 8.0
+	p.gravity = Vector3(0.0, -6.0, 0.0)
+	p.mesh = mesh
+	p.top_level = true  # driven by move_wreck_fx, not parented to the spinning hull
 	return p

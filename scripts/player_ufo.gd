@@ -41,6 +41,15 @@ var _speed_ramp := 1.0                   # rolling re-start after regen/relocate
 var _turn_vel := 0.0                     # smoothed steering rate (deg/s) — eases in/out
 var _swipe_dive_t := 0.0                 # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
 var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted to the pass)
+var _identity := ArtPipeline.IDENTITY_COLORS[0]  # this saucer's colour — hull, beam AND every weapon
+# Crash tumble (2026-07-27). VISUAL ONLY while alive and never around Y: the
+# facing IS the aim (AIMING_SPEC §3), so a knock may pitch and roll the hull but
+# must never swing where the guns point. On death the spring is switched off and
+# all three axes run free — that's the wipeout.
+var _tumble_rot := Vector3.ZERO          # current visual tilt, radians
+var _tumble_vel := Vector3.ZERO          # its angular rate
+var _wreck_t := 0.0                      # > 0 = mid-wipeout, counting down to the explosion
+var _wreck_vel := Vector3.ZERO           # the dead hull's ballistic velocity
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -48,7 +57,6 @@ var _swipe_dive_len := 1.0               # this dive's full arc duration (fitted
 @onready var _aim: Node = $AimSystem
 @onready var _health: Node = $Health
 @onready var _col: CollisionShape3D = $CollisionShape3D
-@onready var _hp_label: Label = $AimSystem/UI/HealthLabel
 @onready var _shield: Node = get_node_or_null("ShieldItem")
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
 @onready var _boost: Node = get_node_or_null("SpeedBoostItem")
@@ -59,14 +67,23 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_health.died.connect(_on_died)
 	_health.regenerated.connect(_on_regenerated)
-	_health.health_changed.connect(_on_health_changed)
+	# the wreck explodes at the END of its wipeout tumble, not the instant it
+	# dies (2026-07-27) — _process_wreck calls Health.explode()
+	_health.defer_burst = true
 	apply_profile(saucer_id if saucer_id != "" else Tuning.player_saucer)
 	# 6.1 toon pipeline: saucers are hero objects — banded light + outline
 	# (§3.2) + the per-player identity strips (§4.6; the beam registered us
 	# with GameState already, so the combatant index picks the color)
 	ArtPipeline.toonify(self, true)
-	ArtPipeline.apply_identity(_visual,
-			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
+	ArtPipeline.apply_identity(_visual, _identity)
+
+
+## The one colour this saucer emits (2026-07-27 ruling): hull lights, tractor
+## beam, and every weapon it fires all read it from here, so "who is shooting at
+## me" is answerable from the projectile alone. Cached at _ready — the weapons
+## ask lazily on their first shot, long after registration order is settled.
+func identity_color() -> Color:
+	return _identity
 
 
 ## Saucer roster (Phase 5, PROJECT_BRIEF §4 — stats only): resolve a profile
@@ -97,9 +114,9 @@ func apply_profile(id: String) -> void:
 	# Rebuilt meshes are raw StandardMaterial3D, so the 6.1 treatment has to be
 	# re-applied here (this also covers roster_test swapping profiles live).
 	SaucerHulls.build(_visual, id)
+	_identity = ArtPipeline.color_for_combatant(self)
 	ArtPipeline.toonify(_visual, true)
-	ArtPipeline.apply_identity(_visual,
-			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
+	ArtPipeline.apply_identity(_visual, _identity)
 
 
 ## Beam stats (Phase 5): the beam and the object it draws up read the OWNER's
@@ -117,6 +134,7 @@ func beam_transit_time() -> float:
 ## forwards to its components — they never probe for a Health node).
 ## `attacker` (3.4) is whoever dealt it — Health remembers it for kill credit.
 func take_hit(damage: float, attacker: Node = null) -> void:
+	_kick_tumble(damage * Tuning.tumble_hit_kick)  # damage ROCKS the hull (2026-07-27)
 	_health.take_hit(damage, attacker)
 
 
@@ -178,9 +196,8 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _health.wrecked:  # exploding — the world keeps running, we sit out the downtime
-		velocity = Vector3.ZERO
-		look_rate = 0.0
+	if _health.wrecked:  # wiping out — the world keeps running, we sit out the downtime
+		_process_wreck(delta)
 		return
 	if _speed_ramp < 1.0:  # rolling re-start over relocate_time_cost (donor shape)
 		_speed_ramp = move_toward(_speed_ramp, 1.0,
@@ -198,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		# safe, a dead stop is a death sentence in a five-way fight
 		desired *= Tuning.sniper_charge_speed_scale
 	if _boost and _boost.is_boosting():
-		desired *= Tuning.boost_speed_mult  # the mushroom (4.4, §3.2)
+		desired *= Tuning.boost_speed_mult  # star mode (4.4, §3.2 — reworked 2026-07-27)
 	# knockback rides in a separate channel: subtract last frame's shove before
 	# reading intent back, so a shove decays on its own clock instead of being
 	# fought by move_accel (would clip the donor's floaty push-around short)
@@ -208,8 +225,11 @@ func _physics_process(delta: float) -> void:
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
+		# star mode lifts HANDLING as well as top speed — accel here, turn rate
+		# in _apply_steering. That's the half that makes it feel like a mode you
+		# get to play in rather than a straight-line escape (2026-07-27).
 		flat = flat.move_toward(desired * _speed_ramp,
-				Tuning.move_accel * _stat_accel * delta)
+				Tuning.move_accel * _stat_accel * _boost_accel() * delta)
 	_knockback *= exp(-Tuning.knockback_decay * delta)
 	_scrape_cooldown = maxf(_scrape_cooldown - delta, 0.0)
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)
@@ -261,9 +281,12 @@ func _apply_steering(delta: float) -> void:
 	# aim friction (assist §4a): steering slows while the nose sweeps the
 	# assist mark, so the bearing "sticks" as it crosses a target
 	var assist := 1.0
-	var mark: Node3D = _aim.highlighted_target
+	# untyped on purpose: a mark freed between the aim tick and this physics step
+	# (a drone shot down, a decoy expiring) errors on the TYPED assignment itself,
+	# before is_instance_valid ever gets a chance to reject it
+	var mark = _aim.highlighted_target
 	if is_instance_valid(mark):
-		var to_t := mark.global_position - global_position
+		var to_t: Vector3 = mark.global_position - global_position
 		to_t.y = 0.0
 		var fwd := -global_transform.basis.z
 		fwd.y = 0.0
@@ -276,14 +299,16 @@ func _apply_steering(delta: float) -> void:
 		assist *= Tuning.sniper_zoom_turn_scale
 	# settle-lerp on the turn RATE (donor trick): the turn eases up to speed
 	# and eases to rest — smooth, controllable, no snap
-	var desired := steer * Tuning.turn_rate_deg * _stat_turn \
+	# star mode out-aims as well as out-runs (typed: _boost is an untyped Node)
+	var boost_turn: float = _boost.turn_mult() if _boost else 1.0
+	var desired: float = steer * Tuning.turn_rate_deg * _stat_turn * boost_turn \
 			* Tuning.aim_sensitivity * assist
 	_turn_vel = lerpf(_turn_vel, desired, 1.0 - exp(-Tuning.turn_settle_lerp * delta))
 	look_rate = absf(_turn_vel)
 	var yaw_delta := -deg_to_rad(_turn_vel) * delta
 	# mouse steers raw — mouse users supply their own smoothing
 	yaw_delta += -_mouse_delta.x * deg_to_rad(Tuning.mouse_turn_deg_per_px) \
-			* _stat_turn * Tuning.aim_sensitivity * assist
+			* _stat_turn * boost_turn * Tuning.aim_sensitivity * assist
 	_mouse_delta = Vector2.ZERO
 	rotation.y = wrapf(rotation.y + yaw_delta, -PI, PI)
 
@@ -341,6 +366,9 @@ func _handle_contacts(travel_dir: Vector3, speed: float, delta: float) -> void:
 					if incidence_deg >= Tuning.crash_impact_angle_deg \
 					else Tuning.hard_hit_damage
 			take_hit(dmg)
+			# walls throw you hardest (2026-07-27) — this is the tumble on top of
+			# the damage kick take_hit already applied
+			_kick_tumble(dmg * Tuning.tumble_wall_kick)
 			if _health.wrecked:
 				_hard_contact = false
 				return
@@ -394,6 +422,8 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if dir.length() < 0.01:
 		return
 	dir = dir.normalized()
+	_kick_tumble(frac * Tuning.tumble_ram_kick)  # both hulls rock on a ram —
+	                                             # theirs comes via their take_hit
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
 		# boosted contact is a WEAPON (4.4, §3.2) — the mushroom's second use
@@ -403,16 +433,81 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 
-## Death (real since 3.4): the saucer vanishes into the burst (Health plays
-## it) — collision off so nothing bumps an invisible ghost while the respawn
-## delay ticks. The world keeps running; no fade-to-black.
+## Death (real since 3.4) — THE WIPEOUT since 2026-07-27 (user call: "part of
+## the fun of Twisted Metal was seeing your vehicle flip on its head and blow
+## up"). The saucer no longer blinks out into a burst. It gets kicked into the
+## air, spins on all three axes, falls ballistically, bounces off the ground,
+## sheds sparks the whole way — and THEN explodes, at the end of the tumble.
+## Collision is off throughout, so the corpse can't bump anyone; the respawn
+## delay (3.0s) comfortably covers wreck_tumble_s (1.2s) plus the burst.
 func _on_died() -> void:
 	_knockback = Vector3.ZERO  # a wreck clears any shove (donor _die call)
 	_hard_contact = false
 	_swipe_dive_t = 0.0
-	_visual.visible = false
 	_shadow.visible = false
 	_col.set_deferred("disabled", true)
+	_wreck_t = Tuning.wreck_tumble_s
+	# it keeps the momentum that killed it, plus a pop — the flip needs air
+	_wreck_vel = Vector3(velocity.x, 0.0, velocity.z) * 0.7 \
+			+ Vector3.UP * Tuning.wreck_launch_up
+	_tumble_vel = Vector3(_death_spin(), _death_spin(), _death_spin())
+	_visual.visible = true
+
+
+## Free 3-axis spin for the wipeout — direction and rate rolled per axis, so no
+## two crashes look alike. (Yaw is fair game here: a dead saucer has no aim.)
+func _death_spin() -> float:
+	var rate := deg_to_rad(randf_range(
+			Tuning.wreck_spin_min_deg, Tuning.wreck_spin_max_deg))
+	return rate if randf() < 0.5 else -rate
+
+
+## The wipeout, run in place of the normal physics step while wrecked.
+func _process_wreck(delta: float) -> void:
+	velocity = Vector3.ZERO
+	look_rate = 0.0
+	if _wreck_t <= 0.0:
+		return  # tumble finished; just serving out the respawn delay
+	_wreck_t = maxf(_wreck_t - delta, 0.0)
+	_wreck_vel.y -= Tuning.wreck_gravity * delta
+	var drag := exp(-Tuning.wreck_drag * delta)
+	_wreck_vel.x *= drag
+	_wreck_vel.z *= drag
+	global_position += _wreck_vel * delta
+	# skip along the ground instead of sinking through it — the bounce is where
+	# most of the entertainment is, so it also re-kicks the spin
+	var ground_y := _probe_ground_y()
+	if not is_nan(ground_y) and global_position.y < ground_y + 0.6:
+		global_position.y = ground_y + 0.6
+		if _wreck_vel.y < 0.0:
+			_wreck_vel.y = -_wreck_vel.y * Tuning.wreck_bounce
+			_wreck_vel.x *= 0.6
+			_wreck_vel.z *= 0.6
+			_tumble_vel *= 1.2
+	_tumble_rot += _tumble_vel * delta  # no spring, no cap: it just goes
+	_visual.rotation = _tumble_rot
+	_health.move_wreck_fx(global_position)
+	if _wreck_t <= 0.0:
+		_health.explode()
+		_visual.visible = false
+		_reset_tumble()
+
+
+func _reset_tumble() -> void:
+	_tumble_rot = Vector3.ZERO
+	_tumble_vel = Vector3.ZERO
+	_wreck_vel = Vector3.ZERO
+	_visual.rotation = Vector3.ZERO
+
+
+## Knock the hull askew (2026-07-27). Pitch and roll ONLY while alive — the
+## nose must keep pointing where you aimed it (AIMING_SPEC §3).
+func _kick_tumble(strength: float) -> void:
+	if strength <= 0.0:
+		return
+	var a := randf() * TAU
+	_tumble_vel.x += cos(a) * strength
+	_tumble_vel.z += sin(a) * strength
 
 
 ## Respawn (3.4): arenas provide "respawn_point" markers — come back at the
@@ -422,14 +517,16 @@ func _on_regenerated() -> void:
 	var point := GameState.respawn_point_for(self)
 	if point != Vector3.INF:
 		relocate_to(point)
+	_wreck_t = 0.0
+	_reset_tumble()
 	_visual.visible = true
 	_shadow.visible = true
 	_col.set_deferred("disabled", false)
 	_speed_ramp = Tuning.relocate_start_speed_scale  # rolling re-start, never a dead stop
 
 
-func _on_health_changed(health: float) -> void:
-	_hp_label.text = "HP %d" % maxi(int(ceilf(health)), 0)
+func _boost_accel() -> float:
+	return _boost.accel_mult() if _boost else 1.0
 
 
 func _probe_ground_y() -> float:
@@ -477,4 +574,18 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	_wobble_t += delta
 	var wob := deg_to_rad(Tuning.wobble_amp_deg) \
 			* sin(TAU * Tuning.wobble_hz * _wobble_t) * exp(-Tuning.wobble_decay * _wobble_t)
-	_visual.rotation = Vector3(wob * cos(_wobble_axis), 0.0, wob * sin(_wobble_axis))
+
+	# crash tumble (2026-07-27), integrated as a damped spring back to level:
+	# a ram or a wall slam visibly ROCKS the saucer and it rights itself over
+	# about a second. Clamped so combat stays readable — the entertaining
+	# version of this lives in the death wipeout, not in normal flight.
+	_tumble_vel -= _tumble_rot * Tuning.tumble_spring * delta
+	_tumble_vel *= exp(-Tuning.tumble_damp * delta)
+	_tumble_rot += _tumble_vel * delta
+	var cap := deg_to_rad(Tuning.tumble_max_deg)
+	_tumble_rot.x = clampf(_tumble_rot.x, -cap, cap)
+	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
+	_visual.rotation = Vector3(
+			wob * cos(_wobble_axis) + _tumble_rot.x,
+			0.0,
+			wob * sin(_wobble_axis) + _tumble_rot.z)

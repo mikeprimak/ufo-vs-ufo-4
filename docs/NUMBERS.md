@@ -34,13 +34,15 @@
 | Bank / roll | none — horizon stays flat | user call |
 | Pitch | fixed (falls out of distance/height) | no aim pitch, no mode changes — the one camera the game has |
 | Pitch clamp / geometry clip | 55° / 0.4u (min 2u) | gimbal safety; terrain never blocks the shot |
-| Beam zoom-out | +35% pullback while beaming, blend 3/s | user call — zoom only (no camera tilt) frames the human without throwing off aim/perspective |
+| Beam zoom-out | **OFF (`cam_beam_zoom_out` = 0.0) since 2026-07-27** | user call: the pullback read as SPEEDING UP mid-abduction rather than framing the catch. The machinery is intact — set the dial back to 0.35 to restore it |
 
 ## Aim / weapons — facing = aim + invisible assist (AIMING_SPEC §4; NO lock-on)
 | Value | Start | Notes |
 |---|---|---|
 | Aim = facing | yes, HORIZONTAL only | steering aims; fixed crosshair; no vertical axis, no lock-on, no target UI |
 | Assist mark detection | range 300 · cone 12° · LOS-gated | best bearing off the nose wins; **no line of sight = no assist of any kind** (cover is real) |
+| Assist max pitch | 35° off the horizontal | a target steeper than this can't take the mark — ground clutter almost underneath you has a ~0° bearing and used to STEAL it off the saucer you were shooting (2026-07-26) |
+| Crosshair height follow | 14 /s ease | the crosshair sits where the shot LANDS (the mark, else what the aim line hits). X is pure facing; only the height follows |
 | Aim friction | 0.55 within 10° bearing | steering slows while the nose sweeps the mark |
 | Bullet magnetism | 0.45 of bearing error, capped 12°, range 300 | horizontal bend at launch; **elevation to the mark is AUTOMATIC** (tanks below / planes above — no pitch stick) |
 | Generous hitboxes | 0.9u capture pad | player tracers capture near-misses (code-level — physics shapes untouched); enemies keep honest ballistics |
@@ -77,24 +79,24 @@
 | Slots | ONE offensive (RB) + ONE defensive (LB) | replace-on-abduct, **empty = nothing** — no inventory, no select, no default weapon |
 | Health yield | human +15 hp · livestock +30 hp | the ONLY health source (auto-heal died at 3.4); rivals heal off the same beam |
 | Offensive grants | machine gun 150 rounds · missile 3 · radial blast 2 · drone swarm 1 deploy · sniper 1 round | per-district cycles since 4.5 (WEAPONS_SPEC §5 table): range=sniper country · maze=close/area, NO sniper · wash=chase+mines · facility=even mix · crater=best of both; bias only — abundance layout untouched, probe audits it every run |
-| Defensive grant | shield · boost · mine · cloak · chaff · decoy (vans cycle all six since 4.4) | full §3 roster live |
+| Defensive grant | shield · boost · mine · cloak · decoy (vans cycle all **five** — chaff cut 2026-07-27) | full §3 roster live |
 | Shield item | deploy on LB → slot empties immediately (§3.1) · bullets ricochet forever (75% snap-back, 6° cone, r 2.2) · a missile-class hit is absorbed AND pops it | "persistent until it takes damage"; rams/swipes still land — it stops projectiles, not mass |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
 
 ## Phase 4 defensive set (4.4 — WEAPONS_SPEC §3; LB deploys, slot empties on deploy §3.1; vans cycle all six)
 | Value | Start | Notes |
 |---|---|---|
-| Speed boost | ×1.6 speed for 3.0s · boosted CONTACT deals **30** (normal ram 5) | §3.2 the mushroom — escape or ram; the 2.1 boost camera-sell dials finally light up (chase_camera reads SpeedBoostItem.cam_sell) |
-| Mine | 3 live per owner (4th recycles oldest) · arm 1.0s · trigger 5u · blast 8u, dmg 40, shove 20 | §3.3 deliberately VISIBLE (blinking red beacon); owner-immune; missile-class vs shields (absorb + pop); dropped hovering where deployed |
-| Cloak | 10s fully invisible · firing reveals at 50% for 0.4s/shot (the consume_offensive chokepoint calls notify_fire) · own hull stays a 75% ghost to yourself | §3.4 invisible = render AND senses: rival/drones/aim-assist/missile-acquire/tank/shotgunner/plane all skip `is_cloaked()`; blob shadow hides; already-locked missiles keep chasing (chaff is THE missile counter); ends on wreck |
-| Chaff | 6s · missiles lose lock (and can't re-acquire) within 15u of the user | §3.5 the narrow counter to the signature weapon; glitter shed while it runs |
+| Speed boost — **STAR MODE (reworked 2026-07-27)** | ×1.35 speed · **×1.7 accel · ×1.35 turn** for **8.0s** · boosted CONTACT deals **30** (normal ram 5) | §3.2 no longer a mushroom: a sustained lift to speed AND handling (turn is aim, so it out-aims too), long enough to PLAY inside. Halo RING tell at the hull rim in the owner's colour — a bubble hid your own ship. The 2.1 boost camera-sell dials still light it (chase_camera reads `cam_sell()`) |
+| Mine | 3 live per owner (4th recycles oldest) · arm 1.0s · **trigger 9u · blast 14u** (both ~doubled 2026-07-27) · dmg 40, shove 20 | §3.3 deliberately VISIBLE (blinking beacon, now in the owner's identity colour); **NO owner immunity since 2026-07-27 — going near your own mine sets it off and hurts you**; arm time is the only grace; missile-class vs shields (absorb + pop); a self-kill credits nobody |
+| Cloak | 10s fully invisible · firing reveals at 50% for 0.4s/shot (the consume_offensive chokepoint calls notify_fire) · **own hull is a ghost at `cloak_self_alpha` 0.18 per surface** | §3.4 invisible = render AND senses: rivals/drones/aim-assist/missile-acquire/shotgunners all skip `is_cloaked()`; blob shadow hides; already-locked missiles keep chasing; ends on wreck. **REBUILT 2026-07-27**: the old version drove `GeometryInstance3D.transparency`, which has NO EFFECT in the Compatibility renderer this project ships — the player's ghost was a silent no-op. Now a real ghost material via `material_override`, which also kills the 6.1 floating-outline bug. Alpha is per-surface and low because a hull is ~6 overlapping primitives and the alpha stacks |
+| ~~Chaff~~ | **CUT 2026-07-27 (user call)** | §3.5 deleted outright — script, nodes, dials, HUD icon, district cycles, and missile.gd's lock-breaking path. Cover and the cloak are what beat a missile now; there is no dedicated anti-missile item |
 | Decoy | one per owner (re-deploy refreshes) · 60 hp · ~25s patrol · rival-speed wander around its drop point, one whisker | §3.6 full-scale copy of the owner's Visual; in "targets" (absorbs missiles/sniper/assist attention); never fires, never abducts; dies LOUD to damage, expires QUIET at end of life; does not fool rival AI yet (combatant-scans only) — noted for later |
-| Rival use | hurt below 90 hp → pops banked shield/cloak/chaff/decoy (a second shield stays banked while one is up) · boost + mine wait for FLEE (boost the run / seed the pursuit lane) | same economy |
+| Rival use | hurt below 90 hp → pops banked shield/cloak/decoy (a second shield stays banked while one is up) · boost + mine wait for FLEE (boost the run / seed the pursuit lane) | same economy — and star mode lifts a rival's accel/turn exactly as it does yours |
 
 ## Phase 4 weapons (4.2 radial blast + drone swarm · 4.3 sniper laser — WEAPONS_SPEC §2; player AND rivals)
 | Value | Start | Notes |
 |---|---|---|
-| Radial blast | radius 16u · dmg 30 · shove **40** u/s (user retune, was 26 — a STRONG push) · cd 0.8s · **2 charges per grant** | instant, no aim — the panic button; LOS-gated per target (a wall blocks the wave); a shield absorbs the DAMAGE (missile-class → bubble pops) but the shove is mass and still lands; FX = additive ring + shock sphere + debris burst, no lights |
+| Radial blast | radius 16u · dmg 30 · shove **40** u/s (user retune, was 26 — a STRONG push) · cd 0.8s · **2 charges per grant** | instant, no aim — the panic button; LOS-gated per target (a wall blocks the wave); a shield absorbs the DAMAGE (missile-class → bubble pops) but the shove is mass and still lands. **FX HORIZONTAL ONLY since 2026-07-27** (user call): shock sphere deleted, debris pinned flat (`flatness = 1`), replaced by TWO fat torus waves — fast leading edge + slow trailing one — with vertical bite `radial_ring_thickness` 6.0 and reach ×`radial_ring_reach` 1.15. Alpha deliberately low (0.40): a 16u wave fills the screen from a 9u camera |
 | Drone swarm | 4 drones, released ONE BY ONE from the hull bottom (0.3s apart), each **musters at the hull 1.2s** then cruises out at **18 u/s** (capped — watchable, outrunnable) · **HUNT the nearest enemy saucer within 60u** (standoff ring 10u; bearings ROTATE ±1.2 rad on re-roll ~1.2s, so the buzz orbits the prey instead of cutting through its ram radius; no enemy in range → escort the owner) · **NO lifetime** — each dies to 1 weapon hit, 1 enemy-saucer contact (≤2.2u, free), or its own **10-shot magazine** · laser: range 30u, dmg 2, every 0.9s/drone (LOS-gated, deflected by shields) · **1 deploy per grant** | 2026-07-24 playtest retunes (spec §2.3 amended ×2): mini-copies of the OWNER's saucer (Visual duplicated at **0.22×**); every death EXPLODES (wreck burst language); owner's aim/tracers/missiles ignore AND fly through its own drones (they swarm the owner's target now); swarm dies with a wrecked owner |
 | Drone GLOBAL cap | **2 owners** — holding unfired OR flying a live swarm counts | §2.3 both budgets load-bearing; at cap the abducted vehicle yields its **machine gun** instead of nothing (an empty grant would punish the abduction); replace-on-abduct never blocks an existing owner |
 | Sniper laser | dmg 150 (obliterates a full pool) · range 300 · charge 3.0s (3-2-1) · move ×0.4 while charging · hold cone 10° · **1 round per grant** | tap RB to start, tap to cancel (weapon retained); telegraph beam paints the target the whole charge (brightens over the last second, splashes visibly on cover); fires AUTOMATICALLY at zero — target out of cone/LOS = fires along the facing and MISSES (a bystander in that line is honestly hit); a shield absorbs the hit AND pops (missile-class rule); consume on FIRE, not on start |
@@ -135,16 +137,38 @@ All values are MULTIPLIERS on the shared baselines (movement / health / beam tab
 | Interceptor | 1.05 | 1.1 | 1.3 | 0.85 (127 hp) | 0.9 | 1.0 | 0.95 | the duelist — turn is aim speed |
 | Harvester | 0.95 | 1.0 | 0.9 | 1.1 (165 hp) | 1.15 | 1.5 (0.67s transit) | 1.05 | the economy character — safest steal profile |
 
-## Ground forces
+## Ground forces — **TANKS and FIGHTER JETS CUT 2026-07-27 (user call)**
 | Value | Start | Notes |
 |---|---|---|
-| Tank health / fire rate | tanky / slow aimed shots | reward missiles; dodgeable |
-| Shotgunner | grab OR shoot; short-range fire | archetype, silly |
-| Plane | rises to your height, strafes | track like a rival |
+| Shotgunner | grab OR shoot; short-range fire | archetype, silly — the ONLY ground threat left, and an abductable first |
+| ~~Tank~~ · ~~Plane~~ | **deleted** | scripts, scenes, Tuning dials and every scene placement removed. Nothing in the arena shoots you but another saucer — which is what makes the identity-colour ruling below legible: every incoming shot has an owner |
 
 ## Health (3.4 — NO regeneration of ANY kind)
 | Max health 150 (was 100 — generous per ECONOMY_V2 §2: running battles, time to disengage and refill) · explode 1.0s · full health on respawn | health comes ONLY from abducting humans/livestock |
 | ~~Auto-heal (1.6): delay 3.0s · 15 hp/s~~ | DEAD at 3.4 — the no-regen ruling |
+
+## Identity colour — ONE colour per combatant, on EVERYTHING it emits (2026-07-27 USER RULING)
+| Value | Start | Notes |
+|---|---|---|
+| The six | azure (**you**) · yellow · violet · orange · silver · lime | `ArtPipeline.IDENTITY_COLORS`, keyed by GameState registration order; the player registers first |
+| What wears it | hull lights · **tractor beam** · machine gun tracers + muzzle flash + impact sparks · missile body, trail and explosion · sniper telegraph, flash and burst · radial blast waves and debris · drone lasers · mine beacon and blast · hit flash on the victim · enemy-tag border | so "who is shooting at me?" is answerable **from the projectile alone**, without a nameplate |
+| What it supersedes | ART_DIRECTION_SPEC §4.5's reserved acid-green beam (#4DFFC3) and magenta fire (#FF4DD8) | weapons no longer have colours of their own — see DECISIONS |
+| How it's wired | bodies cache it at `_ready` (`identity_color()`); FX resolve it LAZILY on first use via `ArtPipeline.body_color(owner)` | a weapon's `_ready` runs BEFORE its owner's TractorBeam registers the owner, so the colour genuinely cannot be resolved earlier |
+
+## Hit feedback — the reward moment (2026-07-27 user call)
+| Value | Start | Notes |
+|---|---|---|
+| The one hook | `GameState.damage_dealt(attacker, victim, amount, lethal)`, emitted from `Health.take_hit` | EVERY point of damage in the game passes through there, so no weapon needs to know FX exist — including ones added later |
+| Victim flash | 0.16s (kill: 0.5s) · shell ×1.45 the hull, scaled by roster size | an additive shell in the **ATTACKER'S** colour: it says "YOU hurt that one" to one player and "someone else is on it" to everyone else. A kill blows out toward white |
+| Hitmarker | 4 ticks snapping out around the crosshair, 0.22s · "KILL" callout 0.7s | confirmation belongs where your eyes already are |
+| Taking damage | red screen-edge wash, 0.3s | says WHEN without stealing the centre; the bar's drain trail already says how much |
+| Enemy health tag | floats over anyone you damaged, 4.0s, out to 220u | appears BECAUSE you hurt them, so it reads as feedback on your damage rather than a targeting aid — not a permanent overhead bar (AIMING_SPEC §4 keeps the assist invisible). Border = victim's identity colour; hides on wrecked, cloaked, behind-camera |
+
+## Crash + wipeout (2026-07-27 user call — the Twisted Metal beat)
+| Value | Start | Notes |
+|---|---|---|
+| Living tumble | ram ×5.5/speed-frac · damage ×0.055/pt · wall ×0.09/pt · capped 42° · spring 34, damp 4.0 | **VISUAL ONLY and never around Y**: facing IS the aim (AIMING_SPEC §3), so a knock may pitch and roll the hull but must not swing where the guns point. Damped spring — it rocks and rights itself |
+| Death wipeout | 1.2s BEFORE the explosion · spin 240–620°/s rolled per axis · launch +7 u/s · gravity 26 · bounce 0.4 · drag 0.6 | pop, flip on all three axes, fall, skip off the ground (the bounce re-kicks the spin), shed sparks — **then** blow up. `respawn_delay` 3.0s comfortably covers it. `Health.defer_burst` is the hand-off; the body calls `explode()` when the tumble lands |
 
 ## ~~Energy gauge / always-on boost + shield~~ — DEAD at 3.3 (brawler pivot ruling)
 | The shared heat gauge, overheat stall, LT boost and LB shield ABILITIES are all deleted (2.1 system retired). Boost/shield exist only as slot ITEMS — shield built at 3.3 (table above), speed boost lands at 4.4. The boost camera-sell dials (pullback 0.25 / +12° FOV / ease 4) stay in Tuning, pre-wired for the item. | user ruling 2026-07-24 |
@@ -161,10 +185,8 @@ All values are MULTIPLIERS on the shared baselines (movement / health / beam tab
 | Speed 85% of player · accel 40 · turn 140°/s · think 5 Hz · engage 45u / disengage 60u · orbit 14u @ 40°/s, weave ±40% rerolled every ~3.5s · gun range 50u, 12° fire cone, 6° aim error, 0.8s burst / 1.2s rest · ram charge every 7s for 1.2s · fight bouts 7s then back to the economy (re-engage cd 6s; being hit re-provokes) · flee < 30 hp until eating brings it ≥ 70 (food ≥25u clear of the threat) · wander ring 40u | new |
 | **3.6 economy + brawl:** spawns UNARMED — slot-gated gun/missiles with real ammo (ItemSlots, fed by the shared beam; ~~infinite ammo~~ dead; planes keep theirs) · missile shot every 3s when loaded · banks a shield from vans, pops it when hit below 90 hp · hunt priority: steal (enemy beam mid-transit ≤ 35u) → food when < 80 hp → weapon when dry → defensive when empty → graze · fights the NEAREST saucer, player or rival — rivals kill each other · whisker avoidance, lookahead 14u (1 ray clear / ≤5 cornered — no pathfinding, backs out when boxed) | the mesa-grind fix + "work the economy" |
 
-## Ground forces (1.9)
-| Tank: 60 hp · range 60u · shell 30 u/s, 15 dmg, every 2.5s · turret 60°/s, 8° fire cone · dead = scorched wreck (area cleared) | new |
+## Ground forces (1.9; tanks + jets cut 2026-07-27)
 | Shotgunner: grab OR shoot (1 hp) · 5 pellets × 2 dmg, 7° spread · range 18u · every 1.5s | new |
-| Plane: 20 hp · 24 u/s (faster than player), turn 70°/s · gun range 40u, 15° cone (rival gun cadence/error) · strafing pass overshoot 25u · parked until saucer within 70u | new |
 
 ## Boundaries (LIFTED)
 | Invisible walls + ceiling · out-of-bounds grace 0.5s · relocate ~1.0s | lift |

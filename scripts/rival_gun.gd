@@ -8,6 +8,7 @@ extends Node
 ## same economy as the player. PLANES have no slots and keep infinite ammo
 ## (ground forces live outside the item economy). Silent — audio waits for 4.2.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 12
 const SPARK_POOL := 4
@@ -20,6 +21,8 @@ var _rest_left := 0.0    # s of trigger discipline between bursts
 
 var _tracers: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
+var _spark_mat: StandardMaterial3D
+var _tinted := false     # identity paint applied to the pool yet? (see machine_gun)
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node_or_null("ItemSlots")
@@ -35,26 +38,36 @@ func _ready() -> void:
 		_tracers.append(t)
 
 	var spark_mesh := BoxMesh.new()
-	spark_mesh.size = Vector3(0.12, 0.12, 0.12)
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spark_mat.albedo_color = Color(1.0, 0.95, 0.6)
-	spark_mesh.material = spark_mat
+	spark_mesh.size = Vector3(0.16, 0.16, 0.16)
+	_spark_mat = StandardMaterial3D.new()
+	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spark_mat.albedo_color = Color(1.0, 0.95, 0.6)
+	spark_mesh.material = _spark_mat
 	for i in SPARK_POOL:
 		var p := CPUParticles3D.new()
 		p.emitting = false
 		p.one_shot = true
 		p.explosiveness = 1.0
-		p.amount = 14
-		p.lifetime = 0.25
+		p.amount = 18
+		p.lifetime = 0.28
 		p.spread = 180.0
 		p.initial_velocity_min = 8.0
-		p.initial_velocity_max = 18.0
+		p.initial_velocity_max = 22.0
 		p.gravity = Vector3.ZERO
 		p.mesh = spark_mesh
 		p.top_level = true
 		add_child(p)
 		_sparks.append(p)
+
+
+## Identity paint on first shot (2026-07-27) — the rival's tracers are its own
+## colour, which is the whole point: you can tell WHICH saucer is shooting you.
+func _apply_identity() -> void:
+	_tinted = true
+	var c := ArtPipeline.body_color(body)
+	for t in _tracers:
+		t.set_look(c)
+	_spark_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.55)
 
 
 ## Brain interface: a valid target = shoot at it (burst pattern applies);
@@ -89,6 +102,8 @@ func _physics_process(delta: float) -> void:
 func _fire() -> void:
 	if _slots != null:
 		_slots.consume_offensive()
+	if not _tinted:
+		_apply_identity()
 	var dir: Vector3 = (_target.global_position - body.global_position).normalized()
 	# deliberate scatter ON TOP of the gun's own spread — the rival's whole
 	# accuracy model; no target leading, so movers dodge naturally

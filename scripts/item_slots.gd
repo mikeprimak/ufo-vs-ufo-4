@@ -18,12 +18,6 @@ var defensive_id := ""       # "" = empty; placeholder set: "shield"
 var _deploy_queued := false
 
 @onready var player: CharacterBody3D = get_parent()
-@onready var _off_label: Label = get_node("../AimSystem/UI/AmmoLabel")
-@onready var _def_label: Label = get_node("../AimSystem/UI/DefensiveLabel")
-
-
-func _ready() -> void:
-	_repaint()
 
 
 func _process(_delta: float) -> void:
@@ -42,13 +36,11 @@ func grant_offensive(id: String, ammo: int) -> void:
 	offensive_id = id
 	offensive_ammo = ammo
 	changed.emit()
-	_repaint()
 
 
 func grant_defensive(id: String) -> void:
 	defensive_id = id
 	changed.emit()
-	_repaint()
 
 
 ## Trigger arbitration: does `id` own RB right now?
@@ -68,14 +60,15 @@ func consume_offensive() -> void:
 	if cloak:
 		cloak.notify_fire()
 	changed.emit()
-	_repaint()
 
 
 ## Defensive id → the component node that implements it (all six share the
 ## one-method activate() contract).
+## (Chaff was CUT 2026-07-27 — user call. Missiles are beaten by cover and the
+## cloak now; there is no dedicated anti-missile item.)
 const DEFENSIVE_NODES := {
 	"shield": "ShieldItem", "boost": "SpeedBoostItem", "mine": "MineItem",
-	"cloak": "CloakItem", "chaff": "ChaffItem", "decoy": "DecoyItem",
+	"cloak": "CloakItem", "decoy": "DecoyItem",
 }
 
 
@@ -90,26 +83,3 @@ func _deploy_defensive() -> void:
 	# defensive item while the deployed one is still working
 	defensive_id = ""
 	changed.emit()
-	_repaint()
-
-
-## Bottom-left readout: what each bumper would do right now.
-func _repaint() -> void:
-	var off := "RB —"
-	if offensive_is("machine_gun"):
-		off = "RB GUN %d" % offensive_ammo
-	elif offensive_is("missile"):
-		off = "RB MSL %d" % offensive_ammo
-	elif offensive_is("radial"):
-		off = "RB BLAST %d" % offensive_ammo
-	elif offensive_is("drone_swarm"):
-		off = "RB DRONES"
-	elif offensive_is("sniper"):
-		off = "RB SNIPE %d" % offensive_ammo
-	if _off_label and _off_label.text != off:
-		_off_label.text = off
-	var def := "LB —"
-	if defensive_id != "":
-		def = "LB " + defensive_id.to_upper()
-	if _def_label and _def_label.text != def:
-		_def_label.text = def

@@ -19,8 +19,9 @@ func _ready() -> void:
 			"humans/cows (no auto-heal for anyone), bank + pop shields from ",
 			"vans, fire missiles when loaded, fight EACH OTHER, dive for any ",
 			"beam mid-transit within ~35u (guard your catch!), and steer ",
-			"around mesas instead of grinding. The living economy underneath: ",
-			"eaten abductables walk/drive back in on slow district clocks. ",
+			"around mesas instead of grinding. NO tanks, NO jets — every shot ",
+			"fired at you comes from another saucer, in ITS OWN COLOUR. The ",
+			"living economy underneath: abductables walk/drive back in. ",
 			"F3 = FPS overlay (perf check!). R = relocate; R = play again.")
 
 
@@ -28,10 +29,8 @@ func _ready() -> void:
 ## (Humans already ray-snap themselves; saucers terrain-follow.)
 func _snap_to_terrain() -> void:
 	var arena: Node3D = $Sector51
-	for tank in $Tanks.get_children():
-		tank.position.y = arena.ground_height(tank.position.x, tank.position.z) - 0.3
-	for plane in $Planes.get_children():
-		plane.position.y = arena.ground_height(plane.position.x, plane.position.z) + 1.2
+	# (tanks and fighter jets were CUT 2026-07-27 — nothing but saucers shoots
+	# at you now; the shotgunners stay, being abductables that bite back)
 	for s in $Shotgunners.get_children():
 		s.position.y = arena.ground_height(s.position.x, s.position.z) + 0.06
 	for saucer in [$PlayerUFO, $Rivals/Rival1, $Rivals/Rival2, $Rivals/Rival3,

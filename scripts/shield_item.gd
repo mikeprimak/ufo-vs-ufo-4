@@ -4,7 +4,7 @@ extends Node
 ## §3.1); no gauge, no drain, no hold. Once up it PERSISTS: bullets ricochet
 ## forever — shield_reflect_chance of snapping straight back at the shooter, so
 ## emptying a machine gun into a shielded saucer feeds it all back — and a
-## missile-class hit (missile / tank shell) is absorbed but POPS the bubble
+## missile-class hit (missile / sniper / blast / mine) is absorbed but POPS the bubble
 ## ("persistent until it takes damage"; bullets never got through, so they
 ## never count). Rams and swipes still land — the shield stops projectiles,
 ## not mass (ADDENDUM §5.4). Silent until the audio phase, like everything.
@@ -74,7 +74,7 @@ func deflect_dir(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
 	return rnd
 
 
-## Called (via player missile_blocked) when a missile or tank shell lands on
+## Called (via player missile_blocked) when a missile-class hit lands on
 ## us. True while the shield is up: the boom plays, nothing gets through — and
 ## the hit is what finally breaks the bubble.
 func absorb_missile() -> bool:

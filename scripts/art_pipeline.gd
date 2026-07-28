@@ -27,10 +27,15 @@ const SHADOW_RATIO := Vector3(0.55, 0.52, 0.64)
 const MOON_DIR := Vector3(0.45, 0.55, -0.55)     # from the scene toward the moon
 const MOON_LIGHT_COLOR := Color(0.82, 0.85, 0.96)
 
-## Per-combatant identity colors (§4.6, spec open #2 — first guess): must read
-## against each other AND stay clear of the reserved combat hues (magenta
-## #FF4DD8 fire, acid #4DFFC3 beam) and the yield tells (red/amber). Player
-## registers first, so index 0 is the player's azure.
+## Per-combatant identity colors (§4.6). 2026-07-27 USER RULING — these are no
+## longer just the hull strips: a combatant's identity colour now paints
+## EVERYTHING it emits. Its lights, its tractor beam, and every weapon it fires
+## (machine gun, sniper, missile, radial blast, drone lasers, mines) are the one
+## colour, so "who is shooting at me" is answerable from the projectile alone.
+## Weapons no longer have colours of their own; §4.5's reserved acid-green beam
+## and magenta fire are SUPERSEDED by this (logged in DECISIONS).
+## Must read against each other and stay clear of the yield tells (red/amber).
+## The player registers first, so index 0 is the player's azure.
 const IDENTITY_COLORS: Array[Color] = [
 	Color("4da6ff"),  # azure — the player
 	Color("ffe44d"),  # yellow
@@ -46,6 +51,22 @@ static var _outline_mat: ShaderMaterial = null
 
 static func identity_color(index: int) -> Color:
 	return IDENTITY_COLORS[index % IDENTITY_COLORS.size()]
+
+
+## The colour of whatever a weapon/beam/mine belongs to. Every FX builder calls
+## this instead of hard-coding a hue. Guarded for bodies with no roster (bare
+## harness dummies, drones whose owner died mid-frame) — they fall back to the
+## player's azure rather than erroring.
+static func body_color(body: Node) -> Color:
+	if body != null and is_instance_valid(body) and body.has_method("identity_color"):
+		return body.identity_color()
+	return IDENTITY_COLORS[0]
+
+
+## Registration-order colour for a combatant. Bodies call this in _ready (their
+## TractorBeam has already registered them, being a child) and cache the result.
+static func color_for_combatant(body: Node) -> Color:
+	return identity_color(maxi(GameState.combatants().find(body), 0))
 
 
 ## Convert every mesh under `root` to banded lighting; `outline` adds the

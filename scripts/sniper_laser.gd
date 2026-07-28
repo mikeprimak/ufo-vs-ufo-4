@@ -13,6 +13,7 @@ extends Node
 ## and rival: the rival brain calls try_fire(enemy) instead of tapping.
 ## Silent until the audio phase, like everything.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const FLASH_TIME := 0.25      # s the fired-beam flash lives
 const TELEGRAPH_ALPHA := 0.6
 const MUZZLE_OFFSET := 2.0
@@ -21,12 +22,14 @@ var _charge_t := 0.0          # > 0 = charging, counts down to the shot
 var _target: Node3D = null    # captured at charge start — the painted victim
 var _toggle_queued := false
 var _flash_t := 0.0
+var _tinted := false          # identity paint (2026-07-27) — applied on first charge
 
 var _telegraph: MeshInstance3D
 var _telegraph_mat: StandardMaterial3D
 var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _burst: CPUParticles3D
+var _burst_mat: StandardMaterial3D
 var _count_label: Label = null   # player only — the on-screen 3-2-1
 
 @onready var body: CharacterBody3D = get_parent()
@@ -51,10 +54,10 @@ func _ready() -> void:
 
 	var burst_mesh := BoxMesh.new()
 	burst_mesh.size = Vector3(0.35, 0.35, 0.35)
-	var burst_mat := StandardMaterial3D.new()
-	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	burst_mat.albedo_color = Color(1.0, 0.35, 0.25)
-	burst_mesh.material = burst_mat
+	_burst_mat = StandardMaterial3D.new()
+	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_burst_mat.albedo_color = Color(1.0, 0.35, 0.25)
+	burst_mesh.material = _burst_mat
 	_burst = CPUParticles3D.new()
 	_burst.emitting = false
 	_burst.one_shot = true
@@ -147,6 +150,16 @@ func is_charging() -> bool:
 
 
 func _start(target: Node3D) -> void:
+	if not _tinted:
+		# identity paint (2026-07-27): the telegraph is the SHOOTER'S colour, so
+		# the line painting you also tells you who is about to pull the trigger —
+		# strictly more information than the old universal red, and the same
+		# three-second warning (§2.5's fairness) either way.
+		_tinted = true
+		var c := ArtPipeline.body_color(body)
+		_telegraph_mat.albedo_color = Color(c.r, c.g, c.b, TELEGRAPH_ALPHA)
+		_flash_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.45)
 	_charge_t = Tuning.sniper_charge_s
 	_target = target
 	_update_telegraph()

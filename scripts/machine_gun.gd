@@ -10,6 +10,7 @@ extends Node
 ## gauge, no fallback weapon — an empty slot fires nothing.
 ## Input buffered in _process; _physics_process fires.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const TRACER_SCENE := preload("res://scenes/weapons/gun_tracer.tscn")
 const TRACER_POOL := 24
 const SPARK_POOL := 8
@@ -19,6 +20,11 @@ var _firing := false
 var _cooldown := 0.0
 var _tracers: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
+var _spark_mat: StandardMaterial3D
+var _tinted := false                     # identity paint applied to the pool yet?
+var _flash: MeshInstance3D               # muzzle pop, one shared billboard
+var _flash_mat: StandardMaterial3D
+var _flash_t := 0.0
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
@@ -35,30 +41,71 @@ func _ready() -> void:
 		_tracers.append(t)
 
 	var spark_mesh := BoxMesh.new()
-	spark_mesh.size = Vector3(0.12, 0.12, 0.12)
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spark_mat.albedo_color = Color(1.0, 0.95, 0.6)
-	spark_mesh.material = spark_mat
+	spark_mesh.size = Vector3(0.16, 0.16, 0.16)
+	_spark_mat = StandardMaterial3D.new()
+	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spark_mat.albedo_color = Color(1.0, 0.95, 0.6)
+	spark_mesh.material = _spark_mat
 	for i in SPARK_POOL:
 		var p := CPUParticles3D.new()
 		p.emitting = false
 		p.one_shot = true
 		p.explosiveness = 1.0
-		p.amount = 14
-		p.lifetime = 0.25
+		p.amount = 18
+		p.lifetime = 0.28
 		p.spread = 180.0
 		p.initial_velocity_min = 8.0
-		p.initial_velocity_max = 18.0
+		p.initial_velocity_max = 22.0
 		p.gravity = Vector3.ZERO
 		p.mesh = spark_mesh
 		p.top_level = true
 		add_child(p)
 		_sparks.append(p)
 
+	# muzzle pop (2026-07-27): a single additive blob that blinks at the nose on
+	# every shot — at 18/s it reads as a continuous flare while you hold RB
+	_flash_mat = StandardMaterial3D.new()
+	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash_mat.albedo_color = Color(1, 1, 1, 0.0)
+	# small on purpose (screenshot-tuned): the muzzle sits 2u ahead of the hull
+	# and the chase camera is only 9u back, so anything larger became a haze
+	# sitting permanently over the crosshair while you held the trigger
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.3
+	flash_mesh.height = 0.6
+	flash_mesh.radial_segments = 8
+	flash_mesh.rings = 4
+	flash_mesh.material = _flash_mat
+	_flash = MeshInstance3D.new()
+	_flash.mesh = flash_mesh
+	_flash.top_level = true
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash.visible = false
+	add_child(_flash)
 
-func _process(_delta: float) -> void:
+
+## Identity paint, applied once on the first shot: the owner is not registered
+## with GameState at _ready (its TractorBeam readies after this node), so the
+## colour genuinely cannot be resolved earlier.
+func _apply_identity() -> void:
+	_tinted = true
+	var c := ArtPipeline.body_color(player)
+	for t in _tracers:
+		t.set_look(c)
+	_spark_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.55)
+	_flash_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+
+
+func _process(delta: float) -> void:
 	_firing = Input.is_action_pressed("fire_gun")
+	if _flash_t > 0.0:
+		_flash_t = maxf(_flash_t - delta, 0.0)
+		var k := _flash_t / Tuning.gun_muzzle_flash_s
+		_flash_mat.albedo_color.a = 0.55 * k
+		_flash.scale = Vector3.ONE * (0.6 + 0.5 * k)
+		_flash.visible = _flash_t > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -74,6 +121,8 @@ func _physics_process(delta: float) -> void:
 
 func _fire() -> void:
 	slots.consume_offensive()
+	if not _tinted:
+		_apply_identity()
 
 	var dir: Vector3 = aim.aim_dir
 	# bullet magnetism (AIMING_SPEC §4b): shots leave bent toward the assist
@@ -82,7 +131,8 @@ func _fire() -> void:
 	# constraint). Horizontal bend is capped; ELEVATION is fully automatic —
 	# facing has no vertical axis, so tanks below and planes above are reached
 	# by the assist, not a pitch stick.
-	var mark: Node3D = aim.highlighted_target
+	var mark = aim.highlighted_target  # untyped: a mark freed this frame would
+	                                   # error on a TYPED assign before the guard
 	if is_instance_valid(mark) and player.global_position.distance_to(
 			mark.global_position) <= Tuning.bullet_magnet_range:
 		var to_target: Vector3 = \
@@ -107,8 +157,11 @@ func _fire() -> void:
 		perp = perp.normalized().rotated(dir, randf() * TAU)
 		dir = dir.rotated(perp, randf() * deg_to_rad(Tuning.gun_spread_deg)).normalized()
 
+	var muzzle := player.global_position + dir * MUZZLE_OFFSET
 	var tracer := _next_tracer()
-	tracer.activate(player.global_position + dir * MUZZLE_OFFSET, dir, player)
+	tracer.activate(muzzle, dir, player)
+	_flash.global_position = muzzle
+	_flash_t = Tuning.gun_muzzle_flash_s
 
 
 func _next_tracer() -> Node3D:

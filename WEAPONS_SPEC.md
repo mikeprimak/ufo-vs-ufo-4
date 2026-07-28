@@ -31,6 +31,7 @@ Five weapons, each with a distinct skill demand.
 
 - Hold to fire. Chip damage, rewards steady aim over time.
 - **Secondary role: anti-drone.** Drone swarms have very low HP, making the machine gun their natural counter. Weapons that interact with other weapons deepen the set without adding items.
+- **[AMENDED 2026-07-27, user call — the LOOK]** The tracer is a **large, thick, long laser bolt**, not a dart: a hot near-white core inside an additive sheath in the shooter's identity colour, plus a muzzle pop at the nose. Sizes are Tuning dials (`gun_tracer_length` 7.0 · `gun_tracer_width` 0.30 · `gun_tracer_glow_scale` 2.8). Two unshaded meshes per tracer, no lights, no textures — the low-spec rule is untouched.
 
 ### 2.3 Drone Swarm
 **Skill demand:** positioning, aggression.
@@ -52,6 +53,7 @@ Five weapons, each with a distinct skill demand.
 - Instant. Damages and **propels outward** all saucers within a radius of the user.
 - The panic button — escape tool as much as damage tool.
 - Short range, no aim required. The skill is entirely in *when*.
+- **[AMENDED 2026-07-27, user call — the SHAPE] The explosion is HORIZONTAL ONLY.** No vertical column, no shock sphere, no spherical debris — the damage was always a flat disc (elevation is zeroed), and the FX now says so. What replaces the height is **thickness**: two fat torus waves, a fast leading edge and a slower trailing one, each with a real vertical bite (`radial_ring_thickness`), spreading along the ground plane; debris is pinned flat (`CPUParticles3D.flatness = 1`). Kept deliberately low-alpha — a 16u wave fills the screen from a 9u chase camera, and this is the one moment you most need to see the fight.
 
 ### 2.5 Sniper Laser
 **Skill demand:** nerve.
@@ -78,7 +80,7 @@ The long-range execution weapon. Converts an aim test into a commitment test.
 
 ## 3. DEFENSIVE ITEMS
 
-Six items. Note the deliberate spread across survival, mobility, denial, and manipulation.
+**Five** items since the 2026-07-27 chaff cut (shield · speed boost · mine · cloak · decoy). Note the deliberate spread across survival, mobility, denial, and manipulation.
 
 ### 3.1 Shield / Deflector
 - Surrounds the craft. **Invisible to enemies** — they cannot tell the player has it.
@@ -86,15 +88,19 @@ Six items. Note the deliberate spread across survival, mobility, denial, and man
 - **Persistent until it takes damage.** On activation the defensive slot empties immediately, so the player can pick up another defensive item while the shield is still active.
 - The invisibility makes it a **bluff mechanic**: an enemy emptying a machine gun into a shielded target receives it all back.
 
-### 3.2 Speed Boost
-- Mario Kart mushroom analogue.
-- Temporary speed increase. **While boosting, contact with an enemy saucer deals high damage.**
-- Offensive use of a defensive slot — escape or ram, player's choice.
+### 3.2 Speed Boost — STAR MODE
+- **[REWORKED 2026-07-27, user call]** No longer a Mario Kart **mushroom** (a short shove of raw speed you point in one direction and ride out). It is Mario Kart **star mode**: a long window in which the whole saucer is simply better.
+- **Sustained**, not a burst: `item_boost_s` 8s (was 3).
+- Lifts **speed AND handling** — `boost_speed_mult` 1.35 (a lower peak than the old mushroom's 1.6), `boost_accel_mult` 1.7, `boost_turn_mult` 1.35. Turn IS aim (AIMING_SPEC §3), so star mode out-aims as well as out-runs.
+- **While boosting, contact with an enemy saucer deals high damage** (unchanged — offensive use of a defensive slot, escape or ram).
+- Readable tell: a pulsing halo RING at the hull's rim in the owner's identity colour. A ring, not a bubble — an enveloping aura hid your own ship for eight seconds, which is a bad trade for a buff.
+- *Why:* the mushroom was a disengage button you pressed once and forgot. Star mode is a window you get to **play** inside.
 
 ### 3.3 Mine
 - Dropped in place; **hovers** and remains stationary.
-- Detonates when an enemy saucer comes near.
-- **Clearly visible — deliberately not deceptive.** Readable from a distance.
+- **[AMENDED 2026-07-27, user call] Detonates when ANY saucer comes near — including the one that dropped it.** Owner immunity is gone. Trigger radius 9u (was 5), blast reach 14u (was 8). `mine_arm_s` (1.0s) is the only grace: leave before it wakes up.
+- *Why:* a mine you were immune to was a free trailing weapon. A mine that does not care whose it is turns a mined lane into ground **both** of you have to respect, which is what area denial means. A self-kill credits nobody (Health ignores attacker == victim).
+- **Clearly visible — deliberately not deceptive.** Readable from a distance; the beacon blinks in the owner's identity colour.
 - *Design consequence:* because they are obvious, mines must be used tactically — around corners, in the Mesa Maze, on likely approach lines. They are area denial, not ambush.
 
 *Note: an earlier idea to disguise mines as pedestrians is rejected. Humans carry a warm amber emissive light as the "health pickup" tell (see `ART_DIRECTION_SPEC.md` §4.3). A mine disguised as a human would poison that signal, which is doing significant readability work.*
@@ -104,9 +110,10 @@ Six items. Note the deliberate spread across survival, mobility, denial, and man
 - **Firing a weapon raises the player to ~50% transparency for the duration of firing**, returning to full invisibility on ceasing fire.
 - Duration ~10s.
 
-### 3.5 Chaff
-- Homing missiles lose lock within a radius of the user.
-- Narrow but deliberate: it is a **specific counter to the game's signature weapon.** Specific counters make a set feel considered rather than arbitrary.
+### 3.5 Chaff — CUT
+- **[CUT 2026-07-27, user call]** Removed from the game entirely: script, nodes, Tuning dials, HUD icon, district cycles and the missile's lock-breaking path all deleted.
+- What beats a missile now: **cover** (LOS drops the lock, §1) and the **cloak** (a cloaked saucer cannot be acquired). There is no dedicated anti-missile item.
+- Do not reintroduce without new user reasoning.
 
 ### 3.6 Decoy
 - Spawns a **visually identical copy of the player's saucer**, including identity colour.
@@ -172,11 +179,13 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 
 | District | Offensive cycle (jeeps) | Defensive cycle (vans) |
 |---|---|---|
-| Test Range | sniper · missile · machine gun | chaff · shield · decoy · boost |
+| Test Range | sniper · missile · machine gun | shield · decoy · boost |
 | Mesa Maze | radial · drones · machine gun (**no sniper**) | cloak · mine · decoy · shield |
-| Dry Wash | machine gun · missile · radial · drones | boost · mine · chaff · decoy |
-| Facility | all five, even | all six, even |
-| Crater | missile · sniper · drones · radial | shield · cloak · decoy · chaff · boost |
+| Dry Wash | machine gun · missile · radial · drones | boost · mine · decoy |
+| Facility | all five, even | all five, even |
+| Crater | missile · sniper · drones · radial | shield · cloak · decoy · boost |
+
+*Chaff was cut 2026-07-27; its slots went to the neighbouring items, so every district keeps the same count and the abundance ruling is untouched.*
 
 *The population probe (`tests/population_probe.tscn`) audits this every run: no maze snipers, snipers at the range, both slot types in every district, full id coverage map-wide.*
 

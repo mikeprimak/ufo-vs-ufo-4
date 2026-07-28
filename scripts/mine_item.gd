@@ -1,20 +1,31 @@
 extends Node
 ## Mine — defensive slot item (4.4, WEAPONS_SPEC §3.3): dropped in place,
-## hovers, stays put, detonates when an ENEMY saucer comes near. CLEARLY
-## visible by design (§3.3 — area denial, not ambush): a dark sphere with a
-## blinking red beacon. mine_pool live mines per owner; a further deploy
-## recycles the oldest — the entity budget. Owner-immune; the blast damages
-## and shoves every enemy saucer in mine_radius (kill credit to the owner).
-## Code-built, pooled, no lights (PERFORMANCE.md).
+## hovers, stays put, detonates when ANY saucer comes near. CLEARLY visible by
+## design (§3.3 — area denial, not ambush): a dark sphere with a blinking
+## beacon in its owner's identity colour. mine_pool live mines per owner; a
+## further deploy recycles the oldest — the entity budget.
+##
+## 2026-07-27 USER RETUNE — the mine is now genuinely DANGEROUS TERRAIN:
+## trigger radius nearly doubled (9u), blast reach nearly doubled (14u), and
+## OWNER IMMUNITY IS GONE. Whoever wanders in sets it off and eats it, the
+## person who dropped it included. mine_arm_s is the only grace: leave before
+## it wakes up. That makes a dropped mine a commitment instead of a free
+## trailing weapon, and turns a mined lane into ground both of you must respect.
+## Kill credit still goes to the owner (a self-kill credits nobody — Health
+## ignores attacker == victim). Code-built, pooled, no lights (PERFORMANCE.md).
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const BLINK_HZ := 2.5
 
 var _mines: Array[Node3D] = []      # visual roots, pooled
 var _armed: Array[float] = []       # per-mine arm countdown; INF = inactive
 var _next := 0                      # recycle cursor
 var _burst: CPUParticles3D
+var _burst_mat: StandardMaterial3D
 var _beacon_mats: Array[StandardMaterial3D] = []
 var _blink_t := 0.0
+var _color := Color(1.0, 0.15, 0.1)   # owner identity, resolved on first deploy
+var _tinted := false
 
 @onready var body: CharacterBody3D = get_parent()
 
@@ -52,10 +63,10 @@ func _ready() -> void:
 
 	var burst_mesh := BoxMesh.new()
 	burst_mesh.size = Vector3(0.3, 0.3, 0.3)
-	var burst_mat := StandardMaterial3D.new()
-	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	burst_mat.albedo_color = Color(1.0, 0.55, 0.2)
-	burst_mesh.material = burst_mat
+	_burst_mat = StandardMaterial3D.new()
+	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_burst_mat.albedo_color = Color(1.0, 0.55, 0.2)
+	burst_mesh.material = _burst_mat
 	_burst = CPUParticles3D.new()
 	_burst.emitting = false
 	_burst.one_shot = true
@@ -74,6 +85,10 @@ func _ready() -> void:
 ## Deploy (from the defensive slot): drop a mine right here, hovering where
 ## the saucer was. Inert for mine_arm_s so you can leave without eating it.
 func activate() -> void:
+	if not _tinted:
+		_tinted = true      # identity paint (2026-07-27): whose mine is this?
+		_color = ArtPipeline.body_color(body)
+		_burst_mat.albedo_color = _color.lerp(Color(1, 1, 1), 0.4)
 	var i := _next
 	_next = (_next + 1) % _mines.size()
 	_mines[i].global_position = body.global_position
@@ -86,7 +101,7 @@ func _process(delta: float) -> void:
 	_blink_t += delta
 	var on := 0.5 + 0.5 * signf(sin(TAU * BLINK_HZ * _blink_t))
 	for m in _beacon_mats:
-		m.albedo_color = Color(1.0, 0.15 + 0.5 * on, 0.1)
+		m.albedo_color = _color.lerp(Color(1, 1, 1), 0.55 * on)
 
 
 func _physics_process(delta: float) -> void:
@@ -97,10 +112,11 @@ func _physics_process(delta: float) -> void:
 			if _armed[i] != INF:
 				_armed[i] = maxf(_armed[i] - delta, 0.0)
 			continue
-		# armed: any enemy saucer in trigger range sets it off
+		# armed: ANY saucer in trigger range sets it off — including the one that
+		# dropped it (2026-07-27 ruling; no `e == body` skip here on purpose)
 		for c in GameState.combatants():
 			var e := c as Node3D
-			if e == null or e == body or not is_instance_valid(e):
+			if e == null or not is_instance_valid(e):
 				continue
 			if e.has_method("is_wrecked") and e.is_wrecked():
 				continue
@@ -118,7 +134,8 @@ func _detonate(i: int) -> void:
 	_burst.restart()
 	for c in GameState.combatants():
 		var e := c as Node3D
-		if e == null or e == body or not is_instance_valid(e):
+		# no owner exemption in the blast either — your own mine hurts you
+		if e == null or not is_instance_valid(e):
 			continue
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue

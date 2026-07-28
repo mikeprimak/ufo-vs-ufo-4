@@ -8,6 +8,7 @@ extends Node
 ## offensive slot, and the slot empties at zero — no fallback weapon.
 ## Input buffered in _process; _physics_process consumes.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
 const POOL_SIZE := 6
 const EXPLOSION_POOL := 3
@@ -17,6 +18,9 @@ var _want_fire := false
 var _cooldown := 0.0
 var _missiles: Array[Node3D] = []
 var _explosions: Array[CPUParticles3D] = []
+var _burst_mat: StandardMaterial3D
+var _tinted := false     # identity paint applied yet? (see machine_gun — the
+                         # owner isn't registered with GameState at _ready)
 
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
@@ -34,10 +38,10 @@ func _ready() -> void:
 
 	var burst_mesh := BoxMesh.new()
 	burst_mesh.size = Vector3(0.35, 0.35, 0.35)
-	var burst_mat := StandardMaterial3D.new()
-	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	burst_mat.albedo_color = Color(1.0, 0.6, 0.2)
-	burst_mesh.material = burst_mat
+	_burst_mat = StandardMaterial3D.new()
+	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_burst_mat.albedo_color = Color(1.0, 0.6, 0.2)
+	burst_mesh.material = _burst_mat
 	for i in EXPLOSION_POOL:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -71,6 +75,12 @@ func _physics_process(delta: float) -> void:
 
 func _fire() -> void:
 	slots.consume_offensive()
+	if not _tinted:
+		_tinted = true
+		var c := ArtPipeline.body_color(player)
+		for m in _missiles:
+			m.set_look(c)
+		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
 
 	var dir: Vector3 = aim.aim_dir
 	# point-and-shoot (AIMING_SPEC §4/§6): the LOS-validated assist mark is the

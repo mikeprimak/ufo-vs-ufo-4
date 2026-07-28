@@ -16,6 +16,7 @@ extends Area3D
 ## wall, and hover/whisker/LOS probes (bodies-only rays) never see it.
 ## Owned/recycled by drone_swarm.gd — never freed at runtime.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const BEAM_TIME := 0.12       # s the laser flash lives
 
 var active := false
@@ -86,6 +87,11 @@ func activate(at: Vector3) -> void:
 	if _visual == null:
 		_build_visual()
 	global_position = at
+	# identity paint (2026-07-27): the drone already wears the owner's hull, so
+	# its laser wears the owner's colour too — a swarm reads as ONE saucer's
+	# damage no matter who it's chewing on
+	var c := ArtPipeline.body_color(owner_body)
+	_beam_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 	_shots_left = Tuning.drone_shot_budget
 	_muster_t = Tuning.drone_muster_s  # a beat at the hull before the hunt — the send-off reads
 	_laser_cd = randf_range(0.3, Tuning.drone_laser_interval)  # desync the volley

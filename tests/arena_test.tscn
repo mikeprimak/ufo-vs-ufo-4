@@ -1,12 +1,10 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://tests/arena_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://scenes/arena/sector51.tscn" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="4_cam"]
 [ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="5_rival"]
-[ext_resource type="PackedScene" path="res://scenes/ground/tank.tscn" id="6_tank"]
-[ext_resource type="PackedScene" path="res://scenes/ground/plane.tscn" id="7_plane"]
 [ext_resource type="PackedScene" path="res://scenes/ground/shotgunner.tscn" id="8_shotgunner"]
 [ext_resource type="Script" path="res://scripts/arena_bounds.gd" id="9_bounds"]
 
@@ -43,22 +41,6 @@ saucer_id = "harvester"
 [node name="Rival5" parent="Rivals" instance=ExtResource("5_rival")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 15, -100)
 saucer_id = "classic"
-
-[node name="Tanks" type="Node3D" parent="."]
-
-[node name="Tank1" parent="Tanks" instance=ExtResource("6_tank")]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 64, 0, 28)
-
-[node name="Tank2" parent="Tanks" instance=ExtResource("6_tank")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 128, 0, 8)
-
-[node name="Planes" type="Node3D" parent="."]
-
-[node name="Plane1" parent="Planes" instance=ExtResource("7_plane")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -92, 5.2, -30)
-
-[node name="Plane2" parent="Planes" instance=ExtResource("7_plane")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -92, 5.2, -50)
 
 [node name="Shotgunners" type="Node3D" parent="."]
 

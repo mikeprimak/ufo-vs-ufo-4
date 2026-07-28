@@ -15,5 +15,6 @@ func _ready() -> void:
 			"SOUTH jeeps (by spawn) = SNIPER (tap RB: zoom + 3-2-1 telegraph, ",
 			"tap again to cancel; obliterates on hold, fires-and-misses on break). ",
 			"Global drone cap %d — the third swarm grab yields a machine gun. " % Tuning.drone_cap,
-			"VAN ROW behind spawn, W->E: BOOST | MINE | CLOAK | CHAFF | DECOY | ",
-			"SHIELD — LB deploys whatever the label says.")
+			"VAN ROW behind spawn, W->E: BOOST | MINE | CLOAK | DECOY | SHIELD ",
+			"— LB deploys whatever the label says. (Chaff was cut 2026-07-27; ",
+			"BOOST is now sustained star mode, and the MINE hurts YOU too.)")

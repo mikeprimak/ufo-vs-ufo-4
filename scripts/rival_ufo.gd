@@ -57,6 +57,13 @@ var _stat_turn := 1.0
 var _stat_beam_radius := 1.0
 var _stat_beam_strength := 1.0
 var _base_shape: Shape3D = null     # unscaled collision disc — size re-applies from it
+var _identity := ArtPipeline.IDENTITY_COLORS[0]  # hull, beam AND every weapon (2026-07-27)
+# Crash tumble + death wipeout — mirror of the player's; see player_ufo.gd for
+# the reasoning (visual only and never around Y while alive; free on death).
+var _tumble_rot := Vector3.ZERO
+var _tumble_vel := Vector3.ZERO
+var _wreck_t := 0.0
+var _wreck_vel := Vector3.ZERO
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -76,14 +83,19 @@ var _base_shape: Shape3D = null     # unscaled collision disc — size re-applie
 func _ready() -> void:
 	_health.died.connect(_on_died)
 	_health.regenerated.connect(_on_regenerated)
+	_health.defer_burst = true   # explode at the END of the wipeout (2026-07-27)
 	_goal = global_position
 	_ram_cd = Tuning.rival_ram_interval * randf_range(0.5, 1.0)  # desync multiple rivals
 	apply_profile(saucer_id if saucer_id != "" else "classic")
 	# 6.1: hero-object treatment (banded + outline) + identity strips — the
 	# combatant index keys the color, so five rivals get five different noses
 	ArtPipeline.toonify(self, true)
-	ArtPipeline.apply_identity(_visual,
-			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
+	ArtPipeline.apply_identity(_visual, _identity)
+
+
+## This rival's one colour — hull, beam and every weapon it fires (2026-07-27).
+func identity_color() -> Color:
+	return _identity
 
 
 ## Saucer roster (Phase 5, mirror of the player's): stats only — the AI's
@@ -108,9 +120,9 @@ func apply_profile(id: String) -> void:
 	# Looks (mirror of the player's): the profile's own hull, then the 6.1
 	# treatment re-applied over the fresh meshes. Geometry only, no stats.
 	SaucerHulls.build(_visual, id)
+	_identity = ArtPipeline.color_for_combatant(self)
 	ArtPipeline.toonify(_visual, true)
-	ArtPipeline.apply_identity(_visual,
-			ArtPipeline.identity_color(maxi(GameState.combatants().find(self), 0)))
+	ArtPipeline.apply_identity(_visual, _identity)
 
 
 ## Beam stats (Phase 5): shared beam + drawn-up objects read the owner's
@@ -130,9 +142,10 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	# break-off cooldown) — you can't snipe a disengaged rival for free
 	_fight_t = 0.0
 	_reengage_cd = 0.0
+	_kick_tumble(damage * Tuning.tumble_hit_kick)  # damage ROCKS the hull (2026-07-27)
 	_health.take_hit(damage, attacker)
 	# banked defensive judgement (3.6, widened at 4.4): getting hurt while it
-	# matters = pop whatever's in the slot — shield/cloak/chaff/decoy all make
+	# matters = pop whatever's in the slot — shield/cloak/decoy all make
 	# sense as a flinch response (boost and mine wait for the FLEE read)
 	if not _health.wrecked and _health.health <= Tuning.rival_shield_health \
 			and _slots.defensive_id != "" \
@@ -182,8 +195,8 @@ func is_swipe_diving() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if _health.wrecked:
-		velocity = Vector3.ZERO
 		_gun.set_target(null)
+		_process_wreck(delta)
 		return
 
 	if not hold_position:
@@ -206,7 +219,7 @@ func _physics_process(delta: float) -> void:
 	if _sniper and _sniper.is_charging():
 		max_speed *= Tuning.sniper_charge_speed_scale  # committed to the 3-2-1, same cost as the player
 	if _boost and _boost.is_boosting():
-		max_speed *= Tuning.boost_speed_mult  # popped its mushroom (4.4)
+		max_speed *= Tuning.boost_speed_mult  # star mode (4.4, reworked 2026-07-27)
 	var to_goal := _goal - global_position
 	to_goal.y = 0.0
 	var dist := to_goal.length()
@@ -214,7 +227,11 @@ func _physics_process(delta: float) -> void:
 	if dist > ARRIVE_RADIUS:
 		desired = to_goal / dist * max_speed * clampf(dist / SLOW_RADIUS, 0.2, 1.0)
 	desired = _avoid(desired)  # nav fix (3.6): whiskers bend intent around walls
-	_flat = _flat.move_toward(desired, Tuning.rival_accel * _stat_accel * delta)
+	# star mode lifts the rival's handling too — the item behaves the same in
+	# anyone's hands, which is what makes it worth stealing a van for
+	var boost_accel: float = _boost.accel_mult() if _boost else 1.0
+	_flat = _flat.move_toward(desired,
+			Tuning.rival_accel * _stat_accel * boost_accel * delta)
 
 	# hover: hold height above terrain, same probe as the player
 	_swipe_dive_t = maxf(_swipe_dive_t - delta, 0.0)
@@ -238,6 +255,7 @@ func _physics_process(delta: float) -> void:
 		return  # slammed to death this frame
 
 	_apply_facing(delta)
+	_settle_tumble(delta)  # rock from the last knock, easing back to level
 
 
 ## Brain tick — cheap and infrequent (5 Hz). Imperfection is the design:
@@ -378,7 +396,6 @@ func _deploy_defensive() -> void:
 		"boost": node = _boost
 		"mine": node = get_node_or_null("MineItem")
 		"cloak": node = _cloak
-		"chaff": node = get_node_or_null("ChaffItem")
 		"decoy": node = get_node_or_null("DecoyItem")
 	if node:
 		node.activate()
@@ -556,8 +573,9 @@ func _apply_facing(delta: float) -> void:
 	if face_dir.length() < 0.01:
 		return
 	var target_yaw := atan2(-face_dir.x, -face_dir.z)  # facing is -Z
+	var boost_turn: float = _boost.turn_mult() if _boost else 1.0
 	rotation.y = rotate_toward(rotation.y, target_yaw,
-			deg_to_rad(Tuning.rival_turn_deg * _stat_turn) * delta)
+			deg_to_rad(Tuning.rival_turn_deg * _stat_turn * boost_turn) * delta)
 
 
 ## Contacts (1.7 rules, mirrored from the player): saucer hit at speed = ram
@@ -570,6 +588,8 @@ func _handle_contacts(speed: float) -> void:
 			_try_ram(other, col.get_normal(), speed)
 		elif _ram_window > 0.0 and absf(col.get_normal().y) < 0.5:
 			_ram_window = 0.0
+			# slammed into a wall — the hardest knock in the game (2026-07-27)
+			_kick_tumble(Tuning.ram_wall_damage * Tuning.tumble_wall_kick)
 			take_hit(Tuning.ram_wall_damage)
 			return
 
@@ -592,6 +612,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	if dir.length() < 0.01:
 		return
 	dir = dir.normalized()
+	_kick_tumble(frac * Tuning.tumble_ram_kick)
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
 		# boosted contact hits like a weapon (4.4, §3.2) — same as the player
@@ -601,13 +622,79 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 
 
+## Death wipeout — the mirror of the player's (2026-07-27): pop, flip, fall,
+## bounce, THEN explode. Rivals get the same treatment on purpose; watching one
+## you just killed cartwheel into a mesa is most of the payoff.
 func _on_died() -> void:
 	_knockback = Vector3.ZERO
 	_ram_window = 0.0
 	_ram_left = 0.0
 	_swipe_dive_t = 0.0
-	_visual.visible = false
 	_shape.set_deferred("disabled", true)
+	_wreck_t = Tuning.wreck_tumble_s
+	_wreck_vel = Vector3(_flat.x, 0.0, _flat.z) * 0.7 \
+			+ Vector3.UP * Tuning.wreck_launch_up
+	_tumble_vel = Vector3(_death_spin(), _death_spin(), _death_spin())
+	_visual.visible = true
+
+
+func _death_spin() -> float:
+	var rate := deg_to_rad(randf_range(
+			Tuning.wreck_spin_min_deg, Tuning.wreck_spin_max_deg))
+	return rate if randf() < 0.5 else -rate
+
+
+func _process_wreck(delta: float) -> void:
+	velocity = Vector3.ZERO
+	if _wreck_t <= 0.0:
+		return
+	_wreck_t = maxf(_wreck_t - delta, 0.0)
+	_wreck_vel.y -= Tuning.wreck_gravity * delta
+	var drag := exp(-Tuning.wreck_drag * delta)
+	_wreck_vel.x *= drag
+	_wreck_vel.z *= drag
+	global_position += _wreck_vel * delta
+	var ground_y := _probe_ground_y()
+	if not is_nan(ground_y) and global_position.y < ground_y + 0.6:
+		global_position.y = ground_y + 0.6
+		if _wreck_vel.y < 0.0:
+			_wreck_vel.y = -_wreck_vel.y * Tuning.wreck_bounce
+			_wreck_vel.x *= 0.6
+			_wreck_vel.z *= 0.6
+			_tumble_vel *= 1.2
+	_tumble_rot += _tumble_vel * delta
+	_visual.rotation = _tumble_rot
+	_health.move_wreck_fx(global_position)
+	if _wreck_t <= 0.0:
+		_health.explode()
+		_visual.visible = false
+		_reset_tumble()
+
+
+## Living knock-about: pitch/roll only, damped back to level in _apply_facing.
+func _kick_tumble(strength: float) -> void:
+	if strength <= 0.0:
+		return
+	var a := randf() * TAU
+	_tumble_vel.x += cos(a) * strength
+	_tumble_vel.z += sin(a) * strength
+
+
+func _settle_tumble(delta: float) -> void:
+	_tumble_vel -= _tumble_rot * Tuning.tumble_spring * delta
+	_tumble_vel *= exp(-Tuning.tumble_damp * delta)
+	_tumble_rot += _tumble_vel * delta
+	var cap := deg_to_rad(Tuning.tumble_max_deg)
+	_tumble_rot.x = clampf(_tumble_rot.x, -cap, cap)
+	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
+	_visual.rotation = Vector3(_tumble_rot.x, 0.0, _tumble_rot.z)
+
+
+func _reset_tumble() -> void:
+	_tumble_rot = Vector3.ZERO
+	_tumble_vel = Vector3.ZERO
+	_wreck_vel = Vector3.ZERO
+	_visual.rotation = Vector3.ZERO
 
 
 func _on_regenerated() -> void:
@@ -618,6 +705,8 @@ func _on_regenerated() -> void:
 		global_position = point
 		_flat = Vector3.ZERO
 		_goal = point
+	_wreck_t = 0.0
+	_reset_tumble()
 	_visual.visible = true
 	_shape.set_deferred("disabled", false)
 	_state = State.HUNT  # fresh saucer, fresh priorities

@@ -9,6 +9,7 @@ extends Node3D
 ## event, not a state.
 ## Abductables opt in via the "abductable" group (most of the world is NOT).
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
 const RAY_DOWN := 120.0       # ground probe for beam length (same span as the player's)
 const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of the capture radius
@@ -36,9 +37,12 @@ func _ready() -> void:
 	_cone_mat = StandardMaterial3D.new()
 	_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# reserved combat color (ART_DIRECTION_SPEC §4.5): the beam owns acid
-	# #4DFFC3 — this hue appears NOWHERE else in the world
-	_cone_mat.albedo_color = Color(0.302, 1.0, 0.765, 0.0)
+	# 2026-07-27 USER RULING (supersedes ART_DIRECTION_SPEC §4.5's reserved acid
+	# #4DFFC3): the beam is the OWNER'S identity colour, like everything else a
+	# saucer emits — so a beam lit up across the map names its owner, which is
+	# exactly what the swipe wants you to know before you dive for it. The tint
+	# is set below, after GameState.register — that call is what fixes the index.
+	_cone_mat.albedo_color = Color(1, 1, 1, 0.0)
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = CONE_TOP_FRAC
 	mesh.bottom_radius = 1.0
@@ -51,6 +55,8 @@ func _ready() -> void:
 	add_child(_cone)
 	get_node("../Health").died.connect(_on_died)
 	GameState.register(player)  # show every saucer on the scoreboard from t=0
+	var c := ArtPipeline.color_for_combatant(player)
+	_cone_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 
 
 func _physics_process(delta: float) -> void:

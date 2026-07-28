@@ -6,6 +6,7 @@ extends Node
 ## — slower than the player's trigger so a loaded rival is dangerous, not a
 ## turret). Silent — audio waits for Phase 6.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const MISSILE_SCENE := preload("res://scenes/weapons/missile.tscn")
 const POOL_SIZE := 3
 const EXPLOSION_POOL := 2
@@ -13,6 +14,8 @@ const MUZZLE_OFFSET := 2.5
 
 var _missiles: Array[Node3D] = []
 var _explosions: Array[CPUParticles3D] = []
+var _burst_mat: StandardMaterial3D
+var _tinted := false
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
@@ -29,10 +32,10 @@ func _ready() -> void:
 
 	var burst_mesh := BoxMesh.new()
 	burst_mesh.size = Vector3(0.35, 0.35, 0.35)
-	var burst_mat := StandardMaterial3D.new()
-	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	burst_mat.albedo_color = Color(1.0, 0.6, 0.2)
-	burst_mesh.material = burst_mat
+	_burst_mat = StandardMaterial3D.new()
+	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_burst_mat.albedo_color = Color(1.0, 0.6, 0.2)
+	burst_mesh.material = _burst_mat
 	for i in EXPLOSION_POOL:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -55,6 +58,12 @@ func try_fire(target: Node3D) -> void:
 	if not _slots.offensive_is("missile") or not is_instance_valid(target):
 		return
 	_slots.consume_offensive()
+	if not _tinted:
+		_tinted = true      # identity paint on first shot (2026-07-27)
+		var c := ArtPipeline.body_color(body)
+		for m in _missiles:
+			m.set_look(c)
+		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
 	var dir := (target.global_position - body.global_position).normalized()
 	var missile := _next_missile()
 	missile.activate(body.global_position + dir * MUZZLE_OFFSET, dir, target, body)

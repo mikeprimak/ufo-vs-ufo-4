@@ -45,12 +45,15 @@ const DISTRICT_MIL := {
 	"dry_wash": ["machine_gun", "missile", "radial", "drone_swarm"],
 	"facility": ["machine_gun", "missile", "radial", "drone_swarm", "sniper"],
 }
+## (Chaff was CUT from the game 2026-07-27 — user call. Its slots in these
+## cycles went to the neighbouring items, so every district keeps the same
+## count and the abundance ruling is untouched.)
 const DISTRICT_CIV := {
-	"crater": ["shield", "cloak", "decoy", "chaff", "boost"],
-	"test_range": ["chaff", "shield", "decoy", "boost"],
+	"crater": ["shield", "cloak", "decoy", "boost"],
+	"test_range": ["shield", "decoy", "boost"],
 	"mesa_maze": ["cloak", "mine", "decoy", "shield"],
-	"dry_wash": ["boost", "mine", "chaff", "decoy"],
-	"facility": ["shield", "boost", "mine", "cloak", "chaff", "decoy"],
+	"dry_wash": ["boost", "mine", "decoy"],
+	"facility": ["shield", "boost", "mine", "cloak", "decoy"],
 }
 
 # ---- Terrain field (north = -Z; all in world units) ----

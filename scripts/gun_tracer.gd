@@ -1,7 +1,14 @@
 extends Node3D
-## One pooled machine-gun tracer (LIFTED verbatim). Moves along its line and
-## segment-raycasts each physics step so fast shots can't tunnel through thin
-## targets. Owned/recycled by machine_gun.gd — never freed at runtime.
+## One pooled machine-gun tracer (LIFTED, re-skinned 2026-07-27). Moves along
+## its line and segment-raycasts each physics step so fast shots can't tunnel
+## through thin targets. Owned/recycled by machine_gun.gd — never freed.
+##
+## THE LOOK (user call: "larger, thicker, longer laser beams"): two nested
+## unshaded boxes built in code — a hot near-white CORE inside an ADDITIVE
+## sheath in the SHOOTER'S identity colour, so a stream reads as a fat glowing
+## bolt and you can tell at a glance who is firing it. Two draw calls per live
+## tracer, no lights, no textures, no transparency sorting worth caring about
+## (PERFORMANCE.md). Sizes are Tuning dials, not constants — they're feel.
 
 signal hit(position: Vector3, collider: Object)
 
@@ -9,6 +16,43 @@ var _dir := Vector3.FORWARD
 var _traveled := 0.0
 var _excludes: Array[RID] = []
 var _shooter: CollisionObject3D = null  # a shield's revenge shot aims back here
+
+var _core: MeshInstance3D = null
+var _glow: MeshInstance3D = null
+
+
+## Identity paint (2026-07-27): called once per pooled tracer by the gun that
+## owns it, the first time that gun fires (the owner isn't registered with
+## GameState yet at _ready, so the colour can't be resolved any earlier).
+func set_look(color: Color) -> void:
+	if _core == null:
+		_core = _make_bolt(Tuning.gun_tracer_width, Tuning.gun_tracer_length, false)
+		_glow = _make_bolt(Tuning.gun_tracer_width * Tuning.gun_tracer_glow_scale,
+				Tuning.gun_tracer_length * 1.08, true)
+	# the core stays mostly white-hot so the bolt has a bright centre; the
+	# sheath carries the identity hue at full saturation
+	_bolt_color(_core, color.lerp(Color(1, 1, 1), 0.72))
+	_bolt_color(_glow, Color(color.r, color.g, color.b, 0.5))
+
+
+func _make_bolt(width: float, length: float, additive: bool) -> MeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if additive:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(width, width, length)
+	mesh.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _bolt_color(mi: MeshInstance3D, color: Color) -> void:
+	(mi.mesh.material as StandardMaterial3D).albedo_color = color
 
 
 func activate(from: Vector3, dir: Vector3, shooter: CollisionObject3D) -> void:

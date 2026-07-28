@@ -8,21 +8,29 @@ extends Node
 ## the DAMAGE (missile-class, so the bubble pops) but the shove still lands —
 ## the shockwave is mass, not a projectile. Silent until the audio phase.
 
-const RING_TIME := 0.5        # s the expanding ring lives
-const RING_ALPHA := 0.9       # starting opacity (additive — reads as a flash)
-const SHOCK_TIME := 0.3       # s the shock sphere lives — faster than the ring
-const SHOCK_FRAC := 0.6       # sphere expands to this fraction of the ring's reach
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const RING_TIME := 0.5        # s the leading wave lives
+## Starting opacity. Kept LOW on purpose (screenshot-tuned): a 16u-radius wave
+## covers most of the screen from a 9u chase camera, and additive blending
+## stacks where the two waves and the debris overlap — at 0.95 the blast
+## whited out the entire fight, which is the one moment you most need to see.
+const RING_ALPHA := 0.40
+const INNER_TIME := 0.66      # s the trailing wave lives — slower, gives the blast depth
+const INNER_FRAC := 0.68      # trailing wave's share of the leading wave's reach
+const TUBE := 0.19            # torus tube radius at unit scale (outer 1.0 - inner 0.62, halved)
 
 var _queued := false
 var _cooldown := 0.0
 var _ring_t := 0.0
-var _shock_t := 0.0
+var _inner_t := 0.0
+var _tinted := false
 
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
-var _shock: MeshInstance3D
-var _shock_mat: StandardMaterial3D
+var _inner: MeshInstance3D
+var _inner_mat: StandardMaterial3D
 var _burst: CPUParticles3D
+var _burst_mat: StandardMaterial3D
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
@@ -30,83 +38,98 @@ var _burst: CPUParticles3D
 
 func _ready() -> void:
 	# code-built blast FX (pool style, PERFORMANCE.md — unshaded meshes +
-	# ADDITIVE blend for the hot flash look, zero lights): a fat expanding
-	# torus ring, a shock SPHERE that races ahead of it and dies first, and a
-	# one-shot debris burst. All top_level — the blast stays where it happened.
-	_ring_mat = StandardMaterial3D.new()
-	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_ring_mat.albedo_color = Color(1.0, 0.6, 0.2, 0.0)
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.7
-	ring_mesh.outer_radius = 1.0
-	ring_mesh.material = _ring_mat
-	_ring = MeshInstance3D.new()
-	_ring.mesh = ring_mesh
-	_ring.top_level = true
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring.visible = false
-	add_child(_ring)
-
-	_shock_mat = StandardMaterial3D.new()
-	_shock_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shock_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_shock_mat.albedo_color = Color(1.0, 0.85, 0.5, 0.0)
-	var shock_mesh := SphereMesh.new()
-	shock_mesh.radius = 1.0
-	shock_mesh.height = 2.0
-	shock_mesh.material = _shock_mat
-	_shock = MeshInstance3D.new()
-	_shock.mesh = shock_mesh
-	_shock.top_level = true
-	_shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shock.visible = false
-	add_child(_shock)
+	# ADDITIVE blend for the hot flash look, zero lights).
+	#
+	# 2026-07-27 USER RETUNE — the blast is now PURELY HORIZONTAL. The shock
+	# SPHERE is deleted (it was the vertical half, and it read as a mushroom
+	# cloud on a weapon that only ever hits things beside you) and the debris is
+	# flattened into the ground plane. What replaces it is thickness: TWO fat
+	# torus waves, a fast leading edge and a slower trailing one, each with a
+	# real vertical bite (radial_ring_thickness), so the wave has depth without
+	# ever climbing. The shape now matches the hitbox — the damage was always a
+	# flat disc (out.y is zeroed below), the FX just didn't say so.
+	_ring_mat = _wave_material()
+	_ring = _make_wave(_ring_mat)
+	_inner_mat = _wave_material()
+	_inner = _make_wave(_inner_mat)
 
 	var burst_mesh := BoxMesh.new()
-	burst_mesh.size = Vector3(0.3, 0.3, 0.3)
-	var burst_mat := StandardMaterial3D.new()
-	burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	burst_mat.albedo_color = Color(1.0, 0.7, 0.25)
-	burst_mesh.material = burst_mat
+	burst_mesh.size = Vector3(0.42, 0.42, 0.42)
+	_burst_mat = StandardMaterial3D.new()
+	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_burst_mat.albedo_color = Color(1.0, 0.7, 0.25)
+	_burst_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	burst_mesh.material = _burst_mat
 	_burst = CPUParticles3D.new()
 	_burst.emitting = false
 	_burst.one_shot = true
 	_burst.explosiveness = 1.0
-	_burst.amount = 36
-	_burst.lifetime = 0.45
+	_burst.amount = 44
+	_burst.lifetime = 0.5
+	_burst.direction = Vector3(1.0, 0.0, 0.0)
 	_burst.spread = 180.0
-	_burst.initial_velocity_min = 18.0
-	_burst.initial_velocity_max = 40.0
+	_burst.flatness = 1.0     # THE no-vertical rule: debris is pinned to the X/Z plane
+	_burst.initial_velocity_min = 20.0
+	_burst.initial_velocity_max = 46.0
 	_burst.gravity = Vector3.ZERO
 	_burst.mesh = burst_mesh
 	_burst.top_level = true
 	add_child(_burst)
 
 
+func _wave_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.6, 0.2, 0.0)
+	return m
+
+
+## One wave: a FAT torus (a wide tube, not a hoop) laid flat. Scaling x/z grows
+## the ring AND its radial thickness together; scaling y alone sets how deep the
+## slab bites vertically — which is exactly the "thicker, wider, deeper" ask.
+func _make_wave(mat: StandardMaterial3D) -> MeshInstance3D:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.62
+	mesh.outer_radius = 1.0
+	mesh.rings = 24            # low-poly on purpose — it lives for half a second
+	mesh.ring_segments = 8
+	mesh.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
+
+
 func _process(delta: float) -> void:
 	if _ring_t > 0.0:
 		_ring_t = maxf(_ring_t - delta, 0.0)
-		# ease-out: the ring leaps to most of its reach instantly, then coasts —
-		# the snap is the punch
-		var x := 1.0 - _ring_t / RING_TIME
-		var grown := 1.0 - (1.0 - x) * (1.0 - x)
-		var r := maxf(Tuning.radial_radius * grown, 0.5)
-		_ring.scale = Vector3(r, 1.0, r)
-		_ring_mat.albedo_color.a = RING_ALPHA * (_ring_t / RING_TIME)
-		_ring.visible = _ring_t > 0.0
-	if _shock_t > 0.0:
-		_shock_t = maxf(_shock_t - delta, 0.0)
-		var x2 := 1.0 - _shock_t / SHOCK_TIME
-		var grown2 := 1.0 - (1.0 - x2) * (1.0 - x2)
-		var r2 := maxf(Tuning.radial_radius * SHOCK_FRAC * grown2, 0.5)
-		_shock.scale = Vector3(r2, r2, r2)
-		_shock_mat.albedo_color.a = 0.7 * (_shock_t / SHOCK_TIME)
-		_shock.visible = _shock_t > 0.0
+		_grow(_ring, _ring_mat, _ring_t, RING_TIME, 1.0, RING_ALPHA)
+	if _inner_t > 0.0:
+		_inner_t = maxf(_inner_t - delta, 0.0)
+		_grow(_inner, _inner_mat, _inner_t, INNER_TIME, INNER_FRAC, RING_ALPHA * 0.55)
 	if body.is_in_group("player") and Input.is_action_just_pressed("fire_gun"):
 		_queued = true
+
+
+## Ease-out: the wave leaps to most of its reach instantly, then coasts — the
+## snap is the punch. Vertical scale is FIXED (never grows), so the slab spreads
+## outward and never upward.
+func _grow(mesh: MeshInstance3D, mat: StandardMaterial3D, t: float, span: float,
+		frac: float, alpha: float) -> void:
+	var x := 1.0 - t / span
+	var grown := 1.0 - (1.0 - x) * (1.0 - x)
+	var reach: float = Tuning.radial_radius * Tuning.radial_ring_reach * frac
+	# subtract the tube's own radial half-width so the ring's OUTER edge lands on
+	# the reach, instead of its centreline overshooting past it
+	var r := maxf(reach * grown / (1.0 + TUBE), 0.5)
+	mesh.scale = Vector3(r, Tuning.radial_ring_thickness, r)
+	mat.albedo_color.a = alpha * (t / span)
+	mesh.visible = t > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -130,11 +153,20 @@ func _can_fire() -> bool:
 
 func _fire() -> void:
 	_slots.consume_offensive()
+	if not _tinted:
+		# identity paint (2026-07-27): the wave is the firer's colour, so a blast
+		# going off in a furball says WHO panicked
+		_tinted = true
+		var c := ArtPipeline.body_color(body)
+		_ring_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+		_inner_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+		var debris := c.lerp(Color(1, 1, 1), 0.4)
+		_burst_mat.albedo_color = Color(debris.r, debris.g, debris.b, 0.8)
 	_cooldown = Tuning.radial_cooldown
 	_ring.global_position = body.global_position
 	_ring_t = RING_TIME
-	_shock.global_position = body.global_position
-	_shock_t = SHOCK_TIME
+	_inner.global_position = body.global_position
+	_inner_t = INNER_TIME
 	_burst.global_position = body.global_position
 	_burst.restart()
 

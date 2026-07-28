@@ -5,7 +5,7 @@ extends Node
 ## objective (ECONOMY_V2 §14).
 ##
 ## - Score: kills. Only registered combatants (saucers with a beam) can score;
-##   record_kill ignores anything else, so tank/terrain deaths credit nobody.
+##   record_kill ignores anything else, so shotgunner/terrain deaths credit nobody.
 ## - End: the timer expires (TIME UP) — the one end condition. Most kills wins.
 ##
 ## Three phases, driven by two flags:
@@ -16,6 +16,11 @@ extends Node
 
 signal changed                              # score/timer moved — HUD repaints
 signal match_ended(winner: String, reason: String)
+## Every point of damage in the game passes through Health.take_hit, so this is
+## the ONE place hit feedback (2026-07-27) has to hang off: the victim's flash,
+## the attacker's hitmarker, and the floating enemy health tag all listen here
+## instead of each weapon learning about FX. `attacker` may be null (terrain).
+signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
 
 var match_time_left := 0.0
 var match_running := false
@@ -60,8 +65,8 @@ func register(saucer: Node) -> void:
 	changed.emit()
 
 
-## A registered combatant wrecked another saucer. Unregistered killers (tanks,
-## shotgunners, the arena itself) are ignored — no credit, by design.
+## A registered combatant wrecked another saucer. Unregistered killers
+## (shotgunners, the arena itself) are ignored — no credit, by design.
 func record_kill(killer: Node) -> void:
 	if match_over or not _scores.has(killer):
 		return

@@ -1,0 +1,152 @@
+extends Control
+## Attacker-side hit feedback (2026-07-27 user call — the reward moment, and
+## "enemy life indicator should appear over their UFO when you are dealing
+## damage to them"). Two things, both driven off GameState.damage_dealt:
+##
+## 1. HITMARKER — four ticks snap in around the crosshair the instant one of
+##    YOUR shots connects, and a KILL callout takes over when it finishes them.
+##    Confirmation belongs on the crosshair because that's where your eyes are
+##    while shooting; the victim's own flash (hit_feedback.gd) confirms it out
+##    in the world, and the two together are what make a hit read.
+##
+## 2. ENEMY HEALTH TAGS — a small bar floats over any saucer you have damaged
+##    recently (enemy_tag_s), then fades out. Deliberately NOT a permanent
+##    overhead bar on everyone: that would be a target UI, and AIMING_SPEC §4
+##    keeps the assist layer invisible. It appears BECAUSE you hurt them, so it
+##    reads as feedback on your own damage rather than as a targeting aid, and
+##    it disappears the moment you stop shooting them.
+##
+## Immediate-mode 2D like the rest of the HUD — no textures, no nodes per
+## enemy. World positions are unprojected through the active camera, so tags
+## hide behind the camera, out of range, and on cloaked/dead saucers.
+## Lives at AimSystem/UI/TargetHUD.
+
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+
+const TAG_W := 86.0
+const TAG_H := 9.0
+const TAG_LIFT := 3.4        # world units above the hull the tag floats
+const MARK_INNER := 9.0      # hitmarker tick span, inner...
+const MARK_OUTER := 19.0     # ...to outer
+const COL_HP_HI := Color("4dffc3")
+const COL_HP_MID := Color("ffc857")
+const COL_HP_LO := Color("ff3b3b")
+
+var _mark_t := 0.0
+var _kill_t := 0.0
+var _tags := {}              # victim Node -> seconds of tag life left
+var _drawn := false          # something was on the canvas last frame — needs one clearing repaint
+
+@onready var _aim: Node = get_node("../..")            # AimSystem
+@onready var _player: Node3D = get_node("../../..")    # the saucer we belong to
+@onready var _font: Font = ThemeDB.fallback_font
+
+
+func _ready() -> void:
+	GameState.damage_dealt.connect(_on_damage)
+
+
+func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> void:
+	if attacker != _player or victim == _player:
+		return
+	_mark_t = Tuning.hitmarker_s
+	if lethal:
+		_kill_t = Tuning.hitmarker_kill_s
+		_tags.erase(victim)   # nothing to report on a corpse
+	else:
+		_tags[victim] = Tuning.enemy_tag_s
+
+
+func _process(delta: float) -> void:
+	_mark_t = maxf(_mark_t - delta, 0.0)
+	_kill_t = maxf(_kill_t - delta, 0.0)
+	var stale: Array = []
+	for v in _tags:
+		_tags[v] -= delta
+		if _tags[v] <= 0.0 or not is_instance_valid(v):
+			stale.append(v)
+	for v in stale:
+		_tags.erase(v)
+	if _mark_t > 0.0 or _kill_t > 0.0 or not _tags.is_empty():
+		queue_redraw()
+	elif _drawn:
+		_drawn = false
+		queue_redraw()   # one last repaint to clear the canvas
+
+
+func _draw() -> void:
+	_drawn = _mark_t > 0.0 or _kill_t > 0.0 or not _tags.is_empty()
+	_draw_tags()
+	_draw_hitmarker()
+
+
+# ------------------------------------------------------------------ hitmarker
+
+func _draw_hitmarker() -> void:
+	if _mark_t <= 0.0 and _kill_t <= 0.0:
+		return
+	var c: Vector2 = _aim.reticle_pos
+	if _mark_t > 0.0:
+		# four diagonal ticks that snap OUT and fade — reads instantly at the
+		# centre of the screen without ever obscuring what you're shooting
+		var k := _mark_t / Tuning.hitmarker_s
+		var spread: float = MARK_INNER + (MARK_OUTER - MARK_INNER) * (1.0 - k)
+		var col := Color(1, 1, 1, 0.35 + 0.65 * k)
+		const DIAGONALS: Array[Vector2] = [
+			Vector2(0.7071, 0.7071), Vector2(0.7071, -0.7071),
+			Vector2(-0.7071, 0.7071), Vector2(-0.7071, -0.7071)]
+		for n in DIAGONALS:
+			draw_line(c + n * spread, c + n * (spread + 8.0), col, 2.5, true)
+	if _kill_t > 0.0:
+		var kk := _kill_t / Tuning.hitmarker_kill_s
+		var col2 := Color(1.0, 0.35, 0.3, minf(1.0, kk * 1.6))
+		var px := int(26 + 10 * (1.0 - kk))
+		var w := _font.get_string_size("KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		# well above the crosshair: the enemy health tag of whoever you just
+		# killed can still be on screen at that height (screenshot-tuned)
+		var at := c + Vector2(-w * 0.5, -62.0)
+		draw_string(_font, at + Vector2(2, 2), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+			Color(0, 0, 0, 0.7 * col2.a))
+		draw_string(_font, at, "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px, col2)
+
+
+# ----------------------------------------------------------- enemy health tags
+
+func _draw_tags() -> void:
+	if _tags.is_empty():
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for v in _tags:
+		var body := v as Node3D
+		if body == null or not is_instance_valid(body):
+			continue
+		if body.has_method("is_wrecked") and body.is_wrecked():
+			continue
+		if body.has_method("is_cloaked") and body.is_cloaked():
+			continue  # the cloak holds even against your own damage tag (4.4)
+		var health: Node = body.get_node_or_null("Health")
+		if health == null or health.max_health <= 0.0:
+			continue
+		var world: Vector3 = body.global_position + Vector3.UP * TAG_LIFT
+		if cam.is_position_behind(world):
+			continue
+		if cam.global_position.distance_to(world) > Tuning.enemy_tag_range:
+			continue
+		_draw_tag(cam.unproject_position(world),
+				clampf(health.health / health.max_health, 0.0, 1.0),
+				ArtPipeline.body_color(body),
+				clampf(_tags[v] / 0.6, 0.0, 1.0))   # fades over its last 0.6s
+
+
+func _draw_tag(at: Vector2, frac: float, identity: Color, alpha: float) -> void:
+	var r := Rect2(at.x - TAG_W * 0.5, at.y - TAG_H * 0.5, TAG_W, TAG_H)
+	var fill := COL_HP_LO if frac < 0.25 else (COL_HP_MID if frac < 0.55 else COL_HP_HI)
+	draw_rect(r.grow(2.0), Color(0.03, 0.03, 0.06, 0.72 * alpha))
+	if frac > 0.0:
+		draw_rect(Rect2(r.position, Vector2(r.size.x * frac, r.size.y)),
+			Color(fill.r, fill.g, fill.b, alpha))
+	# the border is the OWNER'S identity colour — the bar tells you how hurt
+	# they are, the frame tells you which of the six saucers it belongs to
+	draw_rect(r.grow(2.0), Color(identity.r, identity.g, identity.b, 0.9 * alpha), false, 2.0)

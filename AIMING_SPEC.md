@@ -55,6 +55,7 @@ Retain and repurpose where useful:
 
 ### Crosshair
 - Draw a **fixed crosshair at screen centre** (or at the saucer's forward vector projected forward). This is a visual indicator of facing only — it does not move independently.
+- **AMENDED 2026-07-26 (user playtest — height only).** Projecting the forward vector at the saucer's own altitude made the crosshair LIE over rolling terrain: §4b already bends elevation to the mark, so shots hit an enemy up a mesa, but the crosshair sat well below them and the shot read as impossible. **The crosshair's HEIGHT now tracks where the shot actually lands** (the assist mark, else what the aim line hits). **Its horizontal position remains pure facing** — the §7 rule holds on the only axis the player aims; elevation was never the player's axis to begin with. This is not a lock-on and not a target marker: nothing snaps, nothing is highlighted, and a target behind cover still gets no assist and no crosshair.
 
 ---
 

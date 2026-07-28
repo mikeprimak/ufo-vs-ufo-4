@@ -36,9 +36,9 @@ var cam_pitch_clamp_deg := 55.0          # never fully overhead (gimbal safety)
 var cam_fov := 75.0
 var cam_clip_margin := 0.4               # camera stops this far in front of blocking geometry
 var cam_clip_min_dist := 2.0             # never pulled closer to the saucer than this
-var cam_beam_zoom_out := 0.35            # +35% pullback while the beam is engaged, so the human
-var cam_beam_blend := 3.0                # under you comes into frame WITHOUT tilting the camera
-                                         # (zoom only keeps the player's aim/perspective steady — user call)
+var cam_beam_zoom_out := 0.0             # OFF (2026-07-27 user call): the beam pullback read as
+var cam_beam_blend := 3.0                # SPEEDING UP mid-abduction rather than framing the catch.
+                                         # Machinery kept — set this back to 0.35 to restore it.
 
 # ---- Rotation / aim (right stick rotates the saucer, facing IS the aim;
 # ---- HORIZONTAL ONLY — there is no vertical aim axis, AIMING_SPEC §3) ----
@@ -63,6 +63,11 @@ var bullet_magnet_angle_deg := 12.0      # ...hard-capped at this bend; elevatio
 var bullet_magnet_range := 300.0
 var hit_capture_radius := 0.9            # generous hitboxes: player tracers capture near-misses
                                          # within this pad, units (enemies keep honest ballistics)
+var assist_max_pitch_deg := 35.0         # a target steeper than this off the horizontal can't take
+                                         # the mark — stops ground clutter almost underneath you
+                                         # from stealing the assist off the saucer you're shooting
+var reticle_elevation_lerp := 14.0       # /s — how fast the crosshair's HEIGHT settles onto where
+                                         # the shot will actually land (x is always pure facing)
 var missile_point_and_shoot := true      # missiles home the assist mark at launch (weak + LOS-loses)
 
 # ---- Machine gun (LIFTED; since 3.3 a regular SLOT ITEM with real ammo) ----
@@ -70,6 +75,13 @@ var gun_damage := 2.0                    # low — reward sustained tracking
 var gun_fire_rate := 18.0                # shots/s
 var gun_spread_deg := 2.5                # per-shot random cone (half-angle)
 var gun_projectile_speed := 480.0        # visible tracers (user retune: was 220 — much faster/snappier)
+# Tracer LOOK (2026-07-27 user call: "larger, thicker, longer laser beams").
+# A hot white core inside an additive sheath in the SHOOTER'S identity colour —
+# two unshaded meshes per tracer, no lights, no textures (PERFORMANCE.md).
+var gun_tracer_length := 7.0             # units of visible beam (was a 2.2 dart)
+var gun_tracer_width := 0.30             # the hot core's thickness
+var gun_tracer_glow_scale := 2.8         # sheath thickness as a multiple of the core
+var gun_muzzle_flash_s := 0.05           # s the muzzle pop lives — one shared billboard per gun
 
 # ---- Homing missile (LIFTED) — a SLOT ITEM since 3.3 ----
 var missile_damage := 25.0
@@ -105,6 +117,11 @@ var radial_damage := 30.0                # per saucer caught — a missile-class
 var radial_knockback := 40.0             # outward shove, u/s — a STRONG push (user retune: was 26), the escape half of the weapon
 var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
 var item_radial_charges := 2             # per military-vehicle grant
+# FX shape (2026-07-27 user call): the VERTICAL half is gone — no shock sphere,
+# no spherical debris. What's left is a fat horizontal slab that spreads along
+# the ground plane: thicker band, wider reach, deeper vertical bite.
+var radial_ring_thickness := 6.0         # vertical scale of the ring tube — the "deeper" read
+var radial_ring_reach := 1.15            # ring grows to this fraction past the damage radius (it should over-run the hit)
 
 # ---- Drone swarm (4.2 — WEAPONS_SPEC §2.3: mini-copies of the OWNER's
 # ---- saucer that buzz around it chaotically, lase nearby enemies, and die
@@ -148,20 +165,25 @@ var item_sniper_rounds := 1              # one shot per grant — an execution, 
 
 # ---- Defensive set (4.4 — WEAPONS_SPEC §3: LB deploys, slot empties on
 # ---- deploy (§3.1), vans cycle the whole set. Shield built at 3.3) ----
-var item_boost_s := 3.0                  # speed boost duration — the mushroom (§3.2)
-var boost_speed_mult := 1.6              # of max speed while boosting
+# SPEED BOOST reworked 2026-07-27 (user call): NOT a mushroom any more — this
+# is Mario Kart STAR mode. A long, sustained lift to speed AND handling (accel
+# + turn, and turn is aim), and contact hurts for the whole run.
+var item_boost_s := 8.0                  # was 3.0 — you get to PLAY with it, not just escape once
+var boost_speed_mult := 1.35             # was 1.6 — lower peak, far longer (a sustained edge, not a launch)
+var boost_accel_mult := 1.7              # the handling half: you reach that speed and change it much faster
+var boost_turn_mult := 1.35              # turn IS aim (§3), so star mode out-aims as well as out-runs
 var boost_ram_damage := 30.0             # boosted CONTACT hits this hard (§3.2 — escape or ram, your choice; normal ram is 5)
 var mine_pool := 3                       # live mines per owner — a 4th deploy recycles the oldest
-var mine_arm_s := 1.0                    # dropped mine is inert this long (don't blow yourself up leaving)
-var mine_trigger_radius := 5.0           # enemy saucer inside this → detonation
-var mine_radius := 8.0                   # blast reach
+var mine_arm_s := 1.0                    # dropped mine is inert this long (leave before it wakes up — it does not care whose it is)
+var mine_trigger_radius := 9.0           # ANY saucer inside this → detonation (user retune: was 5, owner-immune)
+var mine_radius := 14.0                  # blast reach (was 8) — going near it hurts
 var mine_damage := 40.0
 var mine_knockback := 20.0
 var cloak_s := 10.0                      # §3.4 duration
 var cloak_fire_reveal_s := 0.4           # firing shows you at half-transparency this long per shot (§3.4)
-var cloak_self_ghost := 0.75             # transparency of your OWN cloaked hull — you must still see yourself
-var chaff_s := 6.0                       # §3.5: missiles lose lock near the user while this runs
-var chaff_radius := 15.0
+var cloak_self_alpha := 0.18             # PER-SURFACE opacity of your OWN cloaked hull. Low because a
+                                         # saucer is ~6 overlapping primitives and the alpha stacks —
+                                         # 0.18 per surface renders as a readable ghost (screenshot-tuned)
 var decoy_health := 60.0                 # §3.6: absorbs missiles/sniper fire, dies loudly
 var decoy_lifetime := 25.0               # then blinks quietly out (no fake death explosion)
 var decoy_speed_scale := 0.85            # patrols at rival speed — must read as a live saucer
@@ -225,26 +247,15 @@ var rival_food_health := 80.0            # below this, eating outranks arming on
 var rival_shield_health := 90.0          # hit while below this with a shield banked → pops it
 var rival_missile_interval := 3.0        # s between AI missile shots — dangerous, not a turret
 
-# ---- Ground forces (1.9 — below-you threats: don't score, threaten farming) ----
-var tank_health := 60.0                  # tough — rewards missiles (25) over gun chip
-var tank_range := 60.0
-var tank_fire_interval := 2.5
-var tank_shell_speed := 30.0             # slow enough to SEE coming and dodge
-var tank_shell_damage := 15.0
-var tank_turret_deg := 60.0              # °/s turret slew — orbiting it outruns the aim
-var tank_fire_cone_deg := 8.0            # turret must be this close to on-target to fire
+# ---- Ground forces (1.9 — below-you threats: don't score, threaten farming).
+# ---- TANKS and FIGHTER JETS were CUT 2026-07-27 (user call): the only ground
+# ---- threat left is the shotgunner, which is an abductable human first and a
+# ---- threat second. Nothing in the arena shoots you but other saucers. ----
 var shotgunner_pellets := 5              # one volley = a cone of pellets
 var shotgunner_pellet_damage := 2.0
 var shotgunner_spread_deg := 7.0
 var shotgunner_range := 18.0             # close-range threat — hovering low over them is the risk
 var shotgunner_fire_interval := 1.5
-var plane_health := 20.0                 # fragile — dies to a short burst or one missile
-var plane_speed := 24.0                  # faster than the player: track it, don't outrun it
-var plane_turn_deg := 70.0
-var plane_gun_range := 40.0
-var plane_fire_cone_deg := 15.0
-var plane_overshoot := 25.0              # strafing pass: flies this far past before banking back
-var plane_wake_range := 70.0             # parked until a saucer comes this close, then rises
 
 # ---- Boost camera sell (the heat-boost SYSTEM died at 3.3; these camera
 # ---- dials stay pre-wired for the Speed Boost defensive ITEM, 4.4) ----
@@ -265,6 +276,38 @@ var max_health := 150.0                  # was 100 — generous per §2: time to
 var crash_anim_time := 1.0               # explosion moment before the respawn countdown
 var weapon_hit_speed_penalty := 0.12     # decaying penalty SHAPE lifted; re-decide the
 var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 caveat)
+
+# ---- HIT FEEDBACK (2026-07-27 user call: "much more obvious when your shot
+# ---- connects — this is a reward moment"). Three layers, all cheap: the
+# ---- VICTIM flashes in the attacker's colour, the ATTACKER gets a hitmarker
+# ---- on the crosshair, and a health tag appears over anyone you're hurting.
+var hit_flash_s := 0.16                  # s the victim's hull flash lives
+var hit_flash_scale := 1.45               # flash shell size relative to the hull
+var hit_flash_kill_s := 0.5              # a KILLING blow flashes longer and harder
+var hitmarker_s := 0.22                  # s the crosshair hit tick lives
+var hitmarker_kill_s := 0.7              # s the KILL callout lives
+var damage_screen_flash_s := 0.3         # s of red screen wash when YOU take a hit
+var enemy_tag_s := 4.0                   # s an enemy's floating health bar stays up after you hurt it
+var enemy_tag_range := 220.0             # u — beyond this the tag is unreadable anyway, so it hides
+
+# ---- CRASH + WIPEOUT (2026-07-27 user call — the Twisted Metal beat: saucers
+# ---- should TUMBLE and FLIP on contact and when they die). VISUAL ONLY while
+# ---- alive: the tilt rides the Visual node, never the body's yaw, because
+# ---- facing IS the aim (AIMING_SPEC §3) and a rolling aim is unplayable.
+# ---- On DEATH the gloves come off: full 3-axis spin, ballistic fall, bounce.
+var tumble_ram_kick := 5.5               # rad/s of spin per unit of ram speed fraction
+var tumble_hit_kick := 0.055             # rad/s of spin per point of weapon damage
+var tumble_wall_kick := 0.09             # rad/s per point of crash damage — walls hit hardest
+var tumble_max_deg := 42.0               # hard cap on how far off level a LIVING saucer can be knocked
+var tumble_spring := 34.0                # /s² pull back to level — the righting reflex
+var tumble_damp := 4.0                   # /s decay of the spin itself
+var wreck_tumble_s := 1.2                # s of dead-saucer wipeout BEFORE the explosion (respawn_delay covers it)
+var wreck_spin_min_deg := 240.0          # °/s of death spin, per axis, low end...
+var wreck_spin_max_deg := 620.0          # ...and high end — rolled per axis, so no two wipeouts match
+var wreck_launch_up := 7.0               # u/s of pop the moment it dies — the flip needs air
+var wreck_gravity := 26.0                # u/s² pulling the wreck down
+var wreck_bounce := 0.4                  # fraction of vertical speed kept on a ground bounce
+var wreck_drag := 0.6                    # /s horizontal drag on the tumbling hull
 
 # ---- Saucer roster (PHASE 5 — PROJECT_BRIEF §4: five saucers, STATS ONLY,
 # ---- the Mario Kart model, no specials). Every entry is a MULTIPLIER on the
