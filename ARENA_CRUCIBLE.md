@@ -6,9 +6,12 @@
 > combat deck inside a containment wall, with lit gates, painted markings,
 > service hatches and a spectator bowl. Same rules, opposite premise.
 >
-> **Status: built, NOT playtested.** Optional and additive — nothing in Sector 51,
-> the roster, the weapons or the economy was touched to make it. Run it with
-> `tests/crucible_test.tscn`; the desert is still exactly where it was.
+> **Status (2026-07-27): built, flown, provisionally approved** — *"it's good
+> enough for today's testing purposes, we will refine later."* Not a design
+> verdict; the refinement list in §6 is still open. Optional and additive —
+> nothing in Sector 51, the roster, the weapons or the economy was touched to
+> make it. Run it with `tests/crucible_test.tscn`; the desert is still exactly
+> where it was. Committed `ee9fa5e`, deliberately **untagged** until refined.
 
 ---
 
@@ -134,10 +137,17 @@ stadium ring instead of growing into a mountain.
   terrain — this arena's builder owns the host environment instead of deferring
   to it.
 
-## 6. NOT DONE / OPEN
+## 6. NOT DONE / OPEN — the refine-later list
 
-- **No playtest.** Every number is a first guess: pit depth, lattice spacing,
-  gallery lane width, wall height, loot density.
+- **Flown once, not tuned.** Every number is still a first guess: pit depth,
+  lattice column spacing, gallery lane width, wall height, loot density. All of
+  them are constants at the top of `crucible_arena.gd` or single numbers in the
+  district builders — none of it is in Tuning, because none of it is gameplay.
+- **Arena lighting is cold blue `#9FD8FF`**, chosen before the 2026-07-27
+  one-identity-colour-per-combatant ruling. It now sits close to the player's
+  azure `#4DA6FF`. If a saucer's own lights ever get lost against a lit gate or
+  pylon cap, shift the arena accents to a neutral pale (drop the saturation in
+  `_mat_glow` / `_mat_glow_dim`) — the world should never wear a combatant's hue.
 - Rival AI has never flown it. Whisker avoidance was tuned against round mesas;
   long straight walls and 90° corners are a different problem — worth watching
   whether rivals slide along a blast wall.
