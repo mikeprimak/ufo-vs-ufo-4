@@ -2,7 +2,60 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT STATE (2026-07-27, sixteenth sitting) — THIRTEEN USER CALLS IN ONE BATCH: IDENTITY COLOUR, HIT FEEDBACK, WIPEOUTS, CUTS
+## ⚑ CURRENT STATE (2026-07-27, sixteenth sitting, close) — ✅ PLAYTEST-APPROVED ("i played it its good"). THE WHOLE UNTESTED BATCH IS CLEARED.
+
+**Mike played it and approved.** That verdict covers everything that had been stacking up unplayed since the twelfth sitting:
+
+| Step | Tag |
+|---|---|
+| 4.2 radial blast + drone swarm (+ 3 retunes) | `step-4.2-blast-drones` |
+| 4.3 sniper laser | `step-4.3-sniper` |
+| 4.4 defensive set | `step-4.4-defensive` |
+| 4.5 district distribution → **PHASE 4 COMPLETE** | `step-4.5-distribution` |
+| Phase 5 five-saucer roster → **PHASE 5 COMPLETE** | `step-5-roster` |
+| 6.1 toon pipeline | `step-6.1-toon` |
+| The bespoke-hull spike, the combat HUD, the aim crosshair fix, and the sixteenth sitting's thirteen-item user batch (`6bef618`) | `phase-4-5-6.1-approved` |
+
+**There is no untested backlog any more.** Every playtest checklist below this line has been answered; they are kept as history, not as to-dos.
+
+## → NEXT SESSION: **6.2 Synty POLYGON import** (ROADMAP Phase 6)
+
+Silhouettes only, materials rebuilt to the 6.1 toon pipeline (`ArtPipeline.toonify`). **First thing to ask Mike: where the Synty POLYGON packs are on disk** (Military / Western per the roadmap) — the step cannot start without them, and CLAUDE.md forbids pulling in external assets without flagging licence/low-spec first. After 6.2: 6.3 VFX, 6.4 audio.
+
+## ⚠ STILL OPEN (carried, NOT fixed — chase these when convenient)
+
+1. **`tests/arena_test.tscn` renders in DAYLIGHT.** The 6.1 entity half is correct (dark toon hulls, outlines, identity emissive) but the WORLD half never applies in the arena — blue sky, tan smooth-lit mesas, no banding. Visible in every screenshot this session. Start at `sector51_arena._build_night()` and its `has_env` / `get_parent()` guards, and at `ArtPipeline.toonify(self, false)`. **This is the biggest single visual win still on the table** — the whole night look is built and simply isn't reaching the arena.
+2. **Assist LOS is a single centre-to-centre ray**, so a hill lip in front of a lower target can cancel the assist. Unfixed by choice.
+3. **The decoy doesn't fool rival AI** (rivals scan registered combatants, not "targets").
+4. **Untracked `crucible_*` work in the tree** — `ARENA_CRUCIBLE.md`, `scenes/arena/crucible.tscn`, `scripts/crucible_arena.gd`, `tests/crucible_{test,probe}.*`. Appeared mid-session from another session; deliberately NOT committed. Its two dangling references to the deleted tank/plane scenes were removed so the scenes load. Ask Mike what it is before touching it.
+
+## What the sixteenth sitting shipped (all approved, `6bef618`)
+
+Thirteen user calls in one batch. The load-bearing one:
+
+### ONE COLOUR PER PLAYER, ON EVERYTHING THEY EMIT
+Your saucer's lights, your **tractor beam**, and **every weapon you fire** — machine gun, sniper, homing missile, radial blast, drone lasers, mines — are your identity colour (you are azure; rivals are yellow / violet / orange / silver / lime). Weapons no longer have colours of their own. **You can tell who is shooting at you from the shot alone.** This deliberately supersedes ART_DIRECTION_SPEC §4.5's reserved acid-green beam and magenta fire.
+
+- **Machine gun beams**: hot near-white core inside an additive sheath in your colour, 7u long (was a 2.2u dart), 2× thicker, plus a muzzle pop. Dials: `gun_tracer_length` / `gun_tracer_width` / `gun_tracer_glow_scale`.
+- **Radial blast is horizontal only.** Shock sphere deleted, debris pinned flat; two fat torus waves instead — fast leading edge, slower trailing one.
+- **Tanks and fighter jets CUT.** Shotgunners stay (abductables that bite back). Nothing shoots you but other saucers — which is what makes the colour ruling legible.
+- **Hit feedback, three layers, one signal** (`GameState.damage_dealt`, emitted from `Health.take_hit`): victim flashes in the ATTACKER'S colour · hitmarker + **KILL** callout on the crosshair · red screen wash when you're hit.
+- **Enemy health bar** over anyone you're damaging, fading ~4s after you stop.
+- **Mine: no owner immunity.** Trigger 5u → 9u, blast 8u → 14u.
+- **Chaff CUT.** Cover and the cloak beat missiles now.
+- **Cloak: your hull is a real semi-transparent ghost.** It never was — the old code drove `GeometryInstance3D.transparency`, a no-op in the Compatibility renderer this project ships. The rebuild also closed the 6.1 floating-outline bug.
+- **Speed boost is STAR MODE**: 8s (was 3) of ×1.35 speed **plus ×1.7 accel and ×1.35 turn**, with a halo ring tell.
+- **Big round timer** centre-top (red and throbbing under 30s) and **big kill count** top-right.
+- **CRASHES AND WIPEOUTS.** Hits and rams rock the hull (pitch/roll only — never yaw, facing is aim). Death is a **1.2s tumble that ends in the explosion**.
+- **Beam camera zoom-out OFF** (`cam_beam_zoom_out` 0.0 → 0.35 restores it).
+
+Verified before the playtest: throwaway harness (deleted) 36/36 · all 19 scenes headless exit 0, zero SCRIPT/engine ERROR · population probe PASS · eight rendered PNGs, which caught four things exit codes could not (blast whited out the screen, boost aura swallowed the saucer, cloak ghost was a solid blob, muzzle flash hazed the crosshair — all fixed and re-shot).
+
+---
+
+# ↓ HISTORY BELOW — all playtest-approved; kept for reasoning, not as to-dos
+
+## Previous (2026-07-27, sixteenth sitting, part 1) — THIRTEEN USER CALLS IN ONE BATCH: IDENTITY COLOUR, HIT FEEDBACK, WIPEOUTS, CUTS
 
 **Mike sent one long list of changes; all thirteen are built.** Nothing here has been played yet — **this ADDS to the untested batch (4.2 → 6.1 + hulls + HUD + aim fix), it does not clear it.** Not committed; suggested message at the bottom.
 
