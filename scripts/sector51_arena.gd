@@ -109,29 +109,47 @@ func _enter_tree() -> void:
 ## (gradient + haze band + stars + the oversized moon) and ONE directional
 ## light — the scene's existing sun is retargeted into the moon so the sky
 ## disc and the banding provably agree. No realtime shadows (PERFORMANCE.md).
+##
+## ⚑ IT SCANS ITSELF AS WELL AS THE HOST, and it OVERWRITES rather than skipping
+## (fixed 2026-07-29; brings this in line with kansas_arena/crucible_arena, which
+## already did it this way). sector51.tscn still ships the pre-6.1 daytime
+## `WorldEnvironment` (blue sky, tan horizon, fog) and a `Sun` as its OWN
+## children, and this only ever looked at get_parent() — so it found neither,
+## declared the scene environment-less, and added a SECOND WorldEnvironment plus
+## a second DirectionalLight next to them.
+##
+## Two WorldEnvironments in one viewport is undefined: the winner is whichever
+## one the engine last applied, which is load-order dependent and therefore not
+## the same every run. That is what "sometimes it loads into a black/wrong
+## screen and I have to try again" was — the arena was rolling a die between the
+## night sky it was built for and a leftover daytime one, and being lit by two
+## suns either way. There is exactly one of each now.
 func _build_night() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var has_env := false
+	var sky := Sky.new()
+	sky.sky_material = ArtPipeline.sky_material()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.10, 0.09, 0.16)  # faint violet for the accents
+	var we: WorldEnvironment = null
 	var moon: DirectionalLight3D = null
-	for n in host.get_children():
-		if n is WorldEnvironment:
-			has_env = true
+	# OWN children first: the ones that ship in sector51.tscn are the ones that
+	# would otherwise be duplicated. The host is scanned second so a test scene
+	# supplying its own light still wins nothing but gets used.
+	for n in get_children() + host.get_children():
+		if n is WorldEnvironment and we == null:
+			we = n
 		elif n is DirectionalLight3D and moon == null:
 			moon = n
-	if not has_env:
-		var sky := Sky.new()
-		sky.sky_material = ArtPipeline.sky_material()
-		var env := Environment.new()
-		env.background_mode = Environment.BG_SKY
-		env.sky = sky
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.10, 0.09, 0.16)  # faint violet for the accents
-		var we := WorldEnvironment.new()
+	if we == null:
+		we = WorldEnvironment.new()
 		we.name = "NightEnvironment"
-		we.environment = env
 		add_child(we)
+	we.environment = env    # never inherit whatever was already on it
 	if moon == null:
 		moon = DirectionalLight3D.new()
 		moon.name = "Moon"

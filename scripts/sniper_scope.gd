@@ -10,19 +10,31 @@ extends Control
 ##   · an enemy inside the aperture reads as TARGETED
 ##   · a CIRCULAR BAR around the reticle counting the 2 seconds down
 ##
-## THE APERTURE IS A TALL SLOT, NOT A CIRCLE (2026-07-28): the weapon now tests
-## bearing and elevation separately — tight horizontally, generous vertically,
-## because facing has no vertical axis to aim with (sniper_laser._best_in_reticle).
-## So the drawing has two parts: the small CIRCLE, which is the bearing test and
-## the thing your eye centres on, and two vertical RAILS marking how far up and
-## down the shot will reach. Everything between the rails is live; everything
-## outside them is blacked out, so nothing reachable is ever hidden and nothing
-## visible is ever unreachable.
+## ⚑ THE APERTURE IS A CIRCLE THAT RIDES UP AND DOWN (2026-07-29 user ruling:
+## "the sniper visual shows a large bar — do not show that; make the reticle
+## travel up/down vertically on the screen as you go left/right if there is a
+## target, like the machine gun reticle does").
 ##
-## None of it is decoration: the half-width comes from Tuning.sniper_hold_cone_deg
-## and the half-height from Tuning.weapon_elev_cone_deg, both through the camera's
-## live FOV — so the aperture visibly OPENS as the 0.2s zoom blends in, and
-## retuning either cone moves the weapon and the HUD together.
+## The tall SLOT it replaces (2026-07-28) was drawing the weapon's elevation
+## window as geometry — two rails 10° apart, which at scope FOV is most of the
+## screen's height, so the honest thing it was saying ("height is taken care of")
+## arrived as a bar across your view. Same information, better channel: the
+## circle now sits at the HEIGHT THE SHOT LANDS. If a rival above you is
+## reachable, the reticle is ON them; if nothing is marked it rides the terrain
+## the aim line runs into. Nothing has to be drawn to say "the shot reaches up
+## and down" — you watch it reach.
+##
+## This is not a new idea in this project: it is exactly the crosshair contract
+## from 2026-07-26 (aim_system.gd), where the machine gun's reticle X stayed pure
+## facing and only its HEIGHT followed the shot. AIMING_SPEC §7 holds either way —
+## the axis that moves is the one you never aimed with.
+##
+## The circle's radius is still Tuning.sniper_hold_cone_deg through the camera's
+## live FOV, so it visibly OPENS as the 0.2s zoom blends in and retuning the cone
+## moves the weapon and the HUD together. The weapon's separate elevation window
+## (Tuning.weapon_elev_cone_deg) is unchanged and no longer drawn: it is what
+## decides whether the reticle can reach a target, and the reticle reaching it is
+## the readout.
 ##
 ## This is the one place in the game with a target readout, and it is bounded to
 ## the scope: AIMING_SPEC §4's assist layer stays invisible everywhere else.
@@ -54,9 +66,30 @@ const TICK_MAX := 18.0
 @onready var player: CharacterBody3D = get_node("../../..")
 @onready var _sniper: Node = player.get_node_or_null("SniperLaser")
 
+var _ret_y := 0.0        # smoothed reticle HEIGHT in screen px
+var _has_y := false      # ...seeded on the first frame of each charge, never eased in from a stale one
 
-func _process(_delta: float) -> void:
+
+## The reticle height is tracked here rather than in _draw so it can EASE. A hard
+## jump between a rival's altitude and the valley floor behind them would read as
+## the scope twitching on its own — the same reason aim_system.gd smooths the
+## machine gun's crosshair, and it uses the same dial.
+func _process(delta: float) -> void:
 	queue_redraw()
+	var cam: Camera3D = aim.camera
+	if cam == null or _sniper == null or not _sniper.is_charging():
+		_has_y = false
+		return
+	var land: Vector3 = _sniper.aim_point()
+	if cam.is_position_behind(land):
+		_has_y = false
+		return
+	var want := cam.unproject_position(land).y
+	if not _has_y:
+		_ret_y = want
+		_has_y = true
+	else:
+		_ret_y = lerpf(_ret_y, want, 1.0 - exp(-Tuning.reticle_elevation_lerp * delta))
 
 
 func _draw() -> void:
@@ -68,7 +101,6 @@ func _draw() -> void:
 	var vp := get_viewport_rect().size
 	var centre := _scope_centre(cam, vp)
 	var radius := _cone_px(cam, vp, Tuning.sniper_hold_cone_deg)
-	var half_h: float = maxf(_cone_px(cam, vp, Tuning.weapon_elev_cone_deg), radius)
 	if radius < 4.0:
 		return
 
@@ -76,26 +108,16 @@ func _draw() -> void:
 	var hot: bool = target != null
 	var ink := TARGETED if hot else RETICLE
 
-	# 1. blackout everything outside the SLOT — four rects around the live
-	#    aperture. (It was one fat ring around a circle until the weapon grew its
-	#    vertical window; a circle would now be hiding targets the shot can reach.)
+	# 1. blackout everything outside the circle — ONE fat ring, back from the
+	#    four-rect slot (2026-07-29). The aperture is a circle again because the
+	#    elevation window is expressed by MOVING it, not by drawing it.
+	#    One fat ring whose INNER edge is the scope circle. Doubled reach vs the
+	#    pre-slot version, because the circle no longer sits near screen centre:
+	#    a reticle chasing a target's height can be most of a viewport away from
+	#    the middle, and the blackout has to still clear the far corner.
 	var dim := Color(0.0, 0.0, 0.02, Tuning.sniper_scope_dim)
-	var slot := Rect2(centre - Vector2(radius, half_h), Vector2(radius, half_h) * 2.0)
-	var far := vp.length()
-	draw_rect(Rect2(centre.x - far, centre.y - far, far - radius, far * 2.0), dim)
-	draw_rect(Rect2(centre.x + radius, centre.y - far, far, far * 2.0), dim)
-	draw_rect(Rect2(centre.x - radius, centre.y - far, radius * 2.0, far - half_h), dim)
-	draw_rect(Rect2(centre.x - radius, centre.y + half_h, radius * 2.0, far), dim)
-
-	# 1b. the rails: how far up and down this shot reaches. Faint, because the
-	#     circle is what you aim with — these only say "height is taken care of".
-	var rail := Color(ink.r, ink.g, ink.b, ink.a * 0.32)
-	for sx in [-1.0, 1.0]:
-		draw_line(Vector2(centre.x + sx * radius, slot.position.y),
-				Vector2(centre.x + sx * radius, slot.end.y), rail, 1.0, true)
-	for sy in [-1.0, 1.0]:
-		var y: float = centre.y + float(sy) * half_h
-		draw_line(Vector2(centre.x - radius, y), Vector2(centre.x + radius, y), rail, 1.0, true)
+	var cover := vp.length() * 2.0 + radius
+	draw_arc(centre, radius + cover * 0.5, 0.0, TAU, ARC_STEPS, dim, cover)
 
 	# 2. the circle itself, a hairline crosshair inside it, and the centre dot
 	draw_arc(centre, radius, 0.0, TAU, ARC_STEPS, ink, 2.0, true)
@@ -115,22 +137,27 @@ func _draw() -> void:
 
 	# 4. TARGETED: bracket whoever the shot is currently going to take
 	if hot:
-		_draw_target_mark(cam, target, centre, radius, slot)
+		_draw_target_mark(cam, target, centre, radius)
 
 
 ## Corner brackets on the victim plus a word, so "this one is going to be hit"
 ## is unmistakable at a glance. Clamped inside the circle — the mark belongs to
 ## the scope, so it never wanders out into the blackout.
-func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2, radius: float,
-		slot: Rect2) -> void:
+func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2,
+		radius: float) -> void:
 	if cam.is_position_behind(target.global_position):
 		return
 	if radius >= BRACKET_MIN_RADIUS:
 		var bracket: float = clampf(radius * BRACKET_FRAC, BRACKET_MIN, BRACKET_MAX)
 		var p := cam.unproject_position(target.global_position)
-		# the mark belongs to the scope — it never wanders out into the blackout
-		p.x = clampf(p.x, slot.position.x + bracket, slot.end.x - bracket)
-		p.y = clampf(p.y, slot.position.y + bracket, slot.end.y - bracket)
+		# the mark belongs to the scope — it never wanders out into the blackout.
+		# Clamped into the CIRCLE now (2026-07-29): with the reticle riding to the
+		# shot's height the target is normally inside it anyway, and this only
+		# catches the frame or two where the ease is still catching up.
+		var reach: float = maxf(radius - bracket, 0.0)
+		var off := p - centre
+		if off.length() > reach:
+			p = centre + off.normalized() * reach
 		var arm: float = bracket * 0.42
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
@@ -145,19 +172,24 @@ func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2, radius: f
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TARGETED)
 
 
-## Where the cone's axis lands on screen. The weapon aims along the flat facing,
-## so the scope centres on that line's far end — which converges on the middle
-## of the screen exactly as the zoom camera settles onto the aim line (§2.5).
+## Where the reticle sits. TWO DIFFERENT SOURCES, on purpose (2026-07-29):
+##   X — the flat facing line's far end, projected back. That is the bearing, it
+##       is the whole skill test, and AIMING_SPEC §7 says it never moves on its
+##       own. It converges on screen centre as the zoom settles onto the aim
+##       line (§2.5), which is why it looks centred once the blend finishes.
+##   Y — the smoothed height of wherever the shot actually LANDS (_process).
+##       Elevation is automatic (AIMING_SPEC §4), so this axis is a readout, not
+##       a control: it is telling you what the weapon is already doing for you.
 func _scope_centre(cam: Camera3D, vp: Vector2) -> Vector2:
 	var axis: Vector3 = player.global_position + aim.aim_dir * Tuning.sniper_range
-	if cam.is_position_behind(axis):
-		return vp * 0.5
-	return cam.unproject_position(axis)
+	var x: float = vp.x * 0.5 if cam.is_position_behind(axis) \
+			else cam.unproject_position(axis).x
+	return Vector2(x, _ret_y if _has_y else vp.y * 0.5)
 
 
 ## Cone half-angle → pixels, through the camera's CURRENT (mid-blend) FOV.
 ## Godot's Camera3D.fov is vertical under the default KEEP_HEIGHT, so the
-## viewport's half-HEIGHT is the reference span for both axes.
+## viewport's half-HEIGHT is the reference span.
 func _cone_px(cam: Camera3D, vp: Vector2, deg: float) -> float:
 	var half_fov := deg_to_rad(cam.fov) * 0.5
 	if half_fov < 0.001:

@@ -11,8 +11,11 @@ extends Control
 ##
 ## Keyboard, mouse and gamepad all work: the buttons are a VBox, so Godot wires
 ## up/down focus for free, and START has focus from the first frame. The pad is
-## backstopped by scripts/menu_nav.gd (2026-07-28 user ask) — left stick as well
-## as D-pad, and any nav press re-grabs focus if a stray mouse click dropped it.
+## backstopped by scripts/menu_nav.gd — left stick as well as D-pad, ANY non-D-pad
+## button selects (2026-07-29), and any nav press re-grabs focus if a stray mouse
+## click dropped it.
+##
+## STARTING IS NOT INSTANT AND MUST NOT LOOK BROKEN (2026-07-29): see _start_game.
 
 const MenuNav := preload("res://scripts/menu_nav.gd")
 
@@ -25,6 +28,9 @@ const ACCENT := Color(0.30, 0.78, 1.0)      # the player's azure identity colour
 const HULL := Color(0.102, 0.102, 0.141)    # §4.6 saucer value
 
 var _stars: Array[Vector3] = []   # x, y as 0-1 of the viewport, z = radius
+var _box: VBoxContainer           # the two buttons — swapped for LOADING on start
+var _loading: Label
+var _starting := false            # one start per menu, whatever pressed it
 
 
 func _ready() -> void:
@@ -62,22 +68,36 @@ func _build() -> void:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tag)
 
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.offset_left = -150.0
-	box.offset_right = 150.0
-	box.offset_top = -30.0
-	box.offset_bottom = 110.0
-	box.add_theme_constant_override("separation", 16)
-	add_child(box)
+	_box = VBoxContainer.new()
+	_box.set_anchors_preset(Control.PRESET_CENTER)
+	_box.offset_left = -150.0
+	_box.offset_right = 150.0
+	_box.offset_top = -30.0
+	_box.offset_bottom = 110.0
+	_box.add_theme_constant_override("separation", 16)
+	add_child(_box)
 
 	var start := _button("START GAME")
-	start.pressed.connect(GameState.start_game)
-	box.add_child(start)
+	start.pressed.connect(_start_game)
+	_box.add_child(start)
 	var quit := _button("QUIT")
 	quit.pressed.connect(_quit)
-	box.add_child(quit)
+	_box.add_child(quit)
 	start.grab_focus()
+
+	_loading = Label.new()
+	_loading.text = "ENTERING  THE  ARENA…"
+	_loading.add_theme_font_size_override("font_size", 26)
+	_loading.add_theme_color_override("font_color", ACCENT)
+	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading.set_anchors_preset(Control.PRESET_CENTER)
+	_loading.offset_left = -300.0
+	_loading.offset_right = 300.0
+	_loading.offset_top = -10.0
+	_loading.offset_bottom = 30.0
+	_loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading.visible = false
+	add_child(_loading)
 
 	var nav := MenuNav.new()
 	nav.name = "MenuNav"
@@ -125,6 +145,27 @@ func _plate(bg: Color, edge_a: float) -> StyleBoxFlat:
 	s.content_margin_top = 10.0
 	s.content_margin_bottom = 10.0
 	return s
+
+
+## START GAME, with a frame in between (2026-07-29). Building Sector 51 blocks
+## the main thread for a third of a second here and longer on the low-spec
+## target, and the menu used to change scene in the same breath as the press —
+## so the last thing on screen was a menu that had stopped responding, and the
+## reasonable thing to do about that is press the button again. The label goes up
+## and gets a rendered frame of its own BEFORE the load starts, so the freeze
+## reads as "loading" instead of as "nothing happened".
+##
+## `_starting` is the other half: whatever you pressed it with — mouse, ENTER,
+## any pad button — this menu starts exactly one game.
+func _start_game() -> void:
+	if _starting:
+		return
+	_starting = true
+	_box.visible = false
+	_loading.visible = true
+	await get_tree().process_frame   # let the label actually reach the screen
+	await get_tree().process_frame
+	GameState.start_game()
 
 
 func _quit() -> void:

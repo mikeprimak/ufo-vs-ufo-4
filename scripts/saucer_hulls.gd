@@ -71,7 +71,10 @@ static func build(visual: Node3D, id: String) -> void:
 static func _classic(v: Node3D, lights: Node3D) -> void:
 	_part(v, "Disc", _cylinder(0.9, 1.4, 0.5, 16), Vector3.ZERO)
 	_part(v, "Skirt", _cylinder(1.35, 0.5, 0.4, 16), Vector3(0, -0.42, 0))
-	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0))
+	# the Dome is the canopy you can see (the Canopy proper sits inside it), so in
+	# the blue world it is the GLASS — 2026-07-29, "the dome green glass". Night
+	# keeps painting it as hull, which is why this is a tag and not a material.
+	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, null, PART_GLASS)
 	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.22), Vector3.ZERO, _glass())
 	_part(v, "Nose", _box(Vector3(0.25, 0.15, 0.7)), Vector3(0, 0.1, -1.2), Vector3.ZERO, _accent())
 	_ring_lights(lights, 4, 1.15, 0.12, 0.12)
@@ -152,14 +155,42 @@ static func _wing_lights(lights: Node3D, x: float, y: float, size: float, z: flo
 	_part(lights, "LightR", _sphere(size, 8), Vector3(x, y, z), Vector3.ZERO, _accent())
 
 
+## What KIND of part this is, stamped on the MeshInstance as metadata. Rule 2
+## above says the material tells you — and it did, until the blue world wanted
+## three classes instead of two (2026-07-29 user ruling: "the body should look
+## like green metal, the dome green glass, the lights green lights"). Hull and
+## accent were separable by `emission_enabled`; GLASS is emissive too, so it was
+## indistinguishable from a rim light by inspection. The tag says it outright.
+## Node.duplicate() copies metadata, so a drone built from a duplicated hull
+## (drone.gd) inherits the right classes for free.
+const PART_HULL := "hull"
+const PART_GLASS := "glass"
+const PART_LIGHT := "light"
+
+
 static func _part(parent: Node, name: String, mesh: Mesh, pos: Vector3,
-		rot_deg := Vector3.ZERO, mat: Material = null) -> MeshInstance3D:
+		rot_deg := Vector3.ZERO, mat: Material = null,
+		kind_override := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
 	mi.mesh = mesh
 	mi.position = pos
 	mi.rotation = Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z))
-	mi.set_surface_override_material(0, mat if mat != null else _hull())
+	var use: Material = mat if mat != null else _hull()
+	mi.set_surface_override_material(0, use)
+	var kind := PART_HULL
+	if use == _glass_mat:
+		kind = PART_GLASS
+	elif use == _accent_mat:
+		kind = PART_LIGHT
+	# `kind_override` classifies a part WITHOUT changing the material it ships
+	# with — which is the only way to give the blue world a glass dome while
+	# leaving the night look byte-identical (night ignores the tag entirely and
+	# paints from the material, so a dome that is night-hull and blue-glass has
+	# to say so out of band). See the classic hull's Dome.
+	if kind_override != "":
+		kind = kind_override
+	mi.set_meta("part_class", kind)
 	parent.add_child(mi)
 	return mi
 

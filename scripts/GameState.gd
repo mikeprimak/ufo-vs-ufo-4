@@ -14,6 +14,8 @@ extends Node
 ##   in match  (running=true):  timer ticks, end can fire.
 ##   over      (over=true):     frozen — scores locked, results showing.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+
 signal changed                              # score/timer moved — HUD repaints
 signal match_ended(winner: String, reason: String)
 ## Every point of damage in the game passes through Health.take_hit, so this is
@@ -81,9 +83,16 @@ func go_to_menu() -> void:
 
 ## Unfreeze, give the mouse back, and forget the match. Safe to call from a
 ## paused results screen — that is its main caller.
+##
+## It also drops ArtPipeline's material caches, for the same reason it wipes the
+## scoreboard: those are statics that outlive the scene, and every entry in them
+## belongs to a world that is about to be freed. Holding them across a transition
+## is what made a second-loaded arena able to render with the wrong (usually far
+## darker) materials — see the cache header in art_pipeline.gd.
 func _leave_match() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ArtPipeline.clear_caches()
 	reset()
 
 

@@ -98,6 +98,12 @@ func identity_color() -> Color:
 	return _identity
 
 
+## Re-apply the palette's paint (mirror of the player's — see player_ufo.gd).
+## Clearing material_override is NOT a restore under the blue palette.
+func repaint_hull() -> void:
+	ArtPipeline.paint_saucer(self, _visual, _identity)
+
+
 ## Saucer roster (Phase 5, mirror of the player's): stats only — the AI's
 ## rival_* handicaps (speed scale, aim error, think tick) stack ON TOP of the
 ## profile, so a Scout rival is a fast moderate pilot, not a fast crack shot.

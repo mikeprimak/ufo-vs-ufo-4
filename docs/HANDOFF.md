@@ -2,7 +2,59 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-28, twenty-first sitting) — **EIGHT-ITEM USER BATCH: FLAT ART, TORPEDOES, PAD, SOUND, CLOAK, SNIPER, KILL CREDIT, WALLS** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-07-29, twenty-second sitting) — **SIX-ITEM USER BATCH: DRONES, SNIPER ×2, START SCREEN, SAUCER MATERIALS, TORPEDO** — ⏳ UNPLAYED
+
+**Six asks, all built and verified — plus four bugs the investigation turned up that Mike did not report, one of which has been shipping wrong.** Note the previous three batches are ALSO still unplayed; their checklists stand.
+
+### 1. HOW DRONES WORK — answered, and the HUD now answers it too
+The mechanic is unchanged (WEAPONS_SPEC §2.3). RB releases `drone_count` **4** mini-copies of your own hull out of the underside **one at a time** (`drone_release_interval` 0.3s), each lingers at the ship for `drone_muster_s` **1.2s**, then **hunts the nearest enemy saucer** within `drone_seek_range` **60u** — attack dogs, not escorts — orbiting it at `drone_standoff` **10u** and firing hitscan lasers (`drone_laser_damage` **2**, range **30u**, LOS-gated). Each drone dies three ways: **one hit of anything · one enemy saucer touching it · its own tenth shot.** No lifetime. Global cap of two owners.
+
+**Why it read as unclear: the slot went blank the moment you pressed, and nothing on screen ever mentioned drones again** — so the ~4 seconds of release-plus-muster before anything engages looked like the button had done nothing. The RB square now keeps reporting a live swarm, dimmed, with the count (`OUT 4` → `OUT 1`), off the new `DroneSwarm.live_count()`. **It is a readout, not a loaded slot** — the trigger really is empty and the dim edge says so. No mechanic changed; if it still reads badly, the mechanic is what to change next, not the HUD.
+
+### 2. THE SNIPER'S FOLLOW-THROUGH
+*"It fires as my camera is switching from zoomed sniper mode back to normal."* Literally what the code did: `_fire()` dropped `is_charging()` in the same frame it drew the beam, so the 0.2s blend-out and the 0.25s flash ran on top of each other. Split into two questions: **`is_charging()`** still ends at the trigger (speed and turn rate come back instantly — the commitment is not longer) and **`camera_hold()`** keeps the zoom for `sniper_shot_hold_s` **0.6s** after. Beam flash 0.25 → `sniper_flash_s` **0.4**. A CANCEL snaps back immediately — there was no shot to watch.
+
+### 3. THE SCOPE: NO BAR, THE RETICLE MOVES
+*"It shows a large bar — do not show that. Make the reticle travel up/down as you go left/right if there is a target, like the machine gun reticle does."* The tall SLOT and its rails are deleted; the blackout is one fat ring around a circle again. **The circle's centre now rides the height the shot lands at** — the sniper exposes `aim_point()` (free: the telegraph already cast that ray) and the scope eases onto it with `reticle_elevation_lerp`, the same dial and the same contract the machine gun's crosshair has had since 2026-07-26. X is still pure facing. `weapon_elev_cone_deg` **10** is untouched and simply no longer drawn: it decides whether the reticle can reach a target, and the reticle reaching it is the readout.
+
+### 4. ⚑ THE START SCREEN — three separate faults, only one of them the one reported
+- **Every pad button selects.** The old fix listed five SDL indices, and a list is exactly what keeps being wrong on a pad Godot has no mapping for. Inverted: **only the four D-pad directions do not select.**
+- **⚑ Menu buttons were changing scene from inside input dispatch**, tearing the menu — and `MenuNav` itself — out of the tree mid-event. It threw `Cannot call method 'set_input_as_handled' on a null value` **on every single pad select** and nobody had noticed. Presses are deferred now; `match_result` routes both choices through one `_choose()` that also enforces one choice per screen.
+- **⚑ SECTOR 51 HAS BEEN RENDERING UNDER A LEFTOVER DAYTIME ENVIRONMENT.** `sector51.tscn` still ships the pre-6.1 `WorldEnvironment` (blue sky, tan horizon, fog) and a `Sun` as its own children; `_build_night` scanned only `get_parent()`, found neither, and added a SECOND of each. **Two environments in one viewport is undefined and load-order dependent** — the arena was rolling a die between its night sky and a stale day one, and being double-lit either way. A render taken today came out in **full daylight**. Fixed by scanning `self` too and by ASSIGNING rather than skipping (which is what Kansas and the Crucible already did).
+- **Plus a LOADING beat.** Building Sector 51 blocks the thread ~350ms here and longer on the low-spec target; the menu used to change scene in the same breath as the press, so the last thing on screen was a menu that had stopped responding — and the reasonable response to that is to press it again.
+
+**⚠ Honest limit: I could not reproduce a literally black screen** across 3×16 button presses and 3 full menu→arena rounds. What I found instead were two nondeterministic faults on that exact path plus a hard error on every press, all fixed. **If it still goes black, say so and say which arena** — the next place to look is the low-spec GL driver, which I cannot see from here.
+
+### 5. THE SAUCER: GREEN METAL, GREEN GLASS, GREEN LIGHTS — and the silver respawn was a cloak bug
+The blue-world saucer had **two** material classes, and the dome was lumped in with the rim lights because both were authored emissive. Now three, with `saucer_hulls.gd` stamping a `part_class` tag so they are separable: **hull = metal** (`blue_saucer_metallic` 0.85 / `blue_saucer_roughness` 0.22, Schlick-GGX, lowest emission so the moon still models it) · **dome = glass** (`blue_glass_alpha` 0.5, roughness 0.04, rim 0.85, no outline pass) · **lights = lights** (`blue_light_emission_mult` 3.0×). Hue never varies — finish and value only, so the one-colour identity rule and the forward tell both survive. **The classic Dome is tagged glass WITHOUT changing the material it ships with**, because night paints from the material and had to stay byte-identical (verified: it is).
+
+**⚑ The "respawns silver with green lights" half was a real bug and not about materials at all.** `cloak_item` restored by setting `material_override = null` across the Visual. That IS the correct restore under NIGHT, where identity lives in per-surface overrides — but the BLUE palette paints the hull THROUGH `material_override`, so ending a cloak stripped the saucer back to the raw `#1A1A24` hull the builder ships, with the emissive lamps surviving underneath. **Ending a cloak includes dying** (`is_wrecked` zeroes the clock), which is why it presented as a respawn bug. Saucers expose `repaint_hull()` now. Repainting a *live* saucer also made a second latent bug reachable — `shield_item` parents its bubble under `Visual`, so `paint_saucer` now skips `ShieldBubble`, or a shield would become a solid green shell.
+
+### 6. THE SECOND TORPEDO WINDS UP OVER 1.7s
+`missile_wild_speed_up_s` 0.9 → **1.7**. The wind-up IS the course correction and it was over before you could read it as one. Costs ~12u of its ~316u reach.
+
+### Also fixed, unreported: the ArtPipeline material cache was keyed on an RID
+`_cache` is a static outliving every scene change, keyed on `str(material.get_rid())`. **RIDs are indices into a free list** — free one world's materials and the next world's get the same numbers back, so a lookup could return the toon material built for something else entirely. Keyed on the `Material` object now (a Dictionary key holds a reference, so the RID cannot be recycled underneath us), split by variant, and dropped by `ArtPipeline.clear_caches()` from `GameState._leave_match` on every transition.
+
+### Verified
+**`tests/shell_probe.tscn` is PERMANENT and PASSES** — 16/16 windowed, 11/11 headless. It walks all 16 pad indices (asserting the D-pad still navigates), asserts no engine error on a press, asserts **exactly one WorldEnvironment and one DirectionalLight** in the loaded arena, and asserts three consecutive loads render the same non-black frame. That path had no test at all and broke twice. · Throwaway harness (deleted) **22/22**: the wind-up reaching full at 1.7s · the camera hold outliving the shot while `is_charging()` does not, and expiring on the dial · `aim_point()` live · **a cloak ending and the hull coming back painted** (the bug, caught) · three distinct materials with metal/glass/lights ordered right, one hue across all three, the shield bubble untouched, and **night still leaving `material_override` clear** · drones counted through the staggered release without double counting. · **All 19 playable scenes + both arena probes + the menu headless exit 0**, zero SCRIPT/engine ERROR (the known 1-ObjectDB-leak warning only); `kansas_probe` and `population_probe` still PASS. · **Renders:** the saucer from five angles in both palettes (night unchanged), the scope with a target level/above/below and with none, the post-shot follow-through, and the drone HUD loaded/deployed/late.
+
+### How to playtest this batch
+- **The start menu, pad only.** Every button should press the selection on both screens; the D-pad must still move it. Watch for the LOADING label. **If it still loads black, tell me which arena and whether it was the first start of the session or a later one.**
+- **Sector 51, and just look at it.** It should be the dark violet toon night, not a blue-sky desert. If it has been reading wrong to you all along, this is why.
+- **Snipe someone above or below you.** The reticle should slide up/down onto them and go red; no bar anywhere. Then watch what happens when it fires — you should see the beam and the impact before the camera comes back. Dials: `sniper_shot_hold_s` 0.6, `sniper_flash_s` 0.4.
+  - *Noticed while rendering, PRE-EXISTING, deliberately not changed:* taking a hit WHILE scoped washes the whole screen in the attacker's colour, because the zoom camera sits inside your own hit-flash shell. It is more noticeable now the zoom lasts longer. Say the word if it bothers you.
+- **Kansas, and look at your own hull.** Metal body / glass dome / lit lamps, all one green. Dials: `blue_saucer_metallic` 0.85, `blue_saucer_roughness` 0.22, `blue_glass_alpha` 0.5, `blue_light_emission_mult` 3.0.
+- **Then cloak, let it end, and die.** The hull must come back green both times — that was the silver bug.
+- **Drones: press RB and watch the RB square.** Does `OUT 4` counting down tell you what you needed, or is the confusion about what the drones DO once out (they hunt the nearest enemy, they do not escort you)?
+- **Torpedoes:** does the second tube read as a second tube now the wind-up lasts 1.7s?
+
+### Suggested commit message
+`Sniper follow-through + moving scope reticle, green metal/glass/light saucer, one Sector 51 environment, any-pad-button menus, drone HUD readout, 1.7s torpedo wind-up`
+
+---
+
+## PREVIOUS (2026-07-28, twenty-first sitting) — **EIGHT-ITEM USER BATCH: FLAT ART, TORPEDOES, PAD, SOUND, CLOAK, SNIPER, KILL CREDIT, WALLS** — ⏳ UNPLAYED
 
 **Mike sent eight asks in one message; all eight are built, verified and documented.** Nothing here has been played — and note that the Kansas/blue-world batch and the six-item batch below it are ALSO still unplayed. Their checklists stand.
 

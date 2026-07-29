@@ -5,11 +5,14 @@ extends Camera3D
 ## horizon stays flat. Geometry never blocks the shot. Boost sell (2.1) kept
 ## behind a null-guard.
 ## ONE approved exception (WEAPONS_SPEC §2.5, user-approved 2026-07-24): the
-## sniper laser's zoomed charge view — while SniperLaser.is_charging() the
+## sniper laser's zoomed charge view — while SniperLaser.camera_hold() the
 ## camera blends to a true forward view from the saucer along the firing axis
 ## (level horizon, zero lag, narrow FOV) over ~0.2s, and blends back the same
-## way on fire/cancel. The crosshair centres itself for free: the aim point
+## way afterwards. The crosshair centres itself for free: the aim point
 ## projects to screen centre when the camera sits on the aim line.
+## Note it is camera_hold(), NOT is_charging(): the zoom outlives the shot by
+## sniper_shot_hold_s so you actually watch the beam land (2026-07-29 user
+## report). The weapon's control penalties still end at the trigger.
 
 @export var target_path: NodePath
 
@@ -83,7 +86,7 @@ func _physics_process(delta: float) -> void:
 ## to you). Zero lag and a level horizon while zoomed — the charge view IS
 ## the aim line, which settles the spec's open camera question in-engine.
 func _apply_sniper_zoom(delta: float) -> void:
-	var charging: bool = sniper != null and sniper.is_charging()
+	var charging: bool = sniper != null and sniper.camera_hold()
 	_zoom_blend = move_toward(_zoom_blend, 1.0 if charging else 0.0,
 			delta / maxf(Tuning.sniper_cam_blend_s, 0.01))
 	if _zoom_blend <= 0.0:

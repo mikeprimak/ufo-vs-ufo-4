@@ -82,9 +82,17 @@ func drone_rids() -> Array[RID]:
 ## The cap census (GameState.drone_owners) and the rival's "am I armed"
 ## check — a swarm still exiting the hull counts.
 func has_live() -> bool:
-	if _release_left > 0:
-		return true
+	return live_count() > 0
+
+
+## How many drones this swarm still has in the world, counting the ones queued
+## to come out of the hull. The HUD shows this (2026-07-29 user report: "how do
+## drones work? it's not clear in game") — pressing RB emptied the slot and then
+## nothing on screen said anything more about it, so the four seconds of release
+## and muster before the swarm engages read as the button having done nothing.
+func live_count() -> int:
+	var n := _release_left
 	for d in _drones:
 		if d.active:
-			return true
-	return false
+			n += 1
+	return n

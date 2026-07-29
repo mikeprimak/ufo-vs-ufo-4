@@ -66,6 +66,21 @@ The whole saucer is the player's hue, but it is **not one flat value**. The acce
 
 This is not a second colour and not an exception: it is exactly the value-variety technique §2 prescribes for the world, applied to the craft. It exists because a completely flat saucer failed a test the palette doesn't cover — **you could not tell which way it was pointing**, and in this game the facing IS the aim (`AIMING_SPEC.md` §3). One craft, one hue, and you can still read where its nose is at fifty units.
 
+### 3.3 Three material classes inside the one hue (added 2026-07-29, user ruling)
+*"I want it all green but refined to look more material accurate. The body should look like green metal. The dome green glass. The lights green lights."*
+
+§3.2's value variety is kept and extended: the craft is still ONE hue, but its parts now differ in **finish** as well as brightness, so the saucer reads as a made object rather than a coloured shape.
+
+| Part | Finish | Dials |
+|---|---|---|
+| Hull (disc, skirt) | **metal** — metallic + tight roughness, Schlick-GGX specular, so the moon strikes a narrow glint on whichever facets face it. **Lowest emission of the three**: emission is what keeps a saucer visible at range, but too much of it flattens the very shading that makes it read as metal | `blue_saucer_metallic` · `blue_saucer_roughness` |
+| Dome / canopy | **glass** — alpha, near-zero roughness, rim term. You see the hull through it and the edge lights up where it turns away. Back-face culled (one layer of glass, not two) and it carries **no outline pass**: an opaque inverted hull behind alpha reads as a smear, and the disc beneath still carries the silhouette | `blue_glass_alpha` |
+| Nose + rim lights | **lights** — the only class loud enough to be the thing you see first. Still LIT rather than unshaded (§5 as amended) — the emission does the work `SHADING_MODE_UNSHADED` used to | `blue_light_emission_mult` |
+
+**This is the one place §5's "specular disabled, roughness 1" does not apply, and the exception is deliberate and bounded to saucers.** That rule exists so the WORLD stays matte painted mass and no moving highlight competes with the identity colours. A saucer is not world: it is the object the whole palette is built to make readable, and a specular glint on it is information about the craft, not noise against it. Scenery, terrain and pickups are unchanged.
+
+**Hue never varies between the three classes** — this is finish and value only, so rule 2 of §6 and the §3.2 forward tell both survive intact.
+
 ### Player colors
 Vivid saturated hues, drawn from this pool:
 **green, purple, yellow, red, orange, pink.**
@@ -125,7 +140,7 @@ Vivid saturated hues, drawn from this pool:
 
 ### ~~Banded shading~~ → LOW-POLY LIT SHADING (amended 2026-07-28)
 - ~~One directional light (the moon), quantised to 2–3 hard steps in-shader. Hard edges between bands, no smooth falloff.~~
-- One directional light (the moon), **ordinary lambert falloff, no quantisation**. Specular disabled and roughness 1 everywhere: this world is matte painted mass, and a moving highlight would compete with the identity colours.
+- One directional light (the moon), **ordinary lambert falloff, no quantisation**. Specular disabled and roughness 1 everywhere: this world is matte painted mass, and a moving highlight would compete with the identity colours. **(Saucers are the one exception, added 2026-07-29 — see §3.3. The rule is about the world; the craft is what the world exists to make readable.)**
 - Applied to all world geometry and to the terrain's district vertex colours. **The low-poly geometry is what makes raised objects read as strong shapes within a single hue** — a faceted mesh lit by one light shades face by face, which is the same graphic read the bands were faking, done by the model instead of the shader.
 
 ### Outlines

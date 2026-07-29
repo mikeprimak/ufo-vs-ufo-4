@@ -24,7 +24,6 @@ extends Node
 ## A shield still absorbs the hit and pops (missile-class rule).
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
-const FLASH_TIME := 0.25      # s the fired-beam flash lives
 const TELEGRAPH_ALPHA := 0.6
 const MUZZLE_OFFSET := 2.0
 
@@ -32,6 +31,8 @@ var _charge_t := 0.0          # > 0 = charging, counts down to the shot
 var _target: Node3D = null    # whoever is in the reticle RIGHT NOW — re-read every tick
 var _toggle_queued := false
 var _flash_t := 0.0
+var _hold_t := 0.0            # > 0 = the post-shot camera follow-through (see camera_hold)
+var _aim_point := Vector3.ZERO  # where the shot currently lands — the scope's reticle height
 var _tinted := false          # identity paint (2026-07-27) — applied on first charge
 
 var _telegraph: MeshInstance3D
@@ -98,9 +99,10 @@ func _make_beam(mat: StandardMaterial3D, width: float) -> MeshInstance3D:
 
 
 func _process(delta: float) -> void:
+	_hold_t = maxf(_hold_t - delta, 0.0)
 	if _flash_t > 0.0:
 		_flash_t = maxf(_flash_t - delta, 0.0)
-		_flash_mat.albedo_color.a = 0.9 * (_flash_t / FLASH_TIME)
+		_flash_mat.albedo_color.a = 0.9 * (_flash_t / maxf(Tuning.sniper_flash_s, 0.001))
 		_flash.visible = _flash_t > 0.0
 	# tap-to-start / tap-to-cancel (§2.5): one button, toggled
 	if body.is_in_group("player") and Input.is_action_just_pressed("fire_gun") \
@@ -141,10 +143,33 @@ func try_fire(target: Node3D) -> void:
 		_start(target)
 
 
-## Movement/turn hooks (player_ufo + rival_ufo) and the chase camera's zoom
-## exception both key off this.
+## Movement/turn hooks (player_ufo + rival_ufo) key off this. It ends at the
+## SHOT — you get your speed and your turn rate back the instant the trigger
+## goes, which is the half of the commitment the weapon is actually pricing.
 func is_charging() -> bool:
 	return _charge_t > 0.0
+
+
+## THE CAMERA's version of the same question, and it deliberately answers `true`
+## for a little longer (2026-07-29 user report: "I do not see the shot very well
+## because it fires as my camera is switching from zoomed sniper mode back to
+## normal"). It was literally true: _fire() dropped is_charging() to false in the
+## same frame it drew the beam, so the 0.2s blend-out and the beam flash ran
+## together and the one thing you spent two seconds buying was smeared across a
+## moving camera. The zoom now stays put for sniper_shot_hold_s AFTER the shot —
+## a follow-through, not a longer commitment: nothing about your control is held,
+## and a CANCEL still snaps straight back (there was no shot to watch).
+func camera_hold() -> bool:
+	return _charge_t > 0.0 or _hold_t > 0.0
+
+
+## Where the shot lands right now — the target if one is in the reticle, else
+## whatever the aim line runs into. The scope reads this to put its reticle at
+## the shot's HEIGHT (sniper_scope.gd), the same contract the machine gun's
+## crosshair has had since 2026-07-26. Refreshed by _update_telegraph, so it
+## costs nothing extra: the telegraph already had to cast that ray.
+func aim_point() -> Vector3:
+	return _aim_point
 
 
 ## Scope HUD contract (sniper_scope.gd, player only): how much of the countdown
@@ -179,6 +204,7 @@ func _start(target: Node3D) -> void:
 
 func _cancel() -> void:
 	_charge_t = 0.0
+	_hold_t = 0.0    # nothing was fired, so there is nothing to follow through on
 	_target = null
 	_telegraph.visible = false
 
@@ -199,6 +225,7 @@ func _update_telegraph() -> void:
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit:
 		end = hit.position
+	_aim_point = end          # the scope's reticle height rides this (aim_point())
 	_stretch(_telegraph, from, end)
 	_telegraph.visible = true
 	# the last second burns brighter — the victim's final warning
@@ -232,11 +259,14 @@ func _fire() -> void:
 				_impact(node, end)  # a bystander in the beam line gets the beam
 
 	_stretch(_flash, from, end)
-	_flash_t = FLASH_TIME
+	_flash_t = Tuning.sniper_flash_s
 	_flash.visible = true
 	_burst.global_position = end
 	_burst.restart()
 	_charge_t = 0.0
+	# the camera stays down the barrel for a beat so the beam and the burst play
+	# in the scope view instead of across a blend-out (see camera_hold)
+	_hold_t = Tuning.sniper_shot_hold_s
 	_target = null
 
 

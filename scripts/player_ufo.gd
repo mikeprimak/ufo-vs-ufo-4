@@ -89,6 +89,14 @@ func identity_color() -> Color:
 	return _identity
 
 
+## Re-apply the palette's paint to this hull. Anything that borrows the Visual's
+## materials has to hand them back through here rather than by clearing them —
+## under the blue palette the identity colour IS a material_override, so "clear
+## the override" and "restore the saucer" are opposites (cloak_item.gd).
+func repaint_hull() -> void:
+	ArtPipeline.paint_saucer(self, _visual, _identity)
+
+
 ## Saucer roster (Phase 5, PROJECT_BRIEF §4 — stats only): resolve a profile
 ## into the multipliers the movement/aim math reads, scale the pool, and scale
 ## the body (visual + collision + shadow) — a bigger saucer is genuinely

@@ -103,10 +103,37 @@ const BLUE_IDENTITY_COLORS: Array[Color] = [
 ## sitting on exactly the things you are there to harvest.
 const PICKUP_WARM := Color("ffe6bf")
 
-static var _cache := {}                    # source material rid + outline -> toon material
+## ---- CACHES ----------------------------------------------------------------
+## ⚑ KEYED ON THE SOURCE MATERIAL OBJECT, NEVER ON ITS RID (fixed 2026-07-29).
+## These are statics on a script that outlives every scene change, and the old
+## key was `str(material.get_rid())`. RIDs are INDICES INTO A FREE LIST: free the
+## old arena's materials and the next arena's materials are handed the same
+## numbers back. So the second world you loaded in a session could look up a
+## mesa and be given the toon material built for something else entirely —
+## typically much darker, which is what a world rendering nearly black looks
+## like. It only ever bit on the SECOND load, which is exactly the shape of the
+## "loads to a black screen, works if I try again" report.
+## Keying on the Material itself also fixes it structurally rather than by luck:
+## a Dictionary key holds a reference, so a cached source material cannot be
+## freed, so its RID cannot be recycled underneath us. clear_caches() below is
+## what stops that from becoming a leak.
+static var _toon_cache := {}               # source Material -> banded toon material
+static var _toon_outline_cache := {}       # ...same, with the outline pass hung off it
+static var _blue_outline_cache := {}       # source Material -> a duplicate carrying the outline pass
 static var _outline_mat: ShaderMaterial = null
 static var _saucer_mats := {}              # identity colour -> one flat hull material
 static var _pickup_mat: StandardMaterial3D = null
+
+
+## Drop everything. Called on every scene transition (GameState._leave_match):
+## the caches key on materials belonging to a world that is about to be freed,
+## and a handful of materials is cheap to rebuild against never being wrong.
+static func clear_caches() -> void:
+	_toon_cache.clear()
+	_toon_outline_cache.clear()
+	_blue_outline_cache.clear()
+	_saucer_mats.clear()
+	_pickup_mat = null
 
 
 static func identity_color(index: int) -> Color:
@@ -171,12 +198,11 @@ static func _outline_only(root: Node) -> void:
 				continue
 			if src.next_pass != null:
 				continue        # already outlined (idempotent — hulls get rebuilt)
-			var key := str(src.get_rid()) + "+blue_o"
-			if not _cache.has(key):
+			if not _blue_outline_cache.has(src):
 				var dup: Material = src.duplicate()
 				dup.next_pass = _shared_outline()
-				_cache[key] = dup
-			mi.set_surface_override_material(i, _cache[key])
+				_blue_outline_cache[src] = dup
+			mi.set_surface_override_material(i, _blue_outline_cache[src])
 
 
 ## §4.6: recolor the subtree's EMISSIVE materials (the strips/nose/lights) to
@@ -215,24 +241,34 @@ static func paint_saucer(body: Node, visual: Node3D, color: Color) -> void:
 		toonify(body, true)
 		apply_identity(visual, color)
 		return
-	for mi in _mesh_instances(visual):
-		mi.material_override = _saucer_material(color, _is_accent(mi))
+	# SKIP_IN_HULL is not optional here: shield_item.gd parents its bubble under
+	# the saucer's Visual on purpose (so it bobs and wobbles with the hull), and
+	# painting a transparent energy shell with the opaque hull material would wrap
+	# the saucer in a solid green shell. It never bit before only because both
+	# paint calls happen at _ready, before the deferred bubble arrives — repainting
+	# a LIVE saucer (repaint_hull, after a cloak) is what makes it reachable.
+	for mi in _mesh_instances(visual, SKIP_IN_HULL):
+		mi.material_override = _saucer_material(color, _part_class(mi))
 	# the body outside Visual (the blob shadow) still wants the normal treatment;
 	# it is transparent, so _convert passes it straight through
 	toonify(body, false)
 
 
-## Was this part authored as an accent (nose, canopy, rim lights)? Those are the
-## emissive materials in saucer_hulls.gd — the same ones apply_identity() repaints
-## under the night palette. Read BEFORE the override goes on, obviously.
-static func _is_accent(mi: MeshInstance3D) -> bool:
+## Which of the three saucer material classes this mesh belongs to. Reads the tag
+## saucer_hulls.gd stamps on every part; the emissive test is the fallback for
+## meshes built somewhere else (a bare harness dummy, an older duplicated hull),
+## and it can only tell "accent" from "hull" — which is what the tag exists to fix.
+static func _part_class(mi: MeshInstance3D) -> String:
+	var tag := mi.get_meta("part_class", "") as String
+	if tag != "":
+		return tag
 	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
-		return false
+		return "hull"
 	var src: Material = mi.get_surface_override_material(0)
 	if src == null:
 		src = mi.mesh.surface_get_material(0)
 	var std := src as StandardMaterial3D
-	return std != null and std.emission_enabled
+	return "light" if (std != null and std.emission_enabled) else "hull"
 
 
 ## An abductable: the other outlined class (§3.2 — outlined = interactable).
@@ -257,29 +293,74 @@ static func paint_pickup(root: Node) -> void:
 ## it form. Specular off and roughness 1: this is a low-poly matte object, not
 ## plastic, and a moving highlight would compete with the identity colour.
 ##
-## TWO VALUES OF THE ONE HUE, and the second one is load-bearing rather than
-## decorative. Painting every part identically passed the spec's readability
-## test and failed a different one that a render caught immediately: with the
-## nose the same colour as the hull **you cannot tell which way a saucer is
-## pointing**, and facing IS the aim (AIMING_SPEC §3, saucer_hulls rule 1). So
-## the accent parts — nose, canopy, rim lights — burn hotter than the body.
-## That is not a second colour: it is VALUE variety inside one hue, exactly the
-## technique the blue spec itself prescribes for the world (§2, "hue variety is
-## what kills a minimal palette; value variety does not"). One craft, one hue,
-## and you can still read where its nose is at fifty units. It survives the
-## lighting change because it is a difference in BRIGHTNESS, which shading
-## scales rather than erases.
-## Two materials per identity colour, so six saucers share twelve, not sixty.
-static func _saucer_material(color: Color, accent: bool) -> StandardMaterial3D:
-	var key := color.to_html(false) + ("+a" if accent else "")
+## VALUE VARIETY INSIDE ONE HUE, and it is load-bearing rather than decorative.
+## Painting every part identically passed the spec's readability test and failed
+## a different one that a render caught immediately: with the nose the same
+## colour as the hull **you cannot tell which way a saucer is pointing**, and
+## facing IS the aim (AIMING_SPEC §3, saucer_hulls rule 1). So the parts differ
+## in BRIGHTNESS and FINISH, never in hue — exactly the technique the blue spec
+## prescribes for the world (§2, "hue variety is what kills a minimal palette;
+## value variety does not"). One craft, one colour, and you can still read where
+## its nose is at fifty units.
+##
+## ⚑ THREE CLASSES SINCE 2026-07-29 (user: "I want it all green but refined to
+## look more material accurate — the body should look like green metal, the dome
+## green glass, the lights green lights"). It was two, and the dome was lumped in
+## with the rim lights because both were authored emissive. The hue is untouched;
+## what changed is that each class now says what it is MADE of:
+##   HULL  — green METAL. Metallic with a tight roughness, so the moon puts a
+##           narrow hot highlight on whichever facets face it and the disc reads
+##           as a machined surface rather than a coloured shape. Its emission is
+##           deliberately the LOWEST of the three: emission is what survives at
+##           range, but too much of it flattens out the very shading that makes
+##           it read as metal in the first place.
+##   GLASS — green GLASS. Alpha, near-zero roughness and a rim term: you see the
+##           hull through the canopy, it catches a sharp specular, and the edge
+##           of the dome lights up where it turns away. Back-face culled, so it
+##           is one layer of glass and not two.
+##   LIGHT — green LIGHTS. The nose and the rim lamps, and the only class whose
+##           emission is loud enough to be the thing you see first. Still LIT
+##           rather than unshaded (the 2026-07-28 low-poly ruling) — the emission
+##           does the work that SHADING_MODE_UNSHADED used to.
+## Three materials per identity colour, so six saucers share eighteen, not sixty.
+static func _saucer_material(color: Color, kind: String) -> StandardMaterial3D:
+	var key := color.to_html(false) + "+" + kind
 	if _saucer_mats.has(key):
 		return _saucer_mats[key]
 	var m := _lit_material()
-	m.albedo_color = color.lerp(Color(1, 1, 1), 0.5) if accent else color
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = Tuning.blue_saucer_emission * (2.6 if accent else 1.0)
-	m.next_pass = _shared_outline()
+	match kind:
+		"glass":
+			m.albedo_color = Color(color.r, color.g, color.b, Tuning.blue_glass_alpha)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.04
+			m.metallic = 0.25
+			m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			m.rim_enabled = true          # the lit edge is most of what says "glass"
+			m.rim = 0.85
+			m.rim_tint = 0.35
+			m.emission_enabled = true
+			m.emission = color
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.7
+			# NO outline pass on the glass: the inverted hull is an opaque shell
+			# drawn front-culled, and behind alpha it reads as a dark smear around
+			# the dome rather than as a line. The disc under it still outlines, so
+			# the craft's silhouette is unaffected.
+		"light":
+			m.albedo_color = color.lerp(Color(1, 1, 1), 0.6)
+			m.emission_enabled = true
+			m.emission = color
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission \
+					* Tuning.blue_light_emission_mult
+			m.next_pass = _shared_outline()
+		_:
+			m.albedo_color = color
+			m.metallic = Tuning.blue_saucer_metallic
+			m.roughness = Tuning.blue_saucer_roughness
+			m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			m.emission_enabled = true
+			m.emission = color
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.55
+			m.next_pass = _shared_outline()
 	_saucer_mats[key] = m
 	return m
 
@@ -336,6 +417,7 @@ static func declare_palette(p: int) -> void:
 	palette = p
 	_saucer_mats.clear()
 	_pickup_mat = null
+	_blue_outline_cache.clear()   # outline duplicates of the OTHER world's materials
 
 
 ## `overrides` are night_sky.gdshader uniforms — the blue world retunes the
@@ -357,9 +439,9 @@ static func _convert(src: Material, outline: bool) -> Material:
 			or std.emission_enabled \
 			or std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return src   # accents (lights, beam cones, shadows) keep their look
-	var key := str(std.get_rid()) + ("+o" if outline else "")
-	if _cache.has(key):
-		return _cache[key]
+	var cache: Dictionary = _toon_outline_cache if outline else _toon_cache
+	if cache.has(std):
+		return cache[std]
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
 	# The band pair is authored in sRGB (the §4.1 hex palette) and the shadow
@@ -372,7 +454,7 @@ static func _convert(src: Material, outline: bool) -> Material:
 	m.set_shader_parameter("shadow_color", _linear(shadow))
 	if outline:
 		m.next_pass = _shared_outline()
-	_cache[key] = m
+	cache[std] = m
 	return m
 
 
@@ -388,11 +470,20 @@ static func _shared_outline() -> ShaderMaterial:
 	return _outline_mat
 
 
-static func _mesh_instances(root: Node) -> Array[MeshInstance3D]:
+## Strangers living inside a saucer's Visual subtree that the hull painter must
+## leave alone — they have their own look and their own rules.
+const SKIP_IN_HULL := ["ShieldBubble"]
+
+
+## Every MeshInstance3D under `root`, minus any subtree whose node name is in
+## `skip` (pruned, not just filtered — the children go too).
+static func _mesh_instances(root: Node, skip: Array = []) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if not skip.is_empty() and skip.has(String(n.name)):
+			continue
 		var mi := n as MeshInstance3D
 		if mi != null:
 			out.append(mi)

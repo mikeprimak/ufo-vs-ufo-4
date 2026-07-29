@@ -139,7 +139,7 @@ var missile_wild_launch_max_deg := 20.0  # ...and high end — rolled per shot, 
 var missile_wild_swoop_s := 0.15         # s of blind run so the offset line is visible before it corrects
 var missile_wild_turn_mult := 2.0        # then turns HARDER than its twin to make the intercept
 var missile_wild_speed_start := 0.45     # fraction of missile_speed it LEAVES at (a slow, heavy launch)
-var missile_wild_speed_up_s := 0.9       # s to wind up to full speed as it settles onto the target
+var missile_wild_speed_up_s := 1.7       # s to wind up to full speed as it settles onto the target (user retune 2026-07-29: was 0.9 — the wind-up IS the correction, so it wants longer to read)
 var torpedo_radius := 0.40               # the orb itself — a ball of light, no fins, no body
 var torpedo_glow_scale := 2.3            # additive halo around it, as a multiple of the core radius
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
@@ -230,6 +230,8 @@ var sniper_hold_cone_deg := 1.6          # THE RETICLE: half-angle of the scope 
                                          # see). ~189px across at 720p/30 FOV became ~38px: a scope, not a net.
 var sniper_zoom_fov := 30.0              # the zoomed forward view (normal cam 75)
 var sniper_cam_blend_s := 0.2            # camera transition — fast but visibly HAPPENING to you (§2.5)
+var sniper_shot_hold_s := 0.6            # s the ZOOM stays after the shot (2026-07-29 user report: the beam fired while the camera was already blending out, so you never saw your own shot). Control returns instantly; only the camera waits
+var sniper_flash_s := 0.4                # s the fired beam is drawn — must outlive nothing, but it has to still be there when you're looking at it
 var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
 var sniper_scope_dim := 0.78             # opacity of the blackout outside the scope circle
 var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
@@ -484,7 +486,13 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 # world/terrain shaders are all off in this palette; these dials now balance
 # self-lit glow against the moon that models the shapes.
 var blue_ambient_energy := 1.0           # fill on the moon's shadow side — 0 puts every unlit face in black
-var blue_saucer_emission := 0.45         # emission UNDER the lighting — enough to bloom, low enough that the moon still shows form
+var blue_saucer_emission := 0.45         # emission UNDER the lighting — enough to bloom, low enough that the moon still shows form. The three saucer classes scale off it: hull ×0.55, glass ×0.7, lights ×blue_light_emission_mult
+# The saucer's three MATERIALS (2026-07-29 user ruling — "green metal / green
+# glass / green lights"). Hue never varies; these are finish and value only.
+var blue_saucer_metallic := 0.85         # hull: metal enough for the moon to strike a highlight off a facet
+var blue_saucer_roughness := 0.22        # ...and tight enough that the highlight is a glint, not a sheen. Up = duller paint, down = chrome
+var blue_glass_alpha := 0.5              # canopy/dome: how much hull you see THROUGH it. 1.0 = solid again
+var blue_light_emission_mult := 3.0      # nose + rim lamps, as a multiple of blue_saucer_emission — these are the only parts meant to read as a light SOURCE
 var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world (also under lighting now)
 var blue_glow_strength := 0.55           # the §5 bloom. 0.0 turns glow OFF outright — the first dial to reach for if integrated graphics dips
 var blue_glow_bloom := 0.10              # keep TIGHT (§5): turned up, everything smears into mush and the silhouettes go, and silhouette is load-bearing here

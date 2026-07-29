@@ -96,6 +96,19 @@ func _set_ghost(alpha: float) -> void:
 		return
 	if alpha < 0.0:
 		_apply(visual, null)
+		# ⚑ AND THEN PUT THE REAL PAINT BACK (2026-07-29 user report: "my UFO
+		# starts all green, respawns silver with green lights"). Clearing
+		# material_override is the whole restore under the NIGHT palette, where
+		# the identity lives in per-surface overrides — but the BLUE palette
+		# paints the hull THROUGH material_override, so nulling it didn't restore
+		# the saucer, it stripped it back to the raw #1A1A24 metal the hull
+		# builder ships. Which is exactly a silver body with green lamps: the
+		# lamps have their own emissive material underneath and survived.
+		# Ending a cloak includes DYING (is_wrecked zeroes the clock), so the
+		# saucer that came back from the next respawn was the wrong colour for
+		# the rest of the match.
+		if body.has_method("repaint_hull"):
+			body.repaint_hull()
 		if _hid:
 			_hid = false
 			visual.visible = true   # only un-hide what WE hid (a wreck hides its own)

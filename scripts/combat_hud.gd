@@ -72,6 +72,7 @@ var _hp_max := 0.0
 var _off_id := ""
 var _off_ammo := 0
 var _def_id := ""
+var _drones_out := 0     # drones of yours still in the world — the RB slot reports them
 var _clock := -1         # whole seconds shown — repaint only when it ticks
 var _kills := -1
 
@@ -85,6 +86,7 @@ var _t := 0.0
 @onready var _slots: Node = get_node_or_null("../../../ItemSlots")
 @onready var _health: Node = get_node_or_null("../../../Health")
 @onready var _player: Node = get_node_or_null("../../..")
+@onready var _swarm: Node = get_node_or_null("../../../DroneSwarm")
 @onready var _font: Font = ThemeDB.fallback_font
 
 
@@ -142,6 +144,10 @@ func _poll() -> bool:
 			if _def_id != "":
 				_def_flash = FLASH_TIME
 			dirty = true
+	var out: int = _swarm.live_count() if _swarm else 0
+	if out != _drones_out:
+		_drones_out = out
+		dirty = true
 	var sec := int(ceil(GameState.match_time_left))
 	if sec != _clock:
 		_clock = sec
@@ -163,7 +169,19 @@ func _draw() -> void:
 	_draw_kills()
 	_draw_slot(left, "LB", COL_EDGE_DEF, _def_id, DEF_NAMES.get(_def_id, ""), -1, _def_flash)
 	_draw_bar(bar)
-	_draw_slot(right, "RB", COL_EDGE_OFF, _off_id, OFF_NAMES.get(_off_id, ""), _off_ammo, _off_flash)
+	# The slot empties the instant you deploy drones, and until 2026-07-29 that
+	# was the last the HUD ever said about them — so the four seconds of hull
+	# release + muster before the swarm engages read as the press doing nothing.
+	# While your drones are alive the square keeps reporting them, dimmed and
+	# counting DOWN, so "what did that button do" and "are they still out there"
+	# both have an answer on screen. It is a readout, not a loaded slot: the
+	# trigger is genuinely empty and the dim edge says so.
+	if _off_id == "" and _drones_out > 0:
+		_draw_slot(right, "RB", COL_EDGE_OFF.lerp(COL_BG, 0.45), "drone_swarm",
+				"OUT", _drones_out, 0.0)
+	else:
+		_draw_slot(right, "RB", COL_EDGE_OFF, _off_id, OFF_NAMES.get(_off_id, ""),
+				_off_ammo, _off_flash)
 
 
 # ------------------------------------------------- big timer + big kill count

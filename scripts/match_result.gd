@@ -33,6 +33,7 @@ var _headline: Label
 var _board: Label
 var _again: Button
 var _tint := Color(INK)
+var _chosen := false      # one PLAY AGAIN / RETURN TO MENU per results screen
 
 
 func _ready() -> void:
@@ -61,16 +62,29 @@ func _build() -> void:
 	add_child(box)
 
 	_again = _button("PLAY AGAIN")
-	_again.pressed.connect(GameState.play_again)
+	_again.pressed.connect(_choose.bind(GameState.play_again))
 	box.add_child(_again)
 	var menu := _button("RETURN TO MENU")
-	menu.pressed.connect(GameState.go_to_menu)
+	menu.pressed.connect(_choose.bind(GameState.go_to_menu))
 	box.add_child(menu)
 
 	var nav := MenuNav.new()
 	nav.name = "MenuNav"
 	add_child(nav)
-	nav.setup([_again, menu], GameState.go_to_menu)
+	nav.setup([_again, menu], _choose.bind(GameState.go_to_menu))
+
+
+## Both choices change scene, so both go through here (2026-07-29): ONE choice
+## per results screen no matter how many buttons get mashed, and the change
+## itself happens on the next idle rather than inside whatever dispatch emitted
+## the press — a menu that frees its own tree mid-event was erroring on every pad
+## select. menu_nav.gd defers the pad path for the same reason; this covers mouse
+## and keyboard too.
+func _choose(action: Callable) -> void:
+	if _chosen:
+		return
+	_chosen = true
+	action.call_deferred()
 
 
 func _label(text: String, px: int, preset: int, top: float, height: float) -> Label:

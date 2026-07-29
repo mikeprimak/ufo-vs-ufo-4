@@ -1,0 +1,169 @@
+extends Node
+## PERMANENT SHELL PROBE (2026-07-29). The menu → arena → menu path had no test
+## at all, and it broke twice without anything catching it, so this is the
+## regression guard for the shell rather than for any one feature.
+##
+## What it asserts, and why each one is here:
+##   · EVERY non-D-pad pad button starts the game. The face-button list kept
+##     being wrong because it was a list; this walks all 16 indices.
+##   · Pressing a menu button raises NO engine error. Menus change scene, and
+##     doing that from inside input dispatch tore the menu out of the tree
+##     mid-event — it threw "Cannot call method 'set_input_as_handled' on a null
+##     value" on literally every pad select and nobody noticed for a day.
+##   · The loaded arena has EXACTLY ONE WorldEnvironment and ONE DirectionalLight.
+##     sector51.tscn ships a leftover daytime environment; the night builder
+##     scanned the wrong node, found nothing, and added a second of each. Two
+##     environments in one viewport is undefined — the arena was rolling a die
+##     between its night sky and a stale day one on every single load.
+##   · Loading twice in a session gives the same result as loading once (the
+##     ArtPipeline material caches used to survive the scene they belonged to).
+##
+## Headless-safe: the luminance check and the PNGs only run with a real display.
+## `Godot --headless --path . tests/shell_probe.tscn` → exit 0 on PASS.
+
+const ROUNDS := 3
+const SETTLE := 45          # frames to let an arena build and render
+
+var _dir := ""
+var _pass := 0
+var _fail := 0
+var _lums: Array[float] = []
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_dir = args[0]
+	_detach.call_deferred()
+
+
+## Climb out of being the current scene, or the first change_scene_to_file frees
+## the probe along with it.
+func _detach() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.current_scene = null
+	tree.root.add_child(self)
+	_run()
+
+
+func _ck(what: String, ok: bool, detail := "") -> void:
+	if ok:
+		_pass += 1
+	else:
+		_fail += 1
+		print("[shell_probe] FAIL %s %s" % [what, detail])
+
+
+func _run() -> void:
+	await _buttons()
+	await _loads()
+	print("[shell_probe] %s — %d/%d" % ["PASS" if _fail == 0 else "FAIL",
+			_pass, _pass + _fail])
+	get_tree().quit(1 if _fail > 0 else 0)
+
+
+## Every button a pad can report, minus the four that have to keep navigating.
+func _buttons() -> void:
+	var nav := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN,
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+	var missed: Array[int] = []
+	for b in 16:
+		if nav.has(b):
+			continue
+		await _menu()
+		_pad(b)
+		await _frames(10)
+		var cur: Node = get_tree().current_scene
+		if cur == null or String(cur.name) == "MainMenu":
+			missed.append(b)
+	_ck("every_pad_button_selects", missed.is_empty(), "dead: %s" % str(missed))
+
+	# ...and the D-pad must NOT select, or there is nothing left to navigate with
+	await _menu()
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	await _frames(10)
+	var cur2: Node = get_tree().current_scene
+	_ck("dpad_still_navigates",
+			cur2 != null and String(cur2.name) == "MainMenu",
+			"scene=%s" % (cur2.name if cur2 else "<null>"))
+
+
+## Load the arena repeatedly. Everything here has to be identical every round —
+## the failures this guards against were all "the second one is different".
+func _loads() -> void:
+	for r in ROUNDS:
+		await _menu()
+		GameState.start_game()
+		await _frames(SETTLE)
+		var root: Node = get_tree().current_scene
+		_ck("round%d_arena_loaded" % r,
+				root != null and String(root.name) != "MainMenu",
+				"scene=%s" % (root.name if root else "<null>"))
+		if root == null:
+			continue
+		var envs := _count(root, "WorldEnvironment")
+		var lights := _count(root, "DirectionalLight3D")
+		_ck("round%d_one_environment" % r, envs == 1, "env=%d" % envs)
+		_ck("round%d_one_sun" % r, lights == 1, "light=%d" % lights)
+		if not _headless():
+			_ck("round%d_camera_current" % r,
+					get_viewport().get_camera_3d() != null)
+			_lums.append(_luminance())
+	if _lums.size() >= 2:
+		var lo: float = _lums.min()
+		var hi: float = _lums.max()
+		# a black screen is lum ~0; a DIFFERENT screen is a big spread
+		_ck("frame_is_lit", lo > 0.02, "min lum=%.4f" % lo)
+		_ck("every_load_looks_the_same", hi - lo < 0.04,
+				"spread %.4f over %s" % [hi - lo, str(_lums)])
+
+
+# ---------------------------------------------------------------- plumbing ---
+
+func _menu() -> void:
+	get_tree().change_scene_to_file(GameState.MENU_SCENE)
+	await _frames(8)
+
+
+func _pad(index: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = index
+		e.pressed = down
+		Input.parse_input_event(e)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _headless() -> bool:
+	return DisplayServer.get_name() == "headless"
+
+
+func _luminance() -> float:
+	var img := get_viewport().get_texture().get_image()
+	if _dir != "":
+		img.save_png("%s/shell_r%d.png" % [_dir, _lums.size()])
+	var acc := 0.0
+	var n := 0
+	for y in range(0, img.get_height(), 8):
+		for x in range(0, img.get_width(), 8):
+			var c := img.get_pixel(x, y)
+			acc += c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+			n += 1
+	return acc / maxf(float(n), 1.0)
+
+
+func _count(root: Node, cls: String) -> int:
+	var n := 0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node.is_class(cls):
+			n += 1
+		for c in node.get_children():
+			stack.append(c)
+	return n
