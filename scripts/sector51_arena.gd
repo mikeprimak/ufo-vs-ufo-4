@@ -84,6 +84,9 @@ var _mat_mountain := _mat(Color("322c42"))                  # horizon ring — d
 
 func _enter_tree() -> void:
 	var t0 := Time.get_ticks_msec()
+	# every arena declares its palette before anything paints itself (2026-07-28,
+	# the blue-world scheme) — this one is the §4 night look, unchanged
+	ArtPipeline.declare_palette(ArtPipeline.PALETTE_NIGHT)
 	_rng.seed = SEED
 	_build_terrain()
 	_build_crater()

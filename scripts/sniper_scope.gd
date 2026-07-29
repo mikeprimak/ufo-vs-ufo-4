@@ -3,7 +3,9 @@ extends Control
 ## charging — the rest of the time this Control draws nothing at all.
 ##
 ## What the user asked for, in order:
-##   · a LARGE CIRCLE reticle with a DOT in the middle
+##   · a CIRCLE reticle with a DOT in the middle — asked for LARGE on 2026-07-27
+##     and then cut hard on 2026-07-28 ("much smaller, about 80% smaller"), so
+##     the drawing scales itself off the radius rather than off fixed pixels
 ##   · everything OUTSIDE the circle covered by a dark semi-transparent overlay
 ##   · an enemy inside the circle reads as TARGETED
 ##   · a CIRCULAR BAR around the reticle counting the 2 seconds down
@@ -24,7 +26,21 @@ const RING_BG := Color(1.0, 1.0, 1.0, 0.16)        # the countdown's unspent tra
 const ARC_STEPS := 128
 const RING_GAP := 12.0       # px between the reticle circle and the countdown ring
 const RING_WIDTH := 5.0
-const BRACKET := 22.0        # half-size of the corner bracket drawn on a targeted enemy
+# Bracket and crosshair-tick sizes RIDE the circle (2026-07-28). They used to be
+# fixed pixels, tuned when the 8° circle was ~190px across; at the 1.6° circle
+# the user asked for (~38px) a fixed 22px bracket would be bigger than the scope
+# it lives inside. Proportional, then floored so they never vanish.
+const BRACKET_FRAC := 0.55
+const BRACKET_MIN := 7.0
+const BRACKET_MAX := 22.0
+## Below this circle radius the corner brackets are DELETED rather than shrunk
+## (caught in a render): inside a ~38px reticle a bracket box is the same size
+## as the reticle, so it reads as a smudge in the middle of the scope. At that
+## size the whole circle going red already says "this one is going to be hit",
+## which is a louder signal than four 6px ticks ever were.
+const BRACKET_MIN_RADIUS := 60.0
+const TICK_FRAC := 0.45      # length of the inward hairline ticks, as a fraction of the radius
+const TICK_MAX := 18.0
 
 @onready var aim: Node = get_node("../..")            # AimSystem
 @onready var player: CharacterBody3D = get_node("../../..")
@@ -59,9 +75,10 @@ func _draw() -> void:
 
 	# 2. the circle itself, a hairline crosshair inside it, and the centre dot
 	draw_arc(centre, radius, 0.0, TAU, ARC_STEPS, ink, 2.0, true)
+	var tick: float = minf(TICK_MAX, radius * TICK_FRAC)
 	for dir in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
-		draw_line(centre + dir * (radius - 18.0), centre + dir * radius, ink, 1.0, true)
-	draw_circle(centre, 3.0, ink)
+		draw_line(centre + dir * (radius - tick), centre + dir * radius, ink, 1.0, true)
+	draw_circle(centre, 2.5, ink)
 
 	# 3. the countdown: a ring just outside the circle that empties clockwise
 	#    from 12 o'clock over sniper_charge_s
@@ -83,19 +100,24 @@ func _draw() -> void:
 func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2, radius: float) -> void:
 	if cam.is_position_behind(target.global_position):
 		return
-	var p := cam.unproject_position(target.global_position)
-	var off := p - centre
-	if off.length() > radius - BRACKET:
-		p = centre + off.normalized() * maxf(radius - BRACKET, 0.0)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			var corner := p + Vector2(sx, sy) * BRACKET
-			draw_line(corner, corner - Vector2(sx * 9.0, 0.0), TARGETED, 2.0, true)
-			draw_line(corner, corner - Vector2(0.0, sy * 9.0), TARGETED, 2.0, true)
+	if radius >= BRACKET_MIN_RADIUS:
+		var bracket: float = clampf(radius * BRACKET_FRAC, BRACKET_MIN, BRACKET_MAX)
+		var p := cam.unproject_position(target.global_position)
+		var off := p - centre
+		# the mark belongs to the scope — it never wanders out into the blackout
+		if off.length() > radius - bracket:
+			p = centre + off.normalized() * maxf(radius - bracket, 0.0)
+		var arm: float = bracket * 0.42
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var corner := p + Vector2(sx, sy) * bracket
+				draw_line(corner, corner - Vector2(sx * arm, 0.0), TARGETED, 2.0, true)
+				draw_line(corner, corner - Vector2(0.0, sy * arm), TARGETED, 2.0, true)
 	var font := ThemeDB.fallback_font
 	var label := "TARGET"
 	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	draw_string(font, p + Vector2(-w * 0.5, BRACKET + 20.0), label,
+	# clear of the countdown ring, which now sits close outside a small circle
+	draw_string(font, centre + Vector2(-w * 0.5, radius + RING_GAP + 34.0), label,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TARGETED)
 
 

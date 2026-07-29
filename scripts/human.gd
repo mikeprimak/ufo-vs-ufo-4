@@ -40,8 +40,10 @@ func _ready() -> void:
 	add_to_group("humans")      # human-specific subset (rival hunt AI, drop bookkeeping)
 	add_to_group("human")       # materialized (present in the world) — for the pool spawner's field count
 	# 6.1: banded lighting + the inverted-hull outline — abductables are one of
-	# the two things that outline (§3.2: outlined = interactable)
-	ArtPipeline.toonify(self, true)
+	# the two things that outline (§3.2: outlined = interactable). Routed through
+	# the palette (2026-07-28) so a blue-world arena gets the uniform warm-white
+	# glow instead, without this script knowing which world it is standing in.
+	ArtPipeline.paint_pickup(self)
 
 
 ## Yield metadata (3.3, ECONOMY_V2 §5): what the voomp gives the abductor.

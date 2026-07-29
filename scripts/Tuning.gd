@@ -87,7 +87,14 @@ var missile_point_and_shoot := true      # missiles home the assist mark at laun
 # ---- Machine gun (LIFTED; since 3.3 a regular SLOT ITEM with real ammo) ----
 var gun_damage := 2.0                    # low — reward sustained tracking
 var gun_fire_rate := 18.0                # shots/s
-var gun_spread_deg := 2.5                # per-shot random cone (half-angle)
+var gun_spread_deg := 2.5                # the cone (half-angle) the barrel may wander inside
+# 2026-07-28 user call: the scatter was per-shot RANDOM — left, right, left, a
+# machine that teleports its barrel. It's a RANDOM WALK now: each shot steps the
+# aim a little way from where the LAST shot went, so the stream snakes around
+# the cone the way a real gunner's barrel climbs and drifts.
+var gun_spread_step := 0.30              # fraction of the cone the barrel may move per shot
+var gun_spread_recentre := 0.90          # per-shot pull back toward the middle (<1) — stops it living on the rim
+var gun_spread_settle := 5.0             # /s the barrel drifts back to centre once you stop firing
 var gun_projectile_speed := 480.0        # visible tracers (user retune: was 220 — much faster/snappier)
 # Tracer LOOK (2026-07-27 user call: "larger, thicker, longer laser beams").
 # A hot white core inside an additive sheath in the SHOOTER'S identity colour —
@@ -194,8 +201,11 @@ var sniper_damage := 50.0                # 33% of the 150 pool (was 150 = an ins
 var sniper_range := 300.0                # aim-line reach, same as the gun
 var sniper_charge_s := 2.0               # was 3.0 (user call) — the countdown ring shows it
 var sniper_charge_speed_scale := 0.4     # movement while charging (§2.5: full speed too safe, frozen a death sentence)
-var sniper_hold_cone_deg := 8.0          # THE RETICLE: half-angle of the scope circle; the HUD derives its
-                                         # pixel radius from this + the zoom FOV, so what you see is the hit test
+var sniper_hold_cone_deg := 1.6          # THE RETICLE: half-angle of the scope circle; the HUD derives its
+                                         # pixel radius from this + the zoom FOV, so what you see is the hit test.
+                                         # 2026-07-28 user call: "make the sniper targeted area much smaller,
+                                         # about 80% smaller" — 8.0 → 1.6 is 80% off the RADIUS (the circle you
+                                         # see). ~189px across at 720p/30 FOV became ~38px: a scope, not a net.
 var sniper_zoom_fov := 30.0              # the zoomed forward view (normal cam 75)
 var sniper_cam_blend_s := 0.2            # camera transition — fast but visibly HAPPENING to you (§2.5)
 var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
@@ -218,8 +228,12 @@ var mine_trigger_radius := 9.0           # ANY saucer inside this → detonation
 var mine_radius := 14.0                  # blast reach (was 8) — going near it hurts
 var mine_damage := 40.0
 var mine_knockback := 20.0
-var cloak_s := 10.0                      # §3.4 duration
-var cloak_fire_reveal_s := 0.4           # firing shows you at half-transparency this long per shot (§3.4)
+# CLOAK HAS NO TIMER (2026-07-28 user call: "cloak should last until you fire a
+# weapon, or take damage — remove the timer element"). `cloak_s` and
+# `cloak_fire_reveal_s` are DELETED, not retuned: the cloak now ends on a
+# condition, not a clock. Firing ends it outright (no more half-visible beat),
+# and so does any damage that lands on you — you are hidden, not intangible, so
+# a bullet you happen to be standing in still finds you and still uncloaks you.
 var cloak_self_alpha := 0.18             # PER-SURFACE opacity of your OWN cloaked hull. Low because a
                                          # saucer is ~6 overlapping primitives and the alpha stacks —
                                          # 0.18 per surface renders as a readable ghost (screenshot-tuned)
@@ -241,7 +255,15 @@ var swipe_dive_lerp := 12.0              # /s hover follow during the dive — t
 # ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
 var match_time := 180.0                  # s — the one end condition since 3.4
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
-var kill_credit_window := 4.0            # s your last aggressor keeps kill credit if the wall/terrain finishes you
+# KILL CREDIT IS BY DAMAGE (2026-07-28 user call: "I did 80% of the damage, then
+# another ufo killed it and got credit — it felt unfair"). Every saucer keeps a
+# ledger of who has hurt it lately; the kill goes to whoever did the MOST, and
+# the killing blow only breaks ties. The ledger is per-life and each attacker's
+# entry expires this long after their last hit, so a chip from a minute ago can
+# never out-vote the saucer you actually just fought. It also subsumes the old
+# `kill_credit_window`: shove someone into a mesa and the terrain damage credits
+# nobody, but YOUR entry is still the biggest, so the shove still scores.
+var damage_credit_memory_s := 10.0       # s an attacker's damage stays on the victim's ledger
 
 # ---- Diegetic regen (3.5 mechanism, ABUNDANCE retune 2026-07-24 — user
 # ---- playtest ruling: weapons and health PLENTIFUL, spread everywhere; "as
@@ -306,7 +328,14 @@ var boost_cam_ease := 4.0
 # ---- on LB, persists until it eats a missile-class hit) ----
 var shield_reflect_chance := 0.75        # odds a deflected bullet snaps back at the shooter (user retune: was 0.25 — shield should punish shooters)
 var shield_reflect_cone_deg := 6.0
-var shield_radius := 2.2
+var shield_radius := 2.2                 # HORIZONTAL radius — clears the widest saucer rim (1.82)
+# LOOK (2026-07-28 user call: "punch up the shield visuals, still low-spec — one
+# easy one is make it an oval reflecting the ufo shape"). Three unshaded meshes
+# total, no shader, no texture, no light: squashed shell + a front-culled inner
+# glow + an equator band. See shield_item.gd.
+var shield_height_scale := 0.58          # vertical squash — a saucer-shaped bubble, not a beach ball
+var shield_spin_deg := 22.0              # °/s lazy counter-rotation of the band vs the shell — it reads as ENERGY
+var shield_breath_hz := 0.55             # slow opacity breath so a resting bubble is never a dead decal
 
 # ---- Health (3.4 — NO regeneration of ANY kind: health comes ONLY from
 # ---- abducting humans/livestock, ECONOMY_V2 §2; pool generous so fights are
@@ -357,6 +386,13 @@ var wreck_drag := 0.6                    # /s horizontal drag on the tumbling hu
 # ---- swipe steal window: beam speed IS swipe safety) · size (visual + hitbox
 # ---- — bigger is easier to hit and easier to fly through for the steal) ----
 var player_saucer := "classic"           # profile the player flies (select UI is Phase 7; roster_test keys 1-5 cycle it)
+# ⚑ HULL VARIETY SIDELINED (2026-07-28 user call: "all ufos should share the
+# same shape as the current user ufo; sideline the ufo variety — do NOT delete
+# the backend code, we will rework and re-implement it later"). Every saucer
+# builds THIS hull whatever profile it flies; set to "" to restore per-profile
+# silhouettes. `saucer_hulls.gd` is untouched below its one-line diversion, and
+# the stats below still vary per profile — this is SHAPE only.
+var saucer_hull_override := "classic"    # "" = per-profile hulls (the sidelined system)
 var saucer_profiles := {
 	"classic": {"name": "Classic", "speed": 1.0, "accel": 1.0, "turn": 1.0,
 			"durability": 1.0, "beam_radius": 1.0, "beam_strength": 1.0, "size": 1.0},
@@ -400,6 +436,17 @@ var ram_min_speed_frac := 0.35           # below this fraction of max speed, con
 var ram_reaction_frac := 0.5             # rammer's share of the knockback (equal mass v1)
 var knockback_decay := 3.0               # /s exponential decay of shove velocity
 var missile_stagger := 6.0               # units/s impulse on missile hit — never control loss
+
+# ---- BLUE WORLD (ART_DIRECTION_SPEC_BLUE_WORLD.md — the palette scheme the
+# ---- Kansas arena is built in; Sector 51 and the Crucible keep the §4 night
+# ---- palette, and the two are meant to be compared). Three colour classes:
+# ---- world = one desaturated blue hue · saucers = whole-body vivid saturated
+# ---- · pickups = uniform warm white. Nothing crosses over. ----
+var blue_saucer_emission := 0.45         # emission on top of the flat hull colour — enough to bloom, low enough that the HUE survives the clip
+var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world
+var blue_glow_strength := 0.55           # the §5 bloom. 0.0 turns glow OFF outright — the first dial to reach for if integrated graphics dips
+var blue_glow_bloom := 0.10              # keep TIGHT (§5): turned up, everything smears into mush and the silhouettes go, and silhouette is load-bearing here
+var blue_glow_hdr_threshold := 0.9       # only the emissive classes (saucers, pickups) clear this — the world never blooms
 
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)

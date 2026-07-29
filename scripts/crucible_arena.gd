@@ -95,6 +95,9 @@ var _mat_glow_dim := _emit(Color("6fa6c8"), 1.1)
 
 func _enter_tree() -> void:
 	var t0 := Time.get_ticks_msec()
+	# every arena declares its palette before anything paints itself (2026-07-28,
+	# the blue-world scheme) — this one is the §4 night look, unchanged
+	ArtPipeline.declare_palette(ArtPipeline.PALETTE_NIGHT)
 	_rng.seed = SEED
 	_place_hatches()
 	_build_terrain()

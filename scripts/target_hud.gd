@@ -34,6 +34,7 @@ const COL_HP_LO := Color("ff3b3b")
 
 var _mark_t := 0.0
 var _kill_t := 0.0
+var _assist_t := 0.0         # you hurt them, someone else was credited (2026-07-28)
 var _tags := {}              # victim Node -> seconds of tag life left
 var _drawn := false          # something was on the canvas last frame — needs one clearing repaint
 
@@ -44,22 +45,36 @@ var _drawn := false          # something was on the canvas last frame — needs 
 
 func _ready() -> void:
 	GameState.damage_dealt.connect(_on_damage)
+	GameState.kill_scored.connect(_on_kill)
 
 
-func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> void:
+func _on_damage(attacker: Node, victim: Node, _amount: float, _lethal: bool) -> void:
 	if attacker != _player or victim == _player:
 		return
 	_mark_t = Tuning.hitmarker_s
-	if lethal:
+	# the tag stays booked even on a lethal hit: _draw_tags skips wrecked bodies
+	# anyway, and the entry is what tells us an ASSIST is owed a moment later
+	_tags[victim] = Tuning.enemy_tag_s
+
+
+## KILL is credit-driven since 2026-07-28, not killing-blow-driven — the board
+## and the callout can never disagree. If you were working on someone and
+## somebody ELSE was credited, you get ASSIST instead: without it, damage-based
+## credit would look like the game quietly eating your kills.
+func _on_kill(killer: Node, victim: Node) -> void:
+	if victim == _player:
+		return
+	if killer == _player:
 		_kill_t = Tuning.hitmarker_kill_s
-		_tags.erase(victim)   # nothing to report on a corpse
-	else:
-		_tags[victim] = Tuning.enemy_tag_s
+	elif _tags.has(victim):
+		_assist_t = Tuning.hitmarker_kill_s
+	_tags.erase(victim)   # nothing to report on a corpse (and it respawns soon)
 
 
 func _process(delta: float) -> void:
 	_mark_t = maxf(_mark_t - delta, 0.0)
 	_kill_t = maxf(_kill_t - delta, 0.0)
+	_assist_t = maxf(_assist_t - delta, 0.0)
 	var stale: Array = []
 	for v in _tags:
 		_tags[v] -= delta
@@ -67,15 +82,19 @@ func _process(delta: float) -> void:
 			stale.append(v)
 	for v in stale:
 		_tags.erase(v)
-	if _mark_t > 0.0 or _kill_t > 0.0 or not _tags.is_empty():
+	if _busy():
 		queue_redraw()
 	elif _drawn:
 		_drawn = false
 		queue_redraw()   # one last repaint to clear the canvas
 
 
+func _busy() -> bool:
+	return _mark_t > 0.0 or _kill_t > 0.0 or _assist_t > 0.0 or not _tags.is_empty()
+
+
 func _draw() -> void:
-	_drawn = _mark_t > 0.0 or _kill_t > 0.0 or not _tags.is_empty()
+	_drawn = _busy()
 	_draw_tags()
 	_draw_hitmarker()
 
@@ -83,7 +102,7 @@ func _draw() -> void:
 # ------------------------------------------------------------------ hitmarker
 
 func _draw_hitmarker() -> void:
-	if _mark_t <= 0.0 and _kill_t <= 0.0:
+	if _mark_t <= 0.0 and _kill_t <= 0.0 and _assist_t <= 0.0:
 		return
 	var c: Vector2 = _aim.reticle_pos
 	if _mark_t > 0.0:
@@ -98,16 +117,25 @@ func _draw_hitmarker() -> void:
 		for n in DIAGONALS:
 			draw_line(c + n * spread, c + n * (spread + 8.0), col, 2.5, true)
 	if _kill_t > 0.0:
-		var kk := _kill_t / Tuning.hitmarker_kill_s
-		var col2 := Color(1.0, 0.35, 0.3, minf(1.0, kk * 1.6))
-		var px := int(26 + 10 * (1.0 - kk))
-		var w := _font.get_string_size("KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		# well above the crosshair: the enemy health tag of whoever you just
-		# killed can still be on screen at that height (screenshot-tuned)
-		var at := c + Vector2(-w * 0.5, -62.0)
-		draw_string(_font, at + Vector2(2, 2), "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px,
-			Color(0, 0, 0, 0.7 * col2.a))
-		draw_string(_font, at, "KILL", HORIZONTAL_ALIGNMENT_LEFT, -1, px, col2)
+		_draw_callout(c, "KILL", _kill_t, 26, Color(1.0, 0.35, 0.3))
+	elif _assist_t > 0.0:
+		# quieter than KILL in every dimension — smaller, cooler, dimmer. It is
+		# an explanation ("your damage counted, someone else finished them"),
+		# not a reward, and it must never be mistaken for one.
+		_draw_callout(c, "ASSIST", _assist_t, 19, Color(0.62, 0.82, 0.95, 0.75))
+
+
+## The callout above the crosshair. Set well clear of it: the enemy health tag
+## of whoever just died can still be on screen at that height (screenshot-tuned).
+func _draw_callout(c: Vector2, text: String, life: float, base_px: int, tint: Color) -> void:
+	var k := life / Tuning.hitmarker_kill_s
+	var col := Color(tint.r, tint.g, tint.b, minf(tint.a, k * 1.6 * tint.a))
+	var px := int(base_px + (base_px * 0.38) * (1.0 - k))
+	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var at := c + Vector2(-w * 0.5, -62.0)
+	draw_string(_font, at + Vector2(2, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+		Color(0, 0, 0, 0.7 * col.a))
+	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
 # ----------------------------------------------------------- enemy health tags

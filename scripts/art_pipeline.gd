@@ -45,12 +45,59 @@ const IDENTITY_COLORS: Array[Color] = [
 	Color("7cff4d"),  # lime
 ]
 
+## ---- PALETTE MODE (2026-07-28, ART_DIRECTION_SPEC_BLUE_WORLD.md) ------------
+## The blue-world spec is explicitly a SECOND scheme, not a replacement: "it
+## supersedes that spec's palette section and its dark-saucer-body decision FOR
+## THIS TEST WORLD ONLY, so the two can be compared." So it lives here as a mode
+## rather than as an edit — every arena declares which palette it is built in,
+## and NIGHT behaviour is byte-identical to what it always was.
+##
+##   NIGHT — ART_DIRECTION_SPEC §4: dark hull + identity strips, banded world.
+##   BLUE  — three jobs, three colour classes that never borrow from each other:
+##           the world is one desaturated blue hue (value + silhouette only),
+##           saucers are WHOLE-BODY vivid saturated, pickups are uniform warm
+##           white. Nothing crosses over — that separation IS the readability
+##           system, which is why it has to be enforced in one place.
+const PALETTE_NIGHT := 0
+const PALETTE_BLUE := 1
+
+## Set by the arena builder in _enter_tree, which runs before any saucer or
+## abductable _ready (Godot propagates enter_tree across the whole added subtree
+## before it propagates ready). It is a static on an autoload-free script, so it
+## outlives scene changes — every arena MUST declare its own, or it inherits the
+## last one played.
+static var palette := PALETTE_NIGHT
+
+## BLUE-world player hues (spec §3). Vivid and saturated, and **none of them is
+## blue** — blue is the world, so a blue saucer would camouflage. The spec
+## offers six candidates for five players and asks for one to be dropped; this
+## project fields SIX combatants (you + five rivals), so all six are used and
+## spec open #1 resolves itself. Ordered player-first, like the night set.
+const BLUE_IDENTITY_COLORS: Array[Color] = [
+	Color("2bff6b"),  # green — the player
+	Color("ffe81f"),  # yellow
+	Color("ff8a1f"),  # orange
+	Color("ff2e4c"),  # red
+	Color("ff4fd8"),  # pink
+	Color("a64bff"),  # purple
+]
+
+## Every pickup in the blue world is the SAME warm white at the SAME brightness
+## (spec §4): categories are read by silhouette, never by hue or by how bright
+## they are. Warm because it is neither the world's blue nor any player's hue —
+## firelight against a cold night, and the only warm light in the world is
+## sitting on exactly the things you are there to harvest.
+const PICKUP_WARM := Color("ffe6bf")
+
 static var _cache := {}                    # source material rid + outline -> toon material
 static var _outline_mat: ShaderMaterial = null
+static var _saucer_mats := {}              # identity colour -> one flat hull material
+static var _pickup_mat: StandardMaterial3D = null
 
 
 static func identity_color(index: int) -> Color:
-	return IDENTITY_COLORS[index % IDENTITY_COLORS.size()]
+	var pool := BLUE_IDENTITY_COLORS if palette == PALETTE_BLUE else IDENTITY_COLORS
+	return pool[index % pool.size()]
 
 
 ## The colour of whatever a weapon/beam/mine belongs to. Every FX builder calls
@@ -108,16 +155,129 @@ static func apply_identity(root: Node, color: Color) -> void:
 			mi.set_surface_override_material(i, dup)
 
 
+## ---- The two painting entry points -----------------------------------------
+## Everything that is not scenery goes through one of these, so the palette rule
+## is enforced in ONE place instead of at every call site. Both are safe to call
+## again (a live roster swap rebuilds a hull from scratch).
+
+## A saucer: hero object, always outlined. NIGHT paints a dark hull with identity
+## strips; BLUE paints the WHOLE craft in the player's one saturated hue (spec
+## §3) — body, dome, lights, all of it. That is not decoration: a fully
+## saturated craft against a desaturated one-hue world cannot be lost at any
+## distance or angle, and because the whole hull is the colour there is nothing
+## to occlude when it banks or spins.
+static func paint_saucer(body: Node, visual: Node3D, color: Color) -> void:
+	if palette != PALETTE_BLUE:
+		toonify(body, true)
+		apply_identity(visual, color)
+		return
+	for mi in _mesh_instances(visual):
+		mi.material_override = _saucer_material(color, _is_accent(mi))
+	# the body outside Visual (the blob shadow) still wants the normal treatment;
+	# it is transparent, so _convert passes it straight through
+	toonify(body, false)
+
+
+## Was this part authored as an accent (nose, canopy, rim lights)? Those are the
+## emissive materials in saucer_hulls.gd — the same ones apply_identity() repaints
+## under the night palette. Read BEFORE the override goes on, obviously.
+static func _is_accent(mi: MeshInstance3D) -> bool:
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return false
+	var src: Material = mi.get_surface_override_material(0)
+	if src == null:
+		src = mi.mesh.surface_get_material(0)
+	var std := src as StandardMaterial3D
+	return std != null and std.emission_enabled
+
+
+## An abductable: the other outlined class (§3.2 — outlined = interactable).
+## NIGHT keeps the per-scene night colours; BLUE makes the WHOLE object uniform
+## warm-white emissive — the whole cow, the whole tractor, the whole farmer.
+static func paint_pickup(root: Node) -> void:
+	if palette != PALETTE_BLUE:
+		toonify(root, true)
+		return
+	var mat := _pickup_material()
+	for mi in _mesh_instances(root):
+		mi.material_override = mat
+
+
+## Flat, unshaded, emissive, outlined. Unshaded because the banded moonlight
+## would put half the craft in shadow and the whole point is that the colour is
+## constant from every angle; emissive on top so a tight bloom picks it out
+## without any object ever lighting the world (spec §5 — emissive costs nothing
+## precisely because it illuminates nothing).
+##
+## TWO VALUES OF THE ONE HUE, and the second one is load-bearing rather than
+## decorative. Painting every part flat-identical passed the spec's readability
+## test and failed a different one that a render caught immediately: with the
+## nose the same colour as the hull **you cannot tell which way a saucer is
+## pointing**, and facing IS the aim (AIMING_SPEC §3, saucer_hulls rule 1). So
+## the accent parts — nose, canopy, rim lights — burn hotter than the body.
+## That is not a second colour: it is VALUE variety inside one hue, exactly the
+## technique the blue spec itself prescribes for the world (§2, "hue variety is
+## what kills a minimal palette; value variety does not"). One craft, one hue,
+## and you can still read where its nose is at fifty units.
+## Two materials per identity colour, so six saucers share twelve, not sixty.
+static func _saucer_material(color: Color, accent: bool) -> StandardMaterial3D:
+	var key := color.to_html(false) + ("+a" if accent else "")
+	if _saucer_mats.has(key):
+		return _saucer_mats[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color.lerp(Color(1, 1, 1), 0.5) if accent else color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = Tuning.blue_saucer_emission * (2.6 if accent else 1.0)
+	m.next_pass = _shared_outline()
+	_saucer_mats[key] = m
+	return m
+
+
+## ONE material for every pickup in the world — same hue, same brightness, by
+## rule (spec §4: brightness tiers are explicitly rejected; silhouette does all
+## the categorising). Being literally one material is also the cheapest possible
+## answer for ~90 abductables.
+static func _pickup_material() -> StandardMaterial3D:
+	if _pickup_mat == null:
+		_pickup_mat = StandardMaterial3D.new()
+		_pickup_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pickup_mat.albedo_color = PICKUP_WARM
+		_pickup_mat.emission_enabled = true
+		_pickup_mat.emission = PICKUP_WARM
+		_pickup_mat.emission_energy_multiplier = Tuning.blue_pickup_emission
+		_pickup_mat.next_pass = _shared_outline()
+	return _pickup_mat
+
+
 static func terrain_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN_SHADER
 	return m
 
 
-static func sky_material() -> ShaderMaterial:
+## EVERY arena declares its palette in _enter_tree. This is a static that
+## outlives scene changes, so an arena that forgets inherits whatever was played
+## last — hence the declaration is the API, not the variable. Switching modes
+## drops the blue caches: their contents are keyed on a colour pool and on
+## Tuning dials that only mean anything inside one mode.
+static func declare_palette(p: int) -> void:
+	if p == palette:
+		return
+	palette = p
+	_saucer_mats.clear()
+	_pickup_mat = null
+
+
+## `overrides` are night_sky.gdshader uniforms — the blue world retunes the
+## gradient, haze and moon through it rather than through a second shader.
+static func sky_material(overrides := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SKY_SHADER
 	m.set_shader_parameter("moon_dir", MOON_DIR)
+	for k in overrides:
+		m.set_shader_parameter(k, overrides[k])
 	return m
 
 

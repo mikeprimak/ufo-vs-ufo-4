@@ -10,7 +10,11 @@ extends Control
 ## sky, a low horizon glow, a still starfield, and one saucer silhouette.
 ##
 ## Keyboard, mouse and gamepad all work: the buttons are a VBox, so Godot wires
-## up/down focus for free, and START has focus from the first frame.
+## up/down focus for free, and START has focus from the first frame. The pad is
+## backstopped by scripts/menu_nav.gd (2026-07-28 user ask) — left stick as well
+## as D-pad, and any nav press re-grabs focus if a stray mouse click dropped it.
+
+const MenuNav := preload("res://scripts/menu_nav.gd")
 
 const STARS := 90
 const SKY_TOP := Color(0.035, 0.030, 0.075)
@@ -75,8 +79,13 @@ func _build() -> void:
 	box.add_child(quit)
 	start.grab_focus()
 
+	var nav := MenuNav.new()
+	nav.name = "MenuNav"
+	add_child(nav)
+	nav.setup([start, quit])
+
 	var hint := Label.new()
-	hint.text = "WASD move  ·  MOUSE aim  ·  LMB offensive item  ·  E defensive item"
+	hint.text = "WASD / STICK move  ·  MOUSE / STICK aim  ·  LMB / RB offensive  ·  E / LB defensive"
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(INK.r, INK.g, INK.b, 0.5))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -95,7 +104,27 @@ func _button(text: String) -> Button:
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", ACCENT)
 	b.add_theme_color_override("font_focus_color", ACCENT)
+	b.add_theme_color_override("font_pressed_color", ACCENT)
+	# a lit plate on the SELECTED entry, not just a colour swap on the word: on a
+	# pad the selection is the only cursor there is, so it has to be unmissable
+	b.add_theme_stylebox_override("normal", _plate(Color(0.06, 0.05, 0.11, 0.55), 0.20))
+	b.add_theme_stylebox_override("hover", _plate(Color(0.10, 0.13, 0.22, 0.85), 0.85))
+	# focus draws OVER normal/hover rather than instead of them, so it is border
+	# only — a second filled plate would just stack into mud
+	b.add_theme_stylebox_override("focus", _plate(Color(0, 0, 0, 0.0), 1.0))
+	b.add_theme_stylebox_override("pressed", _plate(Color(0.04, 0.05, 0.09, 0.95), 1.0))
 	return b
+
+
+func _plate(bg: Color, edge_a: float) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.set_border_width_all(2)
+	s.border_color = Color(ACCENT.r, ACCENT.g, ACCENT.b, edge_a)
+	s.set_corner_radius_all(3)
+	s.content_margin_top = 10.0
+	s.content_margin_bottom = 10.0
+	return s
 
 
 func _quit() -> void:

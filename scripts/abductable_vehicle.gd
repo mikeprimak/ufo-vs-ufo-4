@@ -14,7 +14,7 @@ extends "res://scripts/human.gd"
 func _ready() -> void:
 	add_to_group("abductable")  # the explicit ECONOMY §3 opt-in — and nothing else
 	idle_sway = category == "livestock"  # a cow shifts its weight; a parked truck doesn't
-	ArtPipeline.toonify(self, true)  # 6.1: abductables outline (§3.2)
+	ArtPipeline.paint_pickup(self)  # 6.1: abductables outline (§3.2); palette-routed
 
 
 func yield_kind() -> String:

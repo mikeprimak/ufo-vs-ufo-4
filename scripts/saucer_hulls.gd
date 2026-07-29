@@ -29,7 +29,21 @@ static var _glass_mat: StandardMaterial3D = null     # dim canopies — same hue
 ## Rebuild `visual`'s geometry as the given profile's hull. Safe to call again
 ## at runtime (roster_test swaps profiles live) — everything except the Lights
 ## node is discarded and rebuilt from scratch, so nothing compounds.
+##
+## ⚑ HULL VARIETY IS SIDELINED (2026-07-28 user call: "all ufos should share the
+## same shape as the current user ufo; sideline the ufo variety — do NOT delete
+## the backend code, we will rework and re-implement it later"). So this is a
+## ONE-LINE diversion at the single chokepoint and nothing below it changed: all
+## five hull builders, their comments and their geometry are intact and still
+## reachable. `Tuning.saucer_hull_override = ""` restores per-profile hulls
+## immediately, with no other edit anywhere.
+##
+## Note this is SHAPE only. The roster's stats (speed/accel/turn/durability/beam
+## and the `size` multiplier that scales the hull) are gameplay and still vary
+## per profile — a Mothership is the same silhouette, bigger and tougher.
 static func build(visual: Node3D, id: String) -> void:
+	if Tuning.saucer_hull_override != "":
+		id = Tuning.saucer_hull_override
 	var lights := visual.get_node_or_null("Lights") as Node3D
 	if lights == null:
 		lights = Node3D.new()

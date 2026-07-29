@@ -12,6 +12,13 @@ extends Control
 ## that will not exist a frame later.
 ##
 ## Built in code with primitives, like the rest of the UI — no textures.
+##
+## Gamepad: PLAY AGAIN takes focus the moment the screen appears, and
+## scripts/menu_nav.gd (2026-07-28 user ask) backstops the pad — left stick as
+## well as D-pad, B returns to the menu, and any nav press re-grabs focus if a
+## stray click dropped it. It runs while the tree is paused like everything here.
+
+const MenuNav := preload("res://scripts/menu_nav.gd")
 
 const INK := Color(0.90, 0.95, 1.0)
 const ACCENT := Color(0.30, 0.78, 1.0)
@@ -56,6 +63,11 @@ func _build() -> void:
 	var menu := _button("RETURN TO MENU")
 	menu.pressed.connect(GameState.go_to_menu)
 	box.add_child(menu)
+
+	var nav := MenuNav.new()
+	nav.name = "MenuNav"
+	add_child(nav)
+	nav.setup([_again, menu], GameState.go_to_menu)
 
 
 func _label(text: String, px: int, preset: int, top: float, height: float) -> Label:

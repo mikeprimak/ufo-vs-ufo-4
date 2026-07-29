@@ -2,7 +2,96 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-28, nineteenth sitting, close) — **✅ THE TRAVEL SOUND IS CONVERGED AND PORTED INTO THE GAME**
+## ⚑ CURRENT (2026-07-28, twentieth sitting, part 2) — **KANSAS + THE BLUE WORLD, AND EVERY SAUCER IS ONE SHAPE** — ⏳ UNPLAYED
+
+Two new root specs landed (`ART_DIRECTION_SPEC_BLUE_WORLD.md`, `KANSAS_ARENA_SPEC.md`) and both are built, plus the shared-hull ruling. **Play it at `tests/kansas_test.tscn`.** Nothing existing was replaced — Sector 51 is still the default arena and still renders in the night palette, verified by render.
+
+### THE BLUE WORLD IS A MODE, NOT AN EDIT
+The spec's own header says it supersedes the §4 palette **for its test world only, so the two can be compared** — so it is a palette *mode* in `ArtPipeline`, and **every arena now declares which one it is built in** (`declare_palette`, first thing in `_enter_tree`). Sector 51 and the Crucible declare NIGHT; Kansas declares BLUE. Everything that isn't scenery paints itself through two new entry points, `paint_saucer` / `paint_pickup`, so the three-class rule is enforced in one place instead of at every call site.
+
+- **The world** is one desaturated blue hue, value and silhouette only — a six-step ladder, and **nothing in the world is emissive.** Sector 51 and the Crucible light their scenery with cold blue glow strips; Kansas deliberately doesn't, so the only glowing things are the saucers and the loot.
+- **Saucers** are whole-body vivid saturated: green (you) · yellow · orange · red · pink · purple. **None is blue** — blue is the world. The spec offered six candidates for five players and asked for one to be dropped; we field six combatants, so all six are used and spec open #1 resolves itself.
+- **Pickups** are one shared uniform warm-white emissive material on every mesh of every abductable — same hue, same brightness, by rule. Categories read by silhouette only.
+- **Bloom** is on and deliberately tight (glow levels 1-2). `Tuning.blue_glow_strength = 0.0` kills it outright — first dial to reach for if the frame rate dips.
+
+### ⚑ A render caught the one thing the palette spec doesn't cover
+Painted literally flat, per §3, **you cannot tell which way a saucer is pointing** — and facing IS the aim. So the accent parts (nose, canopy, rim lights) burn ×2.6 hotter with albedo half-way to white. That's not a second colour: it's **value** variety inside one hue, which is exactly the technique the spec prescribes for the world. Written back into the spec as new §3.2.
+
+### EVERY SAUCER IS THE SAME SHAPE — sidelined, not deleted
+All UFOs build your classic hull. `Tuning.saucer_hull_override` is the whole mechanism; `saucer_hulls.gd` keeps all five builders intact behind a one-line diversion, and setting the flag to `""` restores per-profile silhouettes with no other edit anywhere (there's a test asserting that restore still works, so the sidelined system can't rot). **Shape only** — stats and the size multiplier still vary, so a Mothership is the same silhouette, bigger and tougher.
+
+### KANSAS — center-and-ring
+Ten farmsteads (barn + paired silos + farmhouse), two grain-elevator stacks flanking the east gate, water towers, a centre windmill, all in a cover ring from r98 to r206 around an **open middle** with the densest and best loot and nowhere to hide. Four cardinal gates are the only ways in. Painted on the Kansas quarter-section grid with centre-pivot irrigation circles. Military yield is spec §5.1's recommended option 1 — **the National Guard driving in along the roads**. Regen is diegetic per §5.3: farmers out of doorways, cows off pasture gates, vehicles down the roads. **Everything shorter than hover height is decor with no collider** — a 2u fence collider is read as *ground* by the hover ray and would lift saucers onto it.
+
+### Verified
+**`tests/kansas_probe.tscn` is permanent and PASSES** — it audits the palette declaration, population + §5 bias, cover clearance (min 15u vs hover 9), respawn clearance, plains slope (0.10 ≈ 6°), the centre being 3.6× denser per unit area than the ring, the open middle *staying* open, and **all four gates being flyable**. Throwaway harness (deleted) **23/23**. All 19 scenes + the menu headless exit 0, zero SCRIPT/engine ERROR. **Plus seven renders** — and looking caught five things exit codes couldn't: the missing forward tell (above), gate approaches painted as angular wedges that fanned into searchlights on the ground, dark roofs making the ring read as a hole from the air, a pre-whitened bubble... and the probe caught four more before a screenshot could (a grain elevator parked in a doorway, the barnyard drawing no offensive loot at all, a farmhouse clearing hover by exactly 3u, a respawn point falling back onto a barn).
+
+### ⚑ And a real bug that was quietly breaking identity colour everywhere
+`GameState._combatants` never dropped freed entries, and identity colour is `combatants().find(body)` — `Array.find()` across a freed element throws and returns -1, so **every saucer got the player's colour**. Hidden in normal play because `reset()` runs on scene transitions. `register()` prunes now — and the prune had to be written with **untyped locals**, because `for c in _combatants` types the loop variable and a typed read of a freed node throws *before* the validity guard, so the first version of the fix silently did nothing. Third time this trap has bitten: **`is_instance_valid` before `as`, and never iterate a typed array of possibly-freed nodes.**
+
+### How to playtest Kansas
+- **The palette is the test.** Fly the middle: can you track five rivals by colour alone, at range, against the blue? Can you tell a cow from a tractor from a farmer by silhouette alone now that they are all the same warm white? (Spec §4's fallback — a muted warm tint per category — is deliberately NOT applied; it's only for categories that actually confuse in play.)
+- **Can you tell which way you and other saucers are pointing?** That's the §3.2 addition. If the hot nose still isn't enough, say so — it's the one place I departed from the spec text.
+- **Does center-and-ring work?** Sit in the ring and fight; then cross into the middle for the good loot and see whether it feels like a commitment or just like a walk. Dials: `CENTER_R` 92, four gates at ±11°.
+- **Is the loot balance right?** The middle is 3.6× denser on purpose (spec §6). Too greedy, or not tempting enough?
+- **Perf (F3) matters more here than usual** — glow is a new full-screen pass, and this arena has 57 obstacles plus a lot of decor. If integrated graphics dips, `blue_glow_strength = 0.0` first.
+- **Then check nothing regressed:** `tests/arena_test.tscn` must still be the night look with dark hulls and identity strips.
+
+### Open, and deliberately so
+- **No arena-select UI** — Kansas is a test scene, exactly like the Crucible. START GAME still loads Sector 51.
+- **`arena_test` still renders in DAYLIGHT** (the carried 6.1 bug below). Kansas owns its own environment, so it isn't affected.
+- The blue spec's §4 muted-warm-tint fallback is unapplied by instruction; spec opens #2/#3/#6 are first-pass values to be tuned by eye.
+
+### Suggested commit message
+`Kansas farmland arena in the new blue-world palette; all saucers share one hull (variety sidelined)`
+
+---
+
+## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 1) — **SIX-ITEM USER BATCH: KILL CREDIT, GAMEPAD MENUS, GUN SPREAD, SHIELD LOOK, CLOAK, SNIPER RETICLE** — ⏳ UNPLAYED
+
+**Mike sent six asks in one message; all six are built, verified and documented. Nothing here has been played.** Note the *previous* six-item batch and the travel sound are ALSO still unplayed — see the sitting below; that checklist stands.
+
+### 1. KILL CREDIT NOW FOLLOWS DAMAGE — the fairness fix
+His report: *"I did 80% of the damage, then another ufo killed it and got credit. It felt unfair."* Every saucer now keeps a **per-life damage ledger**; the kill goes to **whoever did the most**, and the killing blow only breaks **ties**. An attacker's entry expires 10s after their last hit (`damage_credit_memory_s`), so old chip damage can never out-vote the saucer you actually just fought, and it's wiped on respawn.
+
+**I considered separate assist scoring and rejected it** — the board is one number ("most kills wins", CLAUDE.md §5), and a second currency needs columns, a results line and a rule about what an assist is worth, to answer a question one number already answers. But the *feedback* had to move: since credit no longer follows the last shot, the crosshair KILL callout can't hang off the `lethal` flag or the HUD would claim kills the board didn't give you. New `GameState.kill_scored(killer, victim)` drives it, plus a **quieter ASSIST callout** when someone else was credited for a saucer you'd been hurting — without it the new rule reads as the game eating your kills. **Deleted:** `kill_credit_window` (the ledger does shove-into-a-wall credit strictly better).
+
+### 2. GAMEPAD ON BOTH MENUS
+`scripts/menu_nav.gd`, one node per menu. **Left stick** (one push = one move, with a re-arm threshold), D-pad, A to press, **B on the results screen = RETURN TO MENU**, and hovering focuses so mouse and pad never disagree. It's a **fallback, not a re-binding** — Godot's defaults already cover the pad and the viewport consumes what it handles, so this node only sees what the engine didn't and the two can't double-fire. What it actually fixes: focus lost to a stray background click (any nav press re-grabs), the left stick (defaults lean on the D-pad), and hover/pad disagreement. Both screens now draw a **lit plate on the selection** instead of just recolouring the word — on a pad the selection is the only cursor there is.
+
+### 3. THE MACHINE GUN BARREL WALKS
+*"Each bullet should be moved within the cone from the last bullet's fired aim… not one side, fire, the other side, fire."* Exactly that: each shot steps ≤30% of the cone from where the last one went, with a gentle pull back toward the aim line so it can't camp the rim, still hard-clamped to the same 2.5° cone. **Accuracy is unchanged — only the order the rounds arrive in.** Between bursts the barrel settles home, so a fresh pull opens near centre.
+
+### 4. THE SHIELD IS AN OVAL, AND THREE MORE FREE THINGS
+Your suggestion (squashed to a saucer shape, 0.58) plus: a **front-culled additive copy of the shell** — you're seeing its far inner wall, and the path through the bubble is longest at the rim, so the silhouette lights up on its own (a fresnel out of geometry, not a shader); **two counter-rotating bands** (motion is what makes it read as energy rather than a decal); a slow opacity breath; and a 7% swell on every deflect. **Cost: four unshaded meshes, no shader, no texture, no light, no particle — and only while a shield is up.** It wears your identity colour.
+
+### 5. CLOAK HAS NO CLOCK
+Lasts until you **fire** or **take damage** (or wreck) — `cloak_s` and `cloak_fire_reveal_s` are deleted, and firing now uncloaks outright instead of showing you at 50% for a beat. Damage hooks the same `damage_dealt` chokepoint everything else uses, so a bullet you happened to fly into still finds you and switching the lights on is the price. It's a positioning tool with an honest cost now: you can't shoot from inside it, and no clock bails you out of a bad hiding place.
+
+### 6. THE SNIPER RETICLE IS 80% SMALLER
+`sniper_hold_cone_deg` **8.0 → 1.6** — 80% off the radius of the circle you see: **~189px across → ~38px**. Because the circle *is* the hit test, one dial moved the weapon and the HUD together. Two drawing numbers stopped being fixed pixels, and **a render caught why that mattered**: at 38px the TARGET corner brackets were the same size as the reticle and read as a smudge, so they're deleted below a 60px radius — the whole circle turning red says it louder anyway.
+
+### Plus one latent crash, found by this batch's harness
+`player_ufo._probe_excludes` and `GameState.respawn_point_for` both did a **typed cast before their validity guard** on the combatants list, which keeps entries for freed saucers — "Trying to cast a freed object" once per saucer per physics frame on teardown. Same shape as the fifteenth sitting's assist-mark fix. Both fixed. Standing rule: **`is_instance_valid` before `as`, never after.**
+
+### Verified
+Throwaway harness (deleted) **34/34** — the 80% damager beating the finisher, ties going to the finisher, stale damage losing, a wall kill still crediting the shover, a suicide crediting nobody · the barrel's worst step inside its budget over 400 rounds while never leaving the cone, and settling home · a cloak surviving 60 simulated seconds then dying to a shot and to a hit, with the hull genuinely un-ghosted after · the shield's four unshaded meshes, the oval, the front-culled glow, identity tint, counter-rotation · the cone at 1.6° and the derived pixel radius · pad nav moving, wrapping, refusing to scroll on a held stick, re-grabbing lost focus, and staying deaf while hidden. **All 17 playable scenes + the menu headless exit 0, zero SCRIPT/engine ERROR** (the known 1-ObjectDB-leak warning only). **Plus five rendered PNGs** — and looking caught the bracket problem above and a shield that had been pre-whitened into generic glass. Both fixed and re-shot.
+
+### How to playtest this batch
+- **Kill credit is the one to feel.** Grind a rival down, let another one steal the finish, and check the board: the kill should be yours, and the other player should see ASSIST. Then do it the other way — finish someone you barely touched and confirm you get ASSIST, not KILL. **Is 10s the right memory?** (`damage_credit_memory_s`.) Too long and a fight you left still counts; too short and a running battle loses its history.
+- **Menus with the pad only — put the mouse down.** Title → START → play → results → PLAY AGAIN → results → B → menu. Never touch the keyboard. Then click the background on the menu with the mouse and try the pad again: it must recover.
+- **Hold the machine gun on a strafing rival at range.** The stream should now snake rather than jitter. Dials: `gun_spread_step` (0.30) · `gun_spread_recentre` (0.90) · `gun_spread_settle` (5.0). If it feels *too* smooth (a laser hose), raise the step.
+- **Pop a shield and look at it** from the chase cam, in the night arena rather than these grey test renders — the additive layers are tuned to read against dark. Too busy? `shield_spin_deg` 0 kills the motion; `BAND_ALPHA` in the script kills the bands.
+- **Cloak, then try to play a fight with it.** Is "can't fire" too steep a price now that there's no clock, or is hiding-and-repositioning a real option? **Watch the rivals especially** — their AI pops a cloak when hurt and then keeps hunting, so they may uncloak themselves within a second. If it looks silly, the fix is in `rival_ufo`'s defensive judgement, not in the item.
+- **The sniper is the risky one.** 1.6° is a real scope. Can you actually hold a moving saucer in it for two seconds? If it's now impossible rather than demanding, **3.6° is "80% smaller by AREA"** and is the obvious second reading of your ask — one dial, `sniper_hold_cone_deg`. Also watch whether rivals ever land one (their fire cone is 12°, far wider than the reticle they now have to satisfy).
+- **Perf (F3):** four extra transparent surfaces per live shield is the only new cost. Integrated graphics must still hold ~60.
+
+### Suggested commit message
+`Kill credit by damage, gamepad menus, walking gun spread, oval shield, timerless cloak, 80% smaller sniper reticle`
+
+---
+
+## ⚑ PREVIOUS (2026-07-28, nineteenth sitting, close) — **✅ THE TRAVEL SOUND IS CONVERGED AND PORTED INTO THE GAME**
 
 **travel_mix_v4 was approved ("ok this is good. proceed") and `scripts/ufo_engine.gd` is fully rewritten** — the rejected pass-1 bob-hum is gone from the game. The engine now synthesises the converged recipe live: DEEPSUB pulsing bed + 9 Hz warble + sparse randomised accents (pulse ~54s / trill ~62s / rise ~44s, ±30% jitter), all levels breathing on slow LFOs, tanh soft ceiling, wreck fade. **The ACCENT BUS is in:** every accent fires `accent_started(kind, dur)` and `accent_env(kind)` returns the live 0..1 envelope — the contract for future antenna lights + hull micro-wobbles (Visual node only, never yaw; note `Tuning.wobble_*` already exists as reusable machinery).
 

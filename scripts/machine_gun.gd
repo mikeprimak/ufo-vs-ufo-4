@@ -17,6 +17,12 @@ const SPARK_POOL := 8
 
 var _firing := false
 var _cooldown := 0.0
+## Where the barrel is pointing INSIDE the spread cone, in radians off the aim
+## line (x = yaw, y = pitch). 2026-07-28 user call: the old code re-rolled this
+## from scratch every shot, so the stream jumped left-right-left like a machine
+## teleporting its barrel. It's a random WALK now — each shot steps a short way
+## from wherever the last one went, so the scatter is a continuous drift.
+var _barrel := Vector2.ZERO
 var _tracers: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
 var _spark_mat: StandardMaterial3D
@@ -109,6 +115,10 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	# barrel settles back to the aim line between bursts, so a fresh trigger pull
+	# always opens near the centre instead of resuming a stale drift
+	if not _firing and _barrel != Vector2.ZERO:
+		_barrel = _barrel.lerp(Vector2.ZERO, minf(Tuning.gun_spread_settle * delta, 1.0))
 	if player.is_wrecked():
 		return
 	if not slots.offensive_is("machine_gun"):
@@ -147,14 +157,7 @@ func _fire() -> void:
 			var cos_p := sqrt(maxf(1.0 - sin_p * sin_p, 0.0))
 			dir = Vector3(bent.x * cos_p, sin_p, bent.z * cos_p)
 
-	# real-gun spread: each shot smeared inside a narrow cone — reads as a
-	# stream, and at range the scatter gives grazing hits on movers
-	if Tuning.gun_spread_deg > 0.0:
-		var perp := dir.cross(Vector3.UP)
-		if perp.length() < 0.01:
-			perp = dir.cross(Vector3.RIGHT)
-		perp = perp.normalized().rotated(dir, randf() * TAU)
-		dir = dir.rotated(perp, randf() * deg_to_rad(Tuning.gun_spread_deg)).normalized()
+	dir = _walk_barrel(dir)
 
 	# clear of the WIDEST saucer's collider (a Mothership's rim is 1.82u), because
 	# the bolt now grows forward from exactly here — see gun_tracer._make_bolt
@@ -163,6 +166,38 @@ func _fire() -> void:
 	tracer.activate(muzzle, dir, player)
 	_flash.global_position = muzzle
 	_flash_t = Tuning.gun_muzzle_flash_s
+
+
+## THE BARREL WALK (2026-07-28 user call: "the aim should travel — each bullet
+## moved within the cone from the last bullet's fired aim, like a machinegunner
+## whose barrel moves through the cone bullet by bullet, not one side, fire, the
+## other side, fire"). Three lines of behaviour:
+##   · step — a small random nudge from wherever the last shot went, so
+##     consecutive rounds are always NEIGHBOURS;
+##   · recentre — a gentle pull back toward the aim line, so the walk can't do a
+##     drunkard's escape and camp the rim of the cone;
+##   · clamp — the cone is still an absolute limit, so nothing changes about how
+##     accurate the weapon is, only about the ORDER the rounds arrive in.
+func _walk_barrel(dir: Vector3) -> Vector3:
+	var cone := deg_to_rad(Tuning.gun_spread_deg)
+	if cone <= 0.0:
+		return dir
+	_barrel += Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * cone * Tuning.gun_spread_step
+	_barrel *= Tuning.gun_spread_recentre
+	if _barrel.length() > cone:
+		_barrel = _barrel.normalized() * cone
+	return _offset_dir(dir, _barrel)
+
+
+## Apply a (yaw, pitch) offset in the frame of `dir`. Rotations rather than a
+## tangent nudge so the result is exact at any cone size.
+func _offset_dir(dir: Vector3, off: Vector2) -> Vector3:
+	var right := dir.cross(Vector3.UP)
+	if right.length() < 0.01:
+		right = dir.cross(Vector3.RIGHT)
+	right = right.normalized()
+	var up := right.cross(dir).normalized()
+	return dir.rotated(up, off.x).rotated(right, off.y).normalized()
 
 
 func _next_tracer() -> Node3D:

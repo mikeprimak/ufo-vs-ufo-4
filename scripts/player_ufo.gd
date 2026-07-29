@@ -76,9 +76,9 @@ func _ready() -> void:
 	apply_profile(saucer_id if saucer_id != "" else Tuning.player_saucer)
 	# 6.1 toon pipeline: saucers are hero objects — banded light + outline
 	# (§3.2) + the per-player identity strips (§4.6; the beam registered us
-	# with GameState already, so the combatant index picks the color)
-	ArtPipeline.toonify(self, true)
-	ArtPipeline.apply_identity(_visual, _identity)
+	# with GameState already, so the combatant index picks the color). In a
+	# blue-world arena the same call paints the WHOLE hull our colour instead.
+	ArtPipeline.paint_saucer(self, _visual, _identity)
 
 
 ## The one colour this saucer emits (2026-07-27 ruling): hull lights, tractor
@@ -118,8 +118,7 @@ func apply_profile(id: String) -> void:
 	# re-applied here (this also covers roster_test swapping profiles live).
 	SaucerHulls.build(_visual, id)
 	_identity = ArtPipeline.color_for_combatant(self)
-	ArtPipeline.toonify(_visual, true)
-	ArtPipeline.apply_identity(_visual, _identity)
+	ArtPipeline.paint_saucer(_visual, _visual, _identity)
 
 
 ## Beam stats (Phase 5): the beam and the object it draws up read the OWNER's
@@ -555,8 +554,13 @@ func _probe_ground_y() -> float:
 func _probe_excludes() -> Array[RID]:
 	var out: Array[RID] = [get_rid()]
 	for s in GameState.combatants():
+		# validity FIRST: the roster keeps entries for saucers that a scene
+		# teardown or a test harness has freed, and the typed cast below throws
+		# on a freed object before any guard after it can run
+		if not is_instance_valid(s):
+			continue
 		var b := s as CollisionObject3D
-		if b != null and b != self and is_instance_valid(b):
+		if b != null and b != self:
 			out.append(b.get_rid())
 	return out
 

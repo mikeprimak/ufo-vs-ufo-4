@@ -88,9 +88,9 @@ func _ready() -> void:
 	_ram_cd = Tuning.rival_ram_interval * randf_range(0.5, 1.0)  # desync multiple rivals
 	apply_profile(saucer_id if saucer_id != "" else "classic")
 	# 6.1: hero-object treatment (banded + outline) + identity strips — the
-	# combatant index keys the color, so five rivals get five different noses
-	ArtPipeline.toonify(self, true)
-	ArtPipeline.apply_identity(_visual, _identity)
+	# combatant index keys the color, so five rivals get five different noses.
+	# Palette-routed (2026-07-28): in a blue world the whole hull goes vivid.
+	ArtPipeline.paint_saucer(self, _visual, _identity)
 
 
 ## This rival's one colour — hull, beam and every weapon it fires (2026-07-27).
@@ -121,8 +121,7 @@ func apply_profile(id: String) -> void:
 	# treatment re-applied over the fresh meshes. Geometry only, no stats.
 	SaucerHulls.build(_visual, id)
 	_identity = ArtPipeline.color_for_combatant(self)
-	ArtPipeline.toonify(_visual, true)
-	ArtPipeline.apply_identity(_visual, _identity)
+	ArtPipeline.paint_saucer(_visual, _visual, _identity)
 
 
 ## Beam stats (Phase 5): shared beam + drawn-up objects read the owner's

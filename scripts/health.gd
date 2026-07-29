@@ -24,8 +24,13 @@ var wrecked := false
 var defer_burst := false
 
 var _regen_left := 0.0
-var _last_attacker: Node = null   # most recent damager that could take kill credit
-var _credit_left := 0.0           # s the memory stays valid (shove-into-wall kills)
+## THE DAMAGE LEDGER (2026-07-28 user call — "I did 80% of the damage, then
+## another ufo killed it and got credit; it felt unfair"). attacker Node ->
+## Vector2(damage, seconds_left). The kill goes to the biggest number here, not
+## to whoever happened to land the last shot; each entry expires
+## damage_credit_memory_s after that attacker's last hit, so the ledger is
+## always "who has been fighting me RECENTLY", and it is wiped on respawn.
+var _book := {}
 var _burst: CPUParticles3D
 var _trail: CPUParticles3D        # smoke/sparks streaming off a wreck mid-tumble
 
@@ -43,22 +48,25 @@ func _ready() -> void:
 
 
 ## Damage without control loss. `attacker` (optional) is whoever dealt it —
-## remembered briefly so environment deaths inside the window (shoved into a
-## wall, staggered into a mesa) still credit the aggressor.
+## booked on the ledger so the kill can go to whoever actually did the work,
+## and so environment deaths (shoved into a wall, staggered into a mesa) still
+## credit the aggressor whose damage is still on the books.
 func take_hit(damage: float, attacker: Node = null) -> void:
 	if wrecked:
 		return
 	health -= damage
-	if attacker != null and attacker != entity:
-		_last_attacker = attacker
-		_credit_left = Tuning.kill_credit_window
+	if attacker != null and attacker != entity and damage > 0.0:
+		var entry: Vector2 = _book.get(attacker, Vector2.ZERO)
+		# x accumulates their damage; y is refreshed to the full memory on every
+		# hit, so staying in the fight keeps your whole contribution alive
+		_book[attacker] = Vector2(entry.x + damage, Tuning.damage_credit_memory_s)
 	health_changed.emit(health)
 	# THE hit-feedback chokepoint (2026-07-27): every weapon, ram and wall in the
 	# game lands here, so the victim flash / hitmarker / enemy health tag all
 	# subscribe once instead of being wired weapon by weapon.
 	GameState.damage_dealt.emit(attacker, entity, damage, health <= 0.0)
 	if health <= 0.0:
-		_die()
+		_die(attacker)
 
 
 ## Abduction health yield (3.3, ECONOMY_V2 §5): humans/livestock restore this
@@ -76,10 +84,27 @@ func _physics_process(delta: float) -> void:
 		if _regen_left <= 0.0:
 			_regen()
 		return
-	_credit_left = maxf(_credit_left - delta, 0.0)
+	_age_book(delta)
 
 
-func _die() -> void:
+## Entries expire damage_credit_memory_s after their attacker's last hit. A
+## handful of attackers at most, so this is nothing per frame.
+func _age_book(delta: float) -> void:
+	if _book.is_empty():
+		return
+	var stale: Array = []
+	for a in _book:
+		var e: Vector2 = _book[a]
+		e.y -= delta
+		if e.y <= 0.0 or not is_instance_valid(a):
+			stale.append(a)
+		else:
+			_book[a] = e
+	for a in stale:
+		_book.erase(a)
+
+
+func _die(killer: Node) -> void:
 	wrecked = true
 	_regen_left = Tuning.respawn_delay
 	entity.remove_from_group("targets")
@@ -88,14 +113,30 @@ func _die() -> void:
 		_trail.emitting = true   # the wreck streams sparks through its tumble
 	else:
 		explode()
-	# kill credit: the killing blow's attacker, or the recent aggressor whose
-	# shove/stagger put us into the wall. Suicides and pure terrain deaths
-	# credit nobody (GameState ignores unregistered killers like tanks).
-	if is_instance_valid(_last_attacker) and _credit_left > 0.0:
-		GameState.record_kill(_last_attacker)
-	_last_attacker = null
-	_credit_left = 0.0
+	# kill credit goes to whoever did the MOST damage on the books, not to
+	# whoever landed the last shot (2026-07-28 ruling). Suicides and pure terrain
+	# deaths still credit nobody, and GameState ignores unregistered killers.
+	var credited := _top_damager(killer)
+	if credited != null:
+		GameState.record_kill(credited, entity)
+	_book.clear()
 	died.emit()
+
+
+## The biggest contributor still on the ledger. The KILLING BLOW only breaks
+## ties — landing the finisher on a saucer someone else ground down is worth
+## exactly as much as the damage it did, which is the whole point of the change.
+func _top_damager(killer: Node) -> Node:
+	var best: Node = null
+	var best_dmg := 0.0
+	for a in _book:
+		if not is_instance_valid(a):
+			continue
+		var dmg: float = _book[a].x
+		if dmg > best_dmg or (is_equal_approx(dmg, best_dmg) and a == killer):
+			best = a
+			best_dmg = dmg
+	return best
 
 
 ## The explosion itself. Immediate for anything without a wipeout; saucer

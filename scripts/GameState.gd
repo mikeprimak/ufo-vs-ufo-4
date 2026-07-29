@@ -21,6 +21,12 @@ signal match_ended(winner: String, reason: String)
 ## the attacker's hitmarker, and the floating enemy health tag all listen here
 ## instead of each weapon learning about FX. `attacker` may be null (terrain).
 signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
+## A kill was CREDITED (2026-07-28). Separate from damage_dealt's `lethal` flag
+## on purpose: since credit follows damage rather than the killing blow, the
+## saucer that fired the last shot is no longer necessarily the one that scores.
+## The KILL callout hangs off this so the HUD can never claim a kill the board
+## didn't give you — and the ASSIST callout hangs off it too.
+signal kill_scored(killer: Node, victim: Node)
 
 ## Game flow (2026-07-27 user ask — "open to a start menu with an option start
 ## game; when the game's over, play again or return to menu"). The two scenes
@@ -107,16 +113,54 @@ func _process(delta: float) -> void:
 ## Each saucer registers once (via its shared TractorBeam) so it shows on the
 ## board from t=0, before it has killed anything.
 func register(saucer: Node) -> void:
+	_prune()
 	_ensure(saucer)
 	changed.emit()
 
 
-## A registered combatant wrecked another saucer. Unregistered killers
-## (shotgunners, the arena itself) are ignored — no credit, by design.
-func record_kill(killer: Node) -> void:
+## Drop entries for saucers that no longer exist. Registration is the natural
+## place: it happens a handful of times per match, and it is the moment the
+## registry is about to be indexed.
+##
+## This is not housekeeping — the roster's ORDER picks identity colours
+## (`color_for_combatant` is `combatants().find(body)`), and `Array.find()`
+## across freed entries throws "Trying to cast a freed object" and returns -1,
+## which hands EVERY saucer the player's colour. Normally hidden because
+## `reset()` runs on every scene transition; anything that frees a saucer
+## mid-session (a test harness, a swapped arena) walks straight into it.
+## UNTYPED locals throughout, and that is the whole trick: `_combatants` is an
+## `Array[Node]`, so `for c in _combatants` types the loop variable — and reading
+## a freed element into a typed variable THROWS ("Trying to cast a freed object")
+## before any `is_instance_valid` guard can run, leaving the loop variable null
+## and `erase(null)` removing nothing. Same trap as the assist-mark fix in the
+## fifteenth sitting; the array has to be rebuilt through untyped reads instead.
+func _prune() -> void:
+	var kept: Array[Node] = []
+	var dropped := false
+	for i in _combatants.size():
+		var c = _combatants[i]
+		if is_instance_valid(c):
+			kept.append(c)
+		else:
+			dropped = true
+	if not dropped:
+		return
+	_combatants = kept
+	for key in _scores.keys():      # Dictionary keys are Variants — safe to read
+		if not is_instance_valid(key):
+			_scores.erase(key)
+			_names.erase(key)
+
+
+## A registered combatant wrecked another saucer — `killer` is whoever the
+## victim's damage ledger credited (Health._top_damager), NOT necessarily who
+## fired last. Unregistered killers (shotgunners, the arena itself) are ignored
+## — no credit, by design.
+func record_kill(killer: Node, victim: Node = null) -> void:
 	if match_over or not _scores.has(killer):
 		return
 	_scores[killer] += 1
+	kill_scored.emit(killer, victim)
 	changed.emit()
 
 
@@ -161,8 +205,10 @@ func respawn_point_for(saucer: Node3D) -> Vector3:
 			continue
 		var nearest := INF
 		for c in _combatants:
-			var e := c as Node3D
-			if e == null or e == saucer or not is_instance_valid(e):
+			if not is_instance_valid(c):
+				continue        # same trap as player_ufo._probe_excludes: the cast
+			var e := c as Node3D  # below throws on a freed node before any guard
+			if e == null or e == saucer:
 				continue
 			if e.has_method("is_wrecked") and e.is_wrecked():
 				continue
