@@ -6,8 +6,8 @@ extends Node
 ## Godot's default UI actions DO include a pad (A = ui_accept, D-pad = ui_up /
 ## ui_down), and when the viewport's GUI consumes an event this node never sees
 ## it — so this is a FALLBACK, not a replacement, and the two can't double-fire.
-## What it actually fixes is the three ways a pad goes dead on a menu that
-## otherwise works:
+## What it actually fixes is the ways a pad goes dead on a menu that otherwise
+## works:
 ##   · NOTHING HAS FOCUS — one mouse click on the background clears it and every
 ##     pad press after that goes nowhere. Any nav input with no focus owner
 ##     re-grabs the default button instead of being swallowed;
@@ -15,7 +15,14 @@ extends Node
 ##     reaches for the stick first. Read here directly, with a re-arm threshold
 ##     so one push moves one item rather than scrolling the list;
 ##   · MOUSE AND PAD DISAGREEING — hovering a button now focuses it, so A always
-##     presses the thing under the cursor.
+##     presses the thing under the cursor;
+##   · ⚑ THE FACE BUTTONS (2026-07-28 user report: "the D-pad works but the face
+##     buttons don't; they should ALL work to select"). Only A is bound to
+##     ui_accept by default, and on a pad whose face buttons don't land on the
+##     stock SDL indices even A does nothing. So EVERY face button is read raw
+##     here and presses the selection: A, B, X, Y and START. That deliberately
+##     costs the results screen its B-to-go-back shortcut — "all of them select"
+##     and "B cancels" are the same button, and the user asked for the first.
 ##
 ## Deliberately raw InputEvent reads rather than more Input Map actions: menus
 ## are the one place the pad must work before anything is configured, and this
@@ -24,6 +31,11 @@ extends Node
 const STICK_ON := 0.6        # push past this to move
 const STICK_OFF := 0.35      # ...and fall back under this before it'll move again
 const AXIS_Y := JOY_AXIS_LEFT_Y
+## Anything here presses the selection. The four face buttons plus START, so a
+## pad that reports its buttons on non-standard indices still lands on one.
+const SELECT_BUTTONS := [
+	JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_START,
+]
 
 var _buttons: Array[Button] = []
 var _armed := true           # stick has returned to centre since the last move
@@ -46,9 +58,36 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Face buttons are read in _input, which runs BEFORE the focused Control gets
+## its shot at the event. That is deliberate: it is the only place a button the
+## engine has no binding for (X, Y, or A on a pad whose indices don't match the
+## stock mapping) can be seen at all. Taking the event here and marking it
+## handled also means the stock A → ui_accept path never additionally fires, so
+## one press is always exactly one press.
+func _input(event: InputEvent) -> void:
+	if _buttons.is_empty() or not _menu_showing():
+		return
+	var pad := event as InputEventJoypadButton
+	if pad == null or not pad.pressed or pad.is_echo():
+		return
+	if not SELECT_BUTTONS.has(pad.button_index):
+		return
+	if get_viewport().is_input_handled():
+		return  # the focused Button already took it (stock A / ui_accept)
+	var f := _focused()
+	if f == null:
+		_move(0)   # nothing selected: the first press selects rather than firing
+	else:
+		_press(f)
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _buttons.is_empty() or not _menu_showing():
 		return
+	# NOTE the D-pad still comes through here as ui_up / ui_down — _input only
+	# takes the SELECT_BUTTONS, and anything it takes it also marks handled, so
+	# a select press can never reach this far.
 	# the stick, read as a two-state axis
 	var stick := event as InputEventJoypadMotion
 	if stick != null:

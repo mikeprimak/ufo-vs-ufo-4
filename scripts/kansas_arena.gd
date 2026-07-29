@@ -138,7 +138,9 @@ func _enter_tree() -> void:
 	_build_outskirts()
 	_populate_abductables()
 	_place_respawn_points()
-	# banded moonlight on the world, NO outlines (§3.2 — scenery never outlines)
+	# NO outlines (§3.2 — scenery never outlines), and since 2026-07-28 no banding
+	# either: the blue world is plain lit low-poly, so this call is a no-op here
+	# and is kept only so the arena still declares its intent through the pipeline
 	ArtPipeline.toonify(self, false)
 	_build_night.call_deferred()
 	print("[kansas] arena built in %d ms (%d obstacles)" % [
@@ -173,7 +175,14 @@ func _build_night() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.055, 0.075, 0.13)
+	# RAISED 2026-07-28 with the banding removal. The toon shader guaranteed a
+	# visible shadow band (lit × 0.55); real lambert doesn't — a face turned away
+	# from the moon gets ambient and nothing else, and at the old 0.055 every
+	# unlit wall in the arena went to black. This lands the shadow side at roughly
+	# a third of the lit side: dark enough that the moon still models the shapes,
+	# light enough that the value ladder survives on the shadow side too.
+	env.ambient_light_color = Color(0.32, 0.38, 0.52)
+	env.ambient_light_energy = Tuning.blue_ambient_energy
 	if Tuning.blue_glow_strength > 0.0:
 		env.glow_enabled = true
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -812,11 +821,15 @@ func _v3(p: Vector2) -> Vector3:
 	return Vector3(p.x, 0.0, p.y)
 
 
+## World surfaces: plain lit matte. Specular off since 2026-07-28 — with the
+## banding gone (see art_pipeline's palette header) the moon's highlight was the
+## only shiny thing left in a world that is supposed to read as painted mass.
 func _mat(color: Color, rough := 1.0, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = rough
 	m.metallic = metal
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return m
 
 

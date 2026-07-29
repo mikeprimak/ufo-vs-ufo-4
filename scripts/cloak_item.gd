@@ -2,21 +2,19 @@ extends Node
 ## Cloak — defensive slot item (4.4, WEAPONS_SPEC §3.4): the saucer becomes
 ## invisible to other players.
 ##
-## 2026-07-28 USER RULING — THERE IS NO TIMER. "Cloak should last until you fire
-## a weapon, or take damage (you can still get hit if you happen to be in a
-## bullet's path). Remove the timer element of the cloak." So the cloak ends on
-## a CONDITION, and the two conditions are the two ways you stop being a ghost:
+## 2026-07-28 USER RULING (second pass, supersedes the timerless version):
+## "Cloak should NOT disappear when you take damage. It should last 20 sec, or
+## disappear when you first fire." So there are exactly two ends now:
+##   · the CLOCK — Tuning.cloak_s, 20 s, running down whatever you do;
 ##   · you FIRE — the consume_offensive chokepoint calls notify_fire(), so every
 ##     weapon breaks it without any weapon knowing cloaks exist. (The old §3.4
-##     "half-visible for 0.4s per shot" reveal is gone with the clock: firing no
-##     longer dims you, it uncloaks you outright.)
-##   · you TAKE DAMAGE — hooked to GameState.damage_dealt, the one chokepoint
-##     every weapon, ram and wall in the game passes through. A cloak hides you,
-##     it never made you intangible: fly through a stream of fire you couldn't
-##     see coming and it finds you, and finding you switches the lights on.
-## What this buys: cloak is now a POSITIONING tool with an honest price. Stay
-## hidden as long as you like — but you cannot shoot from inside it, and the
-## clock never bails you out of a bad hiding place.
+##     "half-visible for 0.4s per shot" reveal stays deleted: firing doesn't dim
+##     you, it uncloaks you outright.)
+## DAMAGE NO LONGER REVEALS YOU — that hook is gone. A cloak still doesn't phase
+## you out, so flying through a stream of fire you couldn't see coming still
+## hurts; it just doesn't switch the lights on any more. The item is a 20-second
+## window to be somewhere else, and the only thing that spends it early is
+## choosing to shoot from inside it.
 ##
 ## "Invisible" is two things at once:
 ##   render — a cloaked RIVAL is gone outright; the cloaked PLAYER stays a
@@ -42,7 +40,7 @@ extends Node
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 
-var _on := false                       # no clock — this is the whole state now
+var _left := 0.0                       # s of cloak remaining; > 0 IS "cloaked"
 var _applied := -1.0                   # alpha currently on the hull; < 0 = none
 var _hid := false                      # we're the one who hid the Visual
 var _ghost: StandardMaterial3D = null  # one material shared by this saucer's meshes
@@ -50,36 +48,28 @@ var _ghost: StandardMaterial3D = null  # one material shared by this saucer's me
 @onready var body: CharacterBody3D = get_parent()
 
 
-func _ready() -> void:
-	GameState.damage_dealt.connect(_on_damage)
-
-
 ## Deploy (from the defensive slot).
 func activate() -> void:
-	_on = true
+	_left = Tuning.cloak_s
 
 
 func is_cloaked() -> bool:
-	return _on
+	return _left > 0.0
 
 
 ## Every consume_offensive() lands here (the one chokepoint all five weapons
-## share) — firing is one of the two things that ends a cloak (§3.4 as amended).
+## share) — firing is the one thing that ends a cloak early (§3.4 as amended).
 func notify_fire() -> void:
-	_on = false
+	_left = 0.0
 
 
-## The other one. Any damage at all, from anyone, including a wall.
-func _on_damage(_attacker: Node, victim: Node, _amount: float, _lethal: bool) -> void:
-	if victim == body:
-		_on = false
-
-
-func _physics_process(_delta: float) -> void:
-	var was := _on
+func _physics_process(delta: float) -> void:
+	var was := _left > 0.0
 	if body.is_wrecked():
-		_on = false
-	if _on:
+		_left = 0.0
+	else:
+		_left = maxf(_left - delta, 0.0)
+	if _left > 0.0:
 		# a rival vanishes outright; you stay a ghost of yourself, because you
 		# still have to fly the thing
 		var alpha := Tuning.cloak_self_alpha if body.is_in_group("player") else 0.0
@@ -87,9 +77,9 @@ func _physics_process(_delta: float) -> void:
 		_set_shadow(false)
 	elif _applied >= 0.0 or was:
 		# restore keyed on "is anything still on the hull", not only on "did it
-		# just switch off": the flag is now cleared from THREE places (firing, a
-		# damage signal, a wreck), any of which can land between physics ticks, so
-		# the was-flag alone would miss a frame and strand a saucer invisible.
+		# just switch off": the cloak is cleared from three places (the clock,
+		# firing, a wreck), any of which can land between physics ticks, so the
+		# was-flag alone would miss a frame and strand a saucer invisible.
 		# Self-healing this way.
 		_set_ghost(-1.0)
 		_set_shadow(true)

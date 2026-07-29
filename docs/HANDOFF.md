@@ -2,7 +2,59 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-28, twentieth sitting, part 2) — **KANSAS + THE BLUE WORLD, AND EVERY SAUCER IS ONE SHAPE** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-07-28, twenty-first sitting) — **EIGHT-ITEM USER BATCH: FLAT ART, TORPEDOES, PAD, SOUND, CLOAK, SNIPER, KILL CREDIT, WALLS** — ⏳ UNPLAYED
+
+**Mike sent eight asks in one message; all eight are built, verified and documented.** Nothing here has been played — and note that the Kansas/blue-world batch and the six-item batch below it are ALSO still unplayed. Their checklists stand.
+
+### 1. THE BLUE WORLD IS LIT LOW-POLY, NOT FLAT
+*“The ufo in the blue world spec looks too flat. Eliminate the flat art spec element and make the world just low poly 3d.”* **Three** separate things were producing that, all lifted in `PALETTE_BLUE` only: saucers and pickups were `SHADING_MODE_UNSHADED` (a solid colour from every angle — the craft was its own silhouette and nothing more), the world ran the banded toon shader, and the terrain ran the banded terrain shader over its vertex colours. Now one moon, ordinary lambert, specular off, roughness 1, **emission kept underneath** — emissive and lit are not alternatives: emission is still what makes a saucer visible at range and what feeds the bloom, the moon is what gives it form. **A low-poly mesh lit that way shades face by face, so the geometry does the work the shader was faking.** The colour system (three classes, nothing borrows) is untouched. **NIGHT is byte-identical** — that look is approved and this was about the other world.
+
+**The one thing that needed a second decision:** the banded shader *guaranteed* a visible shadow band (lit × 0.55); real lambert doesn't. At the old ambient every face turned away from the moon went black, so it came up to land the shadow side at about a third of the lit side. **`Tuning.blue_ambient_energy` is the dial and it is the one number here still wanting an eye** — too low is black walls, too high is a washed world.
+
+### 2. THE SECOND TORPEDO IS A SECOND TUBE
+*“Too much of an angle — it looks like a faulty gun.”* It did: both torpedoes left the same muzzle in the same frame with one 40° off the nose. Now it fires **200 ms later** (from wherever the ship is by then), only **5-20°** off the line rolled per shot, and **slow — 45% speed winding up to full over 0.9s as it corrects**. The wind-up *is* the correction. Both launchers queue it identically; a wreck drops a pending tube rather than firing off a corpse.
+
+### 3. EVERY FACE BUTTON SELECTS ON BOTH MENUS
+Only `ui_accept` (A on the stock SDL index) was bound, so a pad reporting its face buttons elsewhere had nothing. A/B/X/Y/START are read raw in **`_input`**, ahead of the focused Control — the only place a button the engine has no binding for can be seen at all — and the event is marked handled so the stock A path can't also fire. **Accepted cost:** the results screen loses B-as-RETURN-TO-MENU; “they should all work to select” and “B cancels” are the same button. ESC still backs out.
+
+### 4. THE BOB SWELL — built from the knob, not from prose
+Mike performed it: hand on the volume knob at 20%, up to 40% as the saucer sinks, back to 20% as it rises. Implemented literally — the whole converged mix is scaled between `engine_bob_quiet` 0.20 and `engine_bob_loud` 0.40 off `bob_norm()`, the same one number that positions the hull, **interpolated per sample** across the buffer (a level that steps once a frame is a zipper, not a swell). **This is not pass 1 returning:** pass 1 moved PITCH cyclically, which is what made it an event you had to endure. Level is what a knob does. The eight-round recipe underneath is byte-untouched.
+
+### 5. CLOAK: 20s CLOCK, AND DAMAGE NO LONGER REVEALS
+Reverses part of the same day's earlier call. `cloak_s` is back at 20; the `damage_dealt` hook is gone; firing still ends it outright. **Why it matters in play:** the timerless version was worthless in traffic — one stray tracer you couldn't see coming switched the lights on, so it only worked where nothing was happening. It is now a hiding place you can be *shot inside of*, and the clock is what stops that being free.
+
+### 6. THE SNIPER REACHES UP AND DOWN — and so the scope had to change shape
+*“It should flow up/down to meet targets that are not on your exact horizontal aim line. The machine gun already does this. All similar forward projectile weapons should work like this.”* AIMING_SPEC §4 always said elevation to the mark is automatic — facing has no vertical axis to aim WITH — but the sniper tested the **full 3-D angle** against one cone, so cutting that cone to 1.6° started demanding vertical precision the controls cannot express. Split in two: **bearing** vs `sniper_hold_cone_deg` (unchanged — still the whole skill test) and **elevation** vs the new `weapon_elev_cone_deg` (10°). **The scope moved with it or the “what you see is the hit test” contract would have become a lie in the vertical:** the aperture is a tall SLOT now — the same small circle plus two faint vertical rails, blackout as four rects instead of one fat ring. The machine gun (magnetism) and the rival gun (aims in 3-D) already behaved correctly and are untouched.
+
+### 7. ⚑ KILL CREDIT IS NOW **SHARED** — the third rule, and the reason for it
+His second report is the mirror of the first: *“I laser-snipered a ufo to kill it, felt great, but at the end of match saw I didn't get credit.”* Killing-blow credit produced complaint #1 (you grind someone down, a stranger finishes, they score). Most-damage credit produced complaint #2 (you land the killing shot, someone else's earlier chipping outvotes you). **There is no ordering of one winner that doesn't rob a player who genuinely earned it, because in both cases both players did.** So the kill isn't awarded any more — it is shared: **the finisher always scores, and so does every other attacker who dealt ≥ `kill_credit_share` (25%) of that life's damage.**
+
+**This is not an assist currency and CLAUDE.md §5 still holds** — the board is one number; what changed is that it stopped taking a kill off one player to hand it to another. Chip damage still buys nothing, and the ledger has already forgotten anyone who left the fight 10s ago. **Accepted cost, and the thing to watch in play:** a rival who lands a 1-damage finisher on a saucer you nearly killed now *also* scores. That is the deliberate price of never taking anything away — `kill_credit_share` is the dial if it reads as too generous, and “finisher always scores” is a one-line change if the steal itself is the problem.
+
+### 8. WALLS BARELY HURT
+`hard_hit_damage` 10 → **1**, `crash_impact_damage` 35 → **3**. Geometry is a speed and control tax now, not a health tax: the crush, the rebound and the tumble are untouched, so a wall still costs you the fight and can't kill you — saucers do that. **The non-obvious half:** the crash *rock* is priced per point of damage, so cutting the damage 12× would have quietly deleted the play-tested wipeout feel with it. `tumble_wall_kick` was rescaled 0.09 → **1.6** in the same edit to hold the same ~5 rad/s out of a perpendicular slam. Ram-into-wall kills still score — the ledger keeps the shover's entry.
+
+### Verified
+Throwaway harness (deleted) **48/48** — the 80% damager AND the finisher both scoring, chip damage scoring nothing, a wall kill crediting the shover, a suicide crediting nobody, stale damage buying nothing · a cloak surviving a damage event, running the full 20s, and dying to a shot · wall damage inside 1-3 with the rock preserved · the bob mapping (sinking = loud) · blue-world materials lit rather than unshaded, outlines kept, blue terrain plain and **night terrain still banded** · one pull launching one torpedo with the second queued, not arriving early, arriving on time, inside 5-20°, leaving slow and reaching full speed · the sniper reaching 12u above and below the aim line at 100u, still missing beyond the window, still missing 12u to the SIDE — **plus a negative control that closes the elevation window and confirms the old miss comes back**, so that test is testing the dial and not just an easy dummy. **All 20 playable scenes + both probes + the menu headless exit 0**, zero SCRIPT/engine ERROR (the known 1-ObjectDB-leak warning only); `kansas_probe` and `population_probe` still PASS. **Plus five renders of Kansas** — which is how the ambient problem in item 1 was found and fixed.
+
+### How to playtest this batch
+- **Kansas first, and just look at it.** Does it read as low-poly 3D now rather than flat? Check three things in particular: your own hull (dome vs rim vs underside should separate), a barn or silo in the ring (roof planes and cylinder shading), and whether any wall has gone to solid black. `Tuning.blue_ambient_energy` up if it's too dark, down if it's washed.
+- **Then check nothing regressed in the night world:** `tests/arena_test.tscn` must still be the banded toon look with dark hulls and identity strips.
+- **Fire torpedoes and WATCH the second one.** Does it read as a second tube — dropping out, swinging onto line and accelerating — or still as a misfire? Dials: `missile_wild_delay_s` 0.2 · `missile_wild_launch_min/max_deg` 5/20 · `missile_wild_speed_start` 0.45 · `missile_wild_speed_up_s` 0.9.
+- **Both menus with the pad only.** Every face button should press the selection on both screens. Remember B no longer returns to menu from results — that was the trade.
+- **The sound: hover still and listen.** It should be much quieter overall (average ~30% of what it was) and breathe with the bob — louder as you sink, quieter as you rise. Is 20–40% the right window, or does it want to be louder/wider? Then fly fast: the bob flattens with speed, so the swell flattens too and it settles at a steady 30%. **Is that right, or should travelling keep the swell?**
+- **Cloak in a real fight now.** Pop it in traffic and see whether being shootable-but-hidden feels good for 20s.
+- **The sniper is the one to feel.** Take a shot at someone clearly above or below you — it should connect. Does the slot aperture read, or is it strange to look through? `weapon_elev_cone_deg` (10) is the height of it.
+- **Kill credit: try to be robbed.** Grind a rival down and let someone finish — you should get KILL, not ASSIST. Then finish someone you barely touched — you should get KILL too. **The question for you is whether shared kills make the board feel inflated.**
+- **Fly into walls on purpose.** 1-3 hp should feel like nothing while the crash still rocks and slows you. Watch whether rivals now suicide into geometry with impunity.
+- **Perf (F3):** the blue world now lights every surface instead of banding it — cheaper if anything, but measure it.
+
+### Suggested commit message
+`Lit low-poly blue world, second-tube torpedoes, shared kill credit, bob-swelled travel sound, 20s cloak, sniper elevation, pad face buttons, soft walls`
+
+---
+
+## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 2) — **KANSAS + THE BLUE WORLD, AND EVERY SAUCER IS ONE SHAPE** — ⏳ UNPLAYED
 
 Two new root specs landed (`ART_DIRECTION_SPEC_BLUE_WORLD.md`, `KANSAS_ARENA_SPEC.md`) and both are built, plus the shared-hull ruling. **Play it at `tests/kansas_test.tscn`.** Nothing existing was replaced — Sector 51 is still the default arena and still renders in the night palette, verified by render.
 

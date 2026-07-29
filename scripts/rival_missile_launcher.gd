@@ -16,6 +16,7 @@ var _missiles: Array[Node3D] = []
 var _explosions: Array[CPUParticles3D] = []
 var _burst_mat: StandardMaterial3D
 var _tinted := false
+var _pending: Array[Dictionary] = []    # delayed second tube — see the player's launcher
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
@@ -64,16 +65,38 @@ func try_fire(target: Node3D) -> void:
 		for m in _missiles:
 			m.set_look(c)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
+	# same TNG pair the player fires, including the 2026-07-28 delayed second tube
+	# — you face the weapon you use, and a rival's salvo has to read the same way
+	# yours does or the tell you learn from one won't work on the other
+	var n: int = maxi(Tuning.missile_salvo, 1)
+	_launch(0, target)
+	for i in range(1, n):
+		_pending.append({"t": Tuning.missile_wild_delay_s * float(i), "target": target,
+				"index": i})
+
+
+func _physics_process(delta: float) -> void:
+	if _pending.is_empty():
+		return
+	var still: Array[Dictionary] = []
+	for p in _pending:
+		p["t"] -= delta
+		if p["t"] > 0.0:
+			still.append(p)
+		elif not body.is_wrecked() and is_instance_valid(p["target"]):
+			_launch(p["index"], p["target"])
+	_pending = still
+
+
+## One torpedo out of tube `index`, aimed from wherever the saucer is right now.
+func _launch(index: int, target: Node3D) -> void:
 	var dir := (target.global_position - body.global_position).normalized()
-	# same TNG pair the player fires (2026-07-27) — you face the weapon you use
 	var right := dir.cross(Vector3.UP)
 	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
-	var muzzle := body.global_position + dir * MUZZLE_OFFSET
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	for i in n:
-		var lateral := 0.0 if n < 2 else (float(i) / float(n - 1) - 0.5) * Tuning.missile_spread
-		var missile := _next_missile()
-		missile.activate(muzzle + right * lateral, dir, target, body, i > 0)
+	var lateral := 0.0 if n < 2 else (float(index) / float(n - 1) - 0.5) * Tuning.missile_spread
+	var muzzle := body.global_position + dir * MUZZLE_OFFSET + right * lateral
+	_next_missile().activate(muzzle, dir, target, body, index > 0)
 
 
 func _next_missile() -> Node3D:

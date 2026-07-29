@@ -38,6 +38,13 @@ var engine_pulse_period := 54.0          # s mean between pulse accents (v4: hal
 var engine_trill_period := 62.0          # s mean between trills
 var engine_rise_period := 44.0           # s mean between rises
 var engine_accent_jitter := 0.3          # ± fraction randomising every interval — never a tape loop
+# ---- THE BOB SWELL (2026-07-28 user ruling, performed on a volume knob: "hold
+# ---- it at 20%; as the ufo bobs DOWN raise it to 40%, as it ascends lower it
+# ---- back"). The whole travel sound is scaled by this, so the engines audibly
+# ---- lean into lifting the saucer as it sinks. LEVEL ONLY — pitch still tracks
+# ---- nothing (revs rejected twice); the recipe above is untouched.
+var engine_bob_quiet := 0.20             # level at the TOP of the bob (the knob's resting 20%)
+var engine_bob_loud := 0.40              # level at the BOTTOM of the bob (the knob's 40%)
 var cam_breath_fov_deg := 0.6            # idle camera FOV breathing, barely-there
 var cam_breath_hz := 0.06                # one breath ~17 s; fades out in action
 
@@ -123,9 +130,16 @@ var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carri
 var missile_cooldown := 0.6
 var missile_salvo := 2                   # torpedoes per pull, ONE ammo — the TNG pair
 var missile_spread := 1.6                # u the pair are separated by at launch (they leave as two)
-var missile_wild_launch_deg := 40.0      # the WILD twin exits this far off the aim line...
-var missile_wild_swoop_s := 0.5          # ...runs blind that long (no homing, so the arc is real)...
-var missile_wild_turn_mult := 2.0        # ...then turns HARDER than its twin to make the intercept
+# ---- THE SECOND TORPEDO (2026-07-28 user rework: 40° off the nose "looked like
+# ---- a faulty gun". It is a SECOND TUBE now, not a shotgun barrel: it leaves a
+# ---- beat later, barely off the line, slow, and accelerates as it corrects).
+var missile_wild_delay_s := 0.2          # s after its twin before the second tube fires
+var missile_wild_launch_min_deg := 5.0   # exit angle off the aim line, low end...
+var missile_wild_launch_max_deg := 20.0  # ...and high end — rolled per shot, either side
+var missile_wild_swoop_s := 0.15         # s of blind run so the offset line is visible before it corrects
+var missile_wild_turn_mult := 2.0        # then turns HARDER than its twin to make the intercept
+var missile_wild_speed_start := 0.45     # fraction of missile_speed it LEAVES at (a slow, heavy launch)
+var missile_wild_speed_up_s := 0.9       # s to wind up to full speed as it settles onto the target
 var torpedo_radius := 0.40               # the orb itself — a ball of light, no fins, no body
 var torpedo_glow_scale := 2.3            # additive halo around it, as a multiple of the core radius
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
@@ -201,6 +215,14 @@ var sniper_damage := 50.0                # 33% of the 150 pool (was 150 = an ins
 var sniper_range := 300.0                # aim-line reach, same as the gun
 var sniper_charge_s := 2.0               # was 3.0 (user call) — the countdown ring shows it
 var sniper_charge_speed_scale := 0.4     # movement while charging (§2.5: full speed too safe, frozen a death sentence)
+# ---- ELEVATION IS FREE ON EVERY FORWARD WEAPON (2026-07-28 user ruling: "the
+# ---- sniper should flow up/down to meet targets that are not on your exact
+# ---- horizontal aim line — the machine gun already does this; all similar
+# ---- forward projectile weapons should work like this"). AIMING_SPEC §4 always
+# ---- said elevation to the mark is automatic (facing has no vertical axis);
+# ---- the sniper was the one weapon testing it as if it were a manual axis.
+# ---- HORIZONTAL aim is still the whole skill test — this dial never widens it.
+var weapon_elev_cone_deg := 10.0         # half-angle of the vertical window forward weapons reach into
 var sniper_hold_cone_deg := 1.6          # THE RETICLE: half-angle of the scope circle; the HUD derives its
                                          # pixel radius from this + the zoom FOV, so what you see is the hit test.
                                          # 2026-07-28 user call: "make the sniper targeted area much smaller,
@@ -228,13 +250,15 @@ var mine_trigger_radius := 9.0           # ANY saucer inside this → detonation
 var mine_radius := 14.0                  # blast reach (was 8) — going near it hurts
 var mine_damage := 40.0
 var mine_knockback := 20.0
-# CLOAK HAS NO TIMER (2026-07-28 user call: "cloak should last until you fire a
-# weapon, or take damage — remove the timer element"). `cloak_s` and
-# `cloak_fire_reveal_s` are DELETED, not retuned: the cloak now ends on a
-# condition, not a clock. Firing ends it outright (no more half-visible beat),
-# and so does any damage that lands on you — you are hidden, not intangible, so
-# a bullet you happen to be standing in still finds you and still uncloaks you.
-var cloak_self_alpha := 0.18             # PER-SURFACE opacity of your OWN cloaked hull. Low because a
+# CLOAK: A CLOCK **OR** THE FIRST SHOT (2026-07-28 user call, second pass:
+# "cloak should not disappear when you take damage. It should last 20 sec, or
+# disappear when you first fire."). So the timer is BACK and the damage-reveal is
+# gone — which makes it a hiding place you can actually be shot inside of: flying
+# through a stream of fire hurts, but it does not switch the lights on. Firing
+# still ends it outright (no half-visible beat — `cloak_fire_reveal_s` stays
+# deleted); wrecking still ends it.
+var cloak_s := 20.0                      # s a cloak lasts if you never pull the trigger
+var cloak_self_alpha := 0.18            # PER-SURFACE opacity of your OWN cloaked hull. Low because a
                                          # saucer is ~6 overlapping primitives and the alpha stacks —
                                          # 0.18 per surface renders as a readable ghost (screenshot-tuned)
 var decoy_health := 60.0                 # §3.6: absorbs missiles/sniper fire, dies loudly
@@ -255,15 +279,17 @@ var swipe_dive_lerp := 12.0              # /s hover follow during the dive — t
 # ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
 var match_time := 180.0                  # s — the one end condition since 3.4
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
-# KILL CREDIT IS BY DAMAGE (2026-07-28 user call: "I did 80% of the damage, then
-# another ufo killed it and got credit — it felt unfair"). Every saucer keeps a
-# ledger of who has hurt it lately; the kill goes to whoever did the MOST, and
-# the killing blow only breaks ties. The ledger is per-life and each attacker's
+# KILL CREDIT IS **SHARED** (2026-07-28, third pass — both halves of the unfair
+# feeling reported, one rule that answers them together). Whoever a saucer's
+# damage ledger says did real work on it gets a kill: the finisher ALWAYS, and
+# every other attacker who cleared kill_credit_share of the damage that killed
+# it. Nobody's kill is taken away to give to somebody else, in either direction —
+# that swap was the whole complaint, twice. Ledger is per-life; an attacker's
 # entry expires this long after their last hit, so a chip from a minute ago can
-# never out-vote the saucer you actually just fought. It also subsumes the old
-# `kill_credit_window`: shove someone into a mesa and the terrain damage credits
-# nobody, but YOUR entry is still the biggest, so the shove still scores.
+# never buy a kill off a fight it wasn't in. Shove someone into a mesa and the
+# terrain credits nobody, but your entry is still on the books, so it scores.
 var damage_credit_memory_s := 10.0       # s an attacker's damage stays on the victim's ledger
+var kill_credit_share := 0.25            # fraction of the life's damage that earns a NON-finisher the kill too
 
 # ---- Diegetic regen (3.5 mechanism, ABUNDANCE retune 2026-07-24 — user
 # ---- playtest ruling: weapons and health PLENTIFUL, spread everywhere; "as
@@ -365,7 +391,11 @@ var enemy_tag_range := 220.0             # u — beyond this the tag is unreadab
 # ---- On DEATH the gloves come off: full 3-axis spin, ballistic fall, bounce.
 var tumble_ram_kick := 5.5               # rad/s of spin per unit of ram speed fraction
 var tumble_hit_kick := 0.055             # rad/s of spin per point of weapon damage
-var tumble_wall_kick := 0.09             # rad/s per point of crash damage — walls hit hardest
+var tumble_wall_kick := 1.6              # rad/s per point of crash damage — walls hit hardest. RESCALED
+                                         # 2026-07-28 (0.09 → 1.6) when wall damage went 35 → 3: the rock is
+                                         # priced in damage points, so leaving it alone would have quietly
+                                         # deleted the crash FEEL along with the crash damage. Same ~5 rad/s
+                                         # kick out of a perpendicular slam as the play-tested version.
 var tumble_max_deg := 42.0               # hard cap on how far off level a LIVING saucer can be knocked
 var tumble_spring := 34.0                # /s² pull back to level — the righting reflex
 var tumble_damp := 4.0                   # /s decay of the spin itself
@@ -420,8 +450,15 @@ func saucer_profile(id: String) -> Dictionary:
 # ---- Collision / ram (LIFTED three-feel: graze / thud / shove) ----
 var hard_hit_angle_deg := 45.0           # steeper than this = thud: speed crushed + rebound
 var crash_impact_angle_deg := 70.0       # near-perpendicular — the big-damage tier
-var hard_hit_damage := 10.0              # per FRESH 45-70° impact
-var crash_impact_damage := 35.0          # per FRESH ≥70° impact; destroy only at zero health
+# WALLS BARELY HURT (2026-07-28 user ruling: "flying into walls should do much
+# less damage — only between 1 and 3 hp per wall hit"). Geometry is a SPEED and
+# CONTROL tax now, not a health tax: the crush, the rebound and the tumble are
+# all untouched, so a wall still costs you the fight you were in — it just can't
+# kill you any more. Saucers do that. NOTE the ram/shove kill still works: the
+# damage credit ledger keeps the shover's entry, so slamming someone into a mesa
+# still scores even though the mesa itself now deals almost nothing.
+var hard_hit_damage := 1.0               # per FRESH 45-70° impact (was 10)
+var crash_impact_damage := 3.0           # per FRESH ≥70° impact (was 35); destroy only at zero health
 var hard_hit_bounce := 6.0               # units/s rebound along the surface normal
 var wall_hit_speed_floor := 0.2          # speed crushed to this ramp floor on a thud
 var wall_scrape_speed_loss := 0.08
@@ -442,8 +479,13 @@ var missile_stagger := 6.0               # units/s impulse on missile hit — ne
 # ---- palette, and the two are meant to be compared). Three colour classes:
 # ---- world = one desaturated blue hue · saucers = whole-body vivid saturated
 # ---- · pickups = uniform warm white. Nothing crosses over. ----
-var blue_saucer_emission := 0.45         # emission on top of the flat hull colour — enough to bloom, low enough that the HUE survives the clip
-var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world
+# The blue world is LIT LOW-POLY since 2026-07-28 (user: "it looks too flat —
+# eliminate the flat art element"). Unshaded saucers/pickups and the banded
+# world/terrain shaders are all off in this palette; these dials now balance
+# self-lit glow against the moon that models the shapes.
+var blue_ambient_energy := 1.0           # fill on the moon's shadow side — 0 puts every unlit face in black
+var blue_saucer_emission := 0.45         # emission UNDER the lighting — enough to bloom, low enough that the moon still shows form
+var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world (also under lighting now)
 var blue_glow_strength := 0.55           # the §5 bloom. 0.0 turns glow OFF outright — the first dial to reach for if integrated graphics dips
 var blue_glow_bloom := 0.10              # keep TIGHT (§5): turned up, everything smears into mush and the silhouettes go, and silhouette is load-bearing here
 var blue_glow_hdr_threshold := 0.9       # only the emissive classes (saucers, pickups) clear this — the world never blooms

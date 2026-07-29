@@ -34,9 +34,19 @@ extends Node
 ## (tests/_render_engine.tscn re-runs that check). Retune by EAR via
 ## tests/sound_lab.tscn and the Tuning engine_* block — never by prose.
 ##
-## The bob-sync requirement from the first engine is DROPPED (user: "I'd
-## rather optimize for good sound than require sync"), and pitch NEVER tracks
-## speed or bob — revs were rejected twice.
+## ⚑ THE BOB SWELL (2026-07-28 user ruling, and he performed it rather than
+## described it: "I held my hand on the speaker volume knob at 20%. As the ufo
+## bobbed DOWN I raised it to 40%; as it ascended I lowered it back — as though
+## the ufo sinking makes the engines thrum up a bit to lift it again."). So the
+## converged recipe above is scaled, as a whole, by a level that rides
+## `player_ufo.bob_norm()`: quiet at the top of the arc, loud at the bottom.
+##
+## This is NOT the rejected pass-1 bob hum coming back. That one moved PITCH
+## cyclically, which is what made it an event you had to endure; this moves
+## LEVEL only, which is the same thing a knob does and is exactly what was
+## asked for. Pitch still tracks nothing — revs were rejected twice, and that
+## stands. The recipe's own internal breathing is untouched underneath.
+## Dials: Tuning.engine_bob_quiet / engine_bob_loud.
 ##
 ## COST: an AudioStreamGenerator at 22 kHz, ~370 samples a frame, ~15 sines
 ## each — no files, no import, nothing on the GPU. Player saucer only; rivals
@@ -93,12 +103,18 @@ var _accent_start := {}                     # kind -> start time (or -INF)
 var _accent_next := {}                      # kind -> next start time
 var _wreck_gain := 1.0
 var _prev_wreck_gain := 1.0
+var _bob_gain := 1.0                        # the knob: engine_bob_quiet..engine_bob_loud
+var _prev_bob_gain := 1.0
 
 @onready var body: Node = get_parent()
 
 
 func _ready() -> void:
 	_rng.randomize()
+	# open at the quiet end rather than at unity — otherwise frame one ramps down
+	# from full level and the match starts on a thump
+	_bob_gain = Tuning.engine_bob_quiet
+	_prev_bob_gain = _bob_gain
 	_build_tables()
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = MIX_RATE
@@ -192,13 +208,31 @@ func _process(delta: float) -> void:
 		want = 0.0
 	_prev_wreck_gain = _wreck_gain
 	_wreck_gain = lerpf(_wreck_gain, want, 1.0 - exp(-5.0 * delta))
+	# the knob (see header): bob_norm is +1 at the TOP of the arc and -1 at the
+	# BOTTOM, so the loud end belongs to -1. Interpolated across the buffer with
+	# everything else — a level that steps once per frame is a zipper, not a swell.
+	_prev_bob_gain = _bob_gain
+	_bob_gain = lerpf(Tuning.engine_bob_quiet, Tuning.engine_bob_loud,
+			clampf(0.5 - 0.5 * _bob(), 0.0, 1.0))
 	var step := 1.0 / float(frames)
 	var ramp := 0.0
 	for i in frames:
-		var g := lerpf(_prev_wreck_gain, _wreck_gain, ramp)
+		var g := lerpf(_prev_wreck_gain, _wreck_gain, ramp) \
+				* lerpf(_prev_bob_gain, _bob_gain, ramp)
 		ramp += step
 		var v := tanh(_sample() * Tuning.engine_master * g)
 		_playback.push_frame(Vector2(v, v))
+
+
+## The hull's own bob, ±1. The saucer publishes ONE number for its height and
+## this reads it, so the swell can never drift out of phase with what you are
+## watching. Anything without a bob (a harness dummy) sits mid-swell and holds.
+## NOTE the bob flattens as you pick up speed (player_ufo._bob_norm is scaled by
+## it), so the swell flattens with it — travelling flat out is a steady 30%.
+func _bob() -> float:
+	if body != null and body.has_method("bob_norm"):
+		return clampf(body.bob_norm(), -1.0, 1.0)
+	return 0.0
 
 
 ## One sample of the whole travel sound. Kept lean: precomputed increments,

@@ -9,10 +9,12 @@ extends Node
 ## rival: the rival brain calls try_fire(enemy) instead of tapping.
 ##
 ## 2026-07-27 USER REWORK — THE RETICLE IS THE WEAPON:
-##  · The scope circle (sniper_hold_cone_deg, drawn by sniper_scope.gd) IS the
-##    hit test. Anyone inside it reads as TARGETED; at zero, whoever is inside
-##    it takes the shot. Outside it, the shot fires along the facing and MISSES
-##    — more honest and more dramatic than fizzling (§2.5).
+##  · The scope aperture (drawn by sniper_scope.gd) IS the hit test. Anyone
+##    inside it reads as TARGETED; at zero, whoever is inside it takes the shot.
+##    Outside it, the shot fires along the facing and MISSES — more honest and
+##    more dramatic than fizzling (§2.5). Since 2026-07-28 that aperture is a
+##    narrow circle for BEARING inside a tall vertical slot for ELEVATION —
+##    see _best_in_reticle for why the two axes are priced differently.
 ##  · The target is re-evaluated LIVE, every tick, instead of being captured
 ##    once at the start. What the scope shows you is what the shot will do.
 ##  · 2 seconds, not 3 (Tuning.sniper_charge_s), shown as a ring around the
@@ -244,18 +246,29 @@ func _impact(target: Node, at: Vector3) -> void:
 	target.take_hit(Tuning.sniper_damage, body)  # kill credit (3.4)
 
 
-## WHO IS IN THE CIRCLE. The scope reticle is a circle on screen, so the test is
-## the FULL 3-D angle off the facing — bearing and elevation together — against
-## sniper_hold_cone_deg, which is exactly the half-angle sniper_scope.gd draws
-## the circle at. What you see is the hit test; nothing is hidden in either
-## direction. Cover still wins outright (the LOS ray), and a cloaked saucer is
-## not in the scope at all (4.4). Nearest-to-centre wins ties.
+## WHO IS IN THE SCOPE — two separate tests since 2026-07-28, because the two
+## axes are not the same job (user: "the sniper should flow up/down to meet
+## targets that are not on your exact horizontal aim line; the machine gun
+## already does this").
+##   · BEARING — the horizontal angle off the facing, against
+##     sniper_hold_cone_deg. This is the skill test and it is untouched: it is
+##     exactly the half-angle sniper_scope.gd draws the circle at.
+##   · ELEVATION — a far wider window (weapon_elev_cone_deg), because facing has
+##     no vertical axis to aim WITH. AIMING_SPEC §4 has always said elevation to
+##     the mark is automatic; the sniper was the one weapon testing height as if
+##     the player could do something about it, which made a dead-centre shot at a
+##     rival hovering slightly low simply miss for no reason you could see.
+## The scope draws the whole window — the circle plus the vertical rails — so
+## this stays "what you see is the hit test" in both directions. Cover still wins
+## outright (the LOS ray), a cloaked saucer is not in the scope at all (4.4), and
+## nearest-to-centre HORIZONTALLY wins ties: the circle is still the aim.
 func _best_in_reticle() -> Node3D:
 	var from := body.global_position
 	var fwd := _fwd()
 	var cone := deg_to_rad(Tuning.sniper_hold_cone_deg)
+	var elev_cone := deg_to_rad(Tuning.weapon_elev_cone_deg)
 	var best: Node3D = null
-	var best_angle := cone
+	var best_bearing := cone
 	for t in get_tree().get_nodes_in_group("targets"):
 		if not is_instance_valid(t):
 			continue
@@ -272,13 +285,19 @@ func _best_in_reticle() -> Node3D:
 		var dist := to_t.length()
 		if dist < 0.5 or dist > Tuning.sniper_range:
 			continue
-		var angle := fwd.angle_to(to_t / dist)
-		if angle >= best_angle:
+		var dir := to_t / dist
+		var flat := Vector3(dir.x, 0.0, dir.z)
+		if flat.length() < 0.001:
+			continue  # directly overhead: no bearing to speak of
+		var bearing := fwd.angle_to(flat.normalized())
+		if bearing >= best_bearing:
+			continue
+		if absf(asin(clampf(dir.y, -1.0, 1.0))) >= elev_cone:
 			continue
 		if not _clear_los(t3):
 			continue  # cover beats the sniper, every time
 		best = t3
-		best_angle = angle
+		best_bearing = bearing
 	return best
 
 

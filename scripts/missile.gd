@@ -8,10 +8,20 @@ extends Node3D
 ## the SHOOTER'S identity colour — see set_look().
 ##
 ## TNG fires them in PAIRS, so the launcher fires two per pull for one round of
-## ammo. This script serves both halves: the second is flagged WILD — it exits
-## well off the aim line, runs blind for half a second (so the peel-off is a
-## real arc, not a wobble), then turns harder than its twin to swoop back onto
-## the SAME target. Two very different approach lines, one trigger pull.
+## ammo. This script serves both halves: the second is flagged WILD.
+##
+## 2026-07-28 USER REWORK OF THE WILD ONE — "the second missile fires on too much
+## of an angle; it looks like a faulty gun." It did: 40° off the nose reads as a
+## weapon that can't shoot straight, because both torpedoes leave the same tube
+## at the same instant. So the second one is a SECOND TUBE now, and everything
+## about it says "launched separately":
+##   · it leaves 200 ms LATER (missile_wild_delay_s, held in the launcher);
+##   · barely off the aim line — 5-20°, rolled per shot (was a flat 40°);
+##   · SLOWLY, at missile_wild_speed_start of full speed, winding up to full over
+##     missile_wild_speed_up_s as it corrects onto the target.
+## The read is a heavy torpedo dropping out of the tube and lighting its drive as
+## it swings onto line — the acceleration IS the course correction, so the two
+## arrival angles still differ without either one looking like a miss.
 ##
 ## The chaff counter was CUT with the item itself (2026-07-27 user call):
 ## cover and the cloak are what beat a torpedo now.
@@ -27,6 +37,8 @@ var _shooter: Node3D = null   # never retargets onto whoever fired it
 var _retarget_cd := 0.0
 var _swoop_t := 0.0           # > 0 = the WILD twin's blind run, no homing yet
 var _turn_mult := 1.0         # the wild one turns harder once it commits
+var _speed_mult := 1.0        # the wild one LEAVES slow and winds up to 1.0
+var _speed_rate := 0.0        # /s the mult climbs; 0 = already at full speed
 
 var _looked := false
 var _glow: MeshInstance3D = null
@@ -81,24 +93,32 @@ func set_look(color: Color) -> void:
 	trail.mesh = trail_mesh
 
 
-## `wild` = the second torpedo of the pair. It launches off the aim line and
-## runs blind for missile_wild_swoop_s before it starts hunting, which is what
-## turns "two missiles" into two genuinely different approach lines.
+## `wild` = the second torpedo of the pair (fired 200 ms after its twin by the
+## launcher). It leaves slightly off the aim line, slowly, runs blind for a
+## fraction of a second so that offset line is legible, then accelerates onto the
+## target — see the header. The delay, the shallow angle and the wind-up are the
+## three things that stop it reading as a jammed barrel.
 func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObject3D,
 		wild := false) -> void:
 	global_position = from
 	_dir = dir
 	_swoop_t = 0.0
 	_turn_mult = 1.0
+	_speed_mult = 1.0
+	_speed_rate = 0.0
 	if wild:
 		# peel off to a random side, with a little vertical bias so the pair
 		# don't just mirror each other on the flat
 		var side := 1.0 if randf() < 0.5 else -1.0
 		var up_bias := randf_range(-0.35, 0.6)
 		var axis := (Vector3.UP + dir.cross(Vector3.UP).normalized() * up_bias).normalized()
-		_dir = dir.rotated(axis, deg_to_rad(Tuning.missile_wild_launch_deg) * side).normalized()
+		var deg := randf_range(Tuning.missile_wild_launch_min_deg,
+				Tuning.missile_wild_launch_max_deg)
+		_dir = dir.rotated(axis, deg_to_rad(deg) * side).normalized()
 		_swoop_t = Tuning.missile_wild_swoop_s
 		_turn_mult = Tuning.missile_wild_turn_mult
+		_speed_mult = clampf(Tuning.missile_wild_speed_start, 0.05, 1.0)
+		_speed_rate = (1.0 - _speed_mult) / maxf(Tuning.missile_wild_speed_up_s, 0.01)
 	_target = target
 	_life = Tuning.missile_lifetime
 	# the shooter's own drones (4.2) hunt the shooter's target — exclude them
@@ -148,7 +168,11 @@ func _physics_process(delta: float) -> void:
 			var max_turn := deg_to_rad(Tuning.missile_turn_rate_deg * _turn_mult) * delta
 			_dir = _dir.rotated(axis.normalized(), minf(angle, max_turn)).normalized()
 
-	var step := _dir * Tuning.missile_speed * delta
+	# the wind-up: a wild torpedo drops out of the tube heavy and lights its drive
+	# while it corrects, so the acceleration and the course change are one beat
+	if _speed_rate > 0.0:
+		_speed_mult = minf(_speed_mult + _speed_rate * delta, 1.0)
+	var step := _dir * Tuning.missile_speed * _speed_mult * delta
 	var next := global_position + step
 	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, _excludes)
 	query.collide_with_areas = true

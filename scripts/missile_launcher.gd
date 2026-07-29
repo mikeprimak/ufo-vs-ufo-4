@@ -16,6 +16,9 @@ const MUZZLE_OFFSET := 2.5
 
 var _want_fire := false
 var _cooldown := 0.0
+## Torpedoes waiting on their tube (2026-07-28): {t, target, index}. The pair no
+## longer leaves in the same instant — see _fire.
+var _pending: Array[Dictionary] = []
 var _missiles: Array[Node3D] = []
 var _explosions: Array[CPUParticles3D] = []
 var _burst_mat: StandardMaterial3D
@@ -67,10 +70,35 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	_run_pending(delta)
 	if _want_fire and slots.offensive_is("missile") \
 			and not player.is_wrecked() and _cooldown == 0.0:
 		_fire()
 		_cooldown = Tuning.missile_cooldown
+
+
+## The delayed tubes. Each one launches from where the saucer is NOW and along
+## the aim line it has NOW — that is the point of a second tube rather than a
+## second barrel: the ship has moved and turned a little in the interval, so the
+## two torpedoes leave on visibly different lines even before either corrects.
+## A dead shooter's pending tube is dropped (no ghost launches off a wreck).
+func _run_pending(delta: float) -> void:
+	if _pending.is_empty():
+		return
+	var still: Array[Dictionary] = []
+	for p in _pending:
+		p["t"] -= delta
+		if p["t"] > 0.0:
+			still.append(p)
+			continue
+		if player.is_wrecked():
+			continue
+		var dir: Vector3 = aim.aim_dir
+		var target: Node3D = p["target"]
+		if not is_instance_valid(target):
+			target = null
+		_launch(p["index"], dir, target)
+	_pending = still
 
 
 func _fire() -> void:
@@ -91,18 +119,31 @@ func _fire() -> void:
 		target = aim.highlighted_target
 
 	# TNG fires them in PAIRS (2026-07-27 user call): missile_salvo torpedoes for
-	# the ONE round consumed above. #0 flies the normal lazy pursuit; every one
-	# after it is WILD — off the aim line, blind for half a second, then a hard
-	# swoop back onto the same target. Same target, two arrival angles.
+	# the ONE round consumed above. #0 leaves immediately on the normal lazy
+	# pursuit; every one after it is WILD and QUEUED — 2026-07-28 user rework,
+	# because two torpedoes leaving the same tube in the same frame, one of them
+	# 40° off the nose, read as a faulty gun. They leave on their own beat now
+	# (missile_wild_delay_s each), barely off the line, slow, and accelerate as
+	# they correct. See missile.gd's header.
+	var n: int = maxi(Tuning.missile_salvo, 1)
+	_launch(0, dir, target)
+	for i in range(1, n):
+		_pending.append({
+			"t": Tuning.missile_wild_delay_s * float(i),
+			"target": target,
+			"index": i,
+		})
+
+
+## One torpedo out of tube `index` (0 = the straight one, anything else wild).
+func _launch(index: int, dir: Vector3, target: Node3D) -> void:
 	var right := dir.cross(Vector3.UP)
 	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
-	var muzzle := player.global_position + dir * MUZZLE_OFFSET
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	for i in n:
-		# spread the tubes across the nose: -half .. +half
-		var lateral := 0.0 if n < 2 else (float(i) / float(n - 1) - 0.5) * Tuning.missile_spread
-		var missile := _next_missile()
-		missile.activate(muzzle + right * lateral, dir, target, player, i > 0)
+	# spread the tubes across the nose: -half .. +half
+	var lateral := 0.0 if n < 2 else (float(index) / float(n - 1) - 0.5) * Tuning.missile_spread
+	var muzzle := player.global_position + dir * MUZZLE_OFFSET + right * lateral
+	_next_missile().activate(muzzle, dir, target, player, index > 0)
 
 
 func _next_missile() -> Node3D:

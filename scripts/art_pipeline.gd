@@ -58,6 +58,20 @@ const IDENTITY_COLORS: Array[Color] = [
 ##           saucers are WHOLE-BODY vivid saturated, pickups are uniform warm
 ##           white. Nothing crosses over — that separation IS the readability
 ##           system, which is why it has to be enforced in one place.
+##
+## ⚑ THE BLUE WORLD IS NOT FLAT ANY MORE (2026-07-28 user ruling: "the ufo in the
+## blue world looks too flat — eliminate the flat art element and make the world
+## just low poly 3D"). The colour SYSTEM is untouched; the SHADING under it is
+## gone. Three things were making it flat and all three are lifted in BLUE mode:
+##   · saucers and pickups were SHADING_MODE_UNSHADED, so they were a solid
+##     silhouette of one colour with no light on them at all;
+##   · world geometry ran the banded toon shader — two or three hard steps;
+##   · the terrain ran the banded terrain shader over its vertex colours.
+## All of it is ordinary lit material now: one moon, lambert falloff, specular
+## off, roughness 1. A low-poly mesh lit that way shades face by face, which is
+## where the form comes from — the geometry does the work, not a shader.
+## NIGHT is byte-identical to what it always was: the toon look there is
+## approved, and this ruling was about the other world.
 const PALETTE_NIGHT := 0
 const PALETTE_BLUE := 1
 
@@ -119,7 +133,16 @@ static func color_for_combatant(body: Node) -> Color:
 ## Convert every mesh under `root` to banded lighting; `outline` adds the
 ## shared inverted-hull pass. Safe to call on already-converted trees
 ## (ShaderMaterials pass through untouched).
+##
+## In the BLUE world there is no banding — the arena's own lit materials are the
+## look (see the palette header). The call still has a job there, because the
+## OUTLINE half is unaffected: outlines are silhouette, not shading, and the blue
+## spec §5 keeps them on saucers and abductables.
 static func toonify(root: Node, outline: bool) -> void:
+	if palette == PALETTE_BLUE:
+		if outline:
+			_outline_only(root)
+		return
 	for mi in _mesh_instances(root):
 		if mi.material_override != null:
 			mi.material_override = _convert(mi.material_override, outline)
@@ -133,6 +156,27 @@ static func toonify(root: Node, outline: bool) -> void:
 			var out := _convert(src, outline)
 			if out != src:
 				mi.set_surface_override_material(i, out)
+
+
+## Hang the shared inverted-hull outline off whatever material a mesh already
+## has, without touching how it is lit. Duplicated per source material and
+## cached, because next_pass is a property of the material, not of the instance.
+static func _outline_only(root: Node) -> void:
+	for mi in _mesh_instances(root):
+		for i in maxi(mi.mesh.get_surface_count() if mi.mesh else 0, 0):
+			var src: Material = mi.get_surface_override_material(i)
+			if src == null and mi.mesh != null:
+				src = mi.mesh.surface_get_material(i)
+			if src == null:
+				continue
+			if src.next_pass != null:
+				continue        # already outlined (idempotent — hulls get rebuilt)
+			var key := str(src.get_rid()) + "+blue_o"
+			if not _cache.has(key):
+				var dup: Material = src.duplicate()
+				dup.next_pass = _shared_outline()
+				_cache[key] = dup
+			mi.set_surface_override_material(i, _cache[key])
 
 
 ## §4.6: recolor the subtree's EMISSIVE materials (the strips/nose/lights) to
@@ -203,14 +247,18 @@ static func paint_pickup(root: Node) -> void:
 		mi.material_override = mat
 
 
-## Flat, unshaded, emissive, outlined. Unshaded because the banded moonlight
-## would put half the craft in shadow and the whole point is that the colour is
-## constant from every angle; emissive on top so a tight bloom picks it out
-## without any object ever lighting the world (spec §5 — emissive costs nothing
-## precisely because it illuminates nothing).
+## LIT, emissive, outlined. It was UNSHADED until 2026-07-28 — one solid colour
+## from every angle, which is what "the ufo looks too flat" was: with no light on
+## it, a saucer is its own silhouette and nothing more. It takes the moon now,
+## so the dome, the rim and the underside separate from each other and the hull
+## reads as an object. The emission underneath is what keeps it visible at any
+## distance and what feeds the tight bloom (spec §5 — emissive costs nothing
+## precisely because it illuminates nothing); the lighting on top is what gives
+## it form. Specular off and roughness 1: this is a low-poly matte object, not
+## plastic, and a moving highlight would compete with the identity colour.
 ##
 ## TWO VALUES OF THE ONE HUE, and the second one is load-bearing rather than
-## decorative. Painting every part flat-identical passed the spec's readability
+## decorative. Painting every part identically passed the spec's readability
 ## test and failed a different one that a render caught immediately: with the
 ## nose the same colour as the hull **you cannot tell which way a saucer is
 ## pointing**, and facing IS the aim (AIMING_SPEC §3, saucer_hulls rule 1). So
@@ -218,14 +266,15 @@ static func paint_pickup(root: Node) -> void:
 ## That is not a second colour: it is VALUE variety inside one hue, exactly the
 ## technique the blue spec itself prescribes for the world (§2, "hue variety is
 ## what kills a minimal palette; value variety does not"). One craft, one hue,
-## and you can still read where its nose is at fifty units.
+## and you can still read where its nose is at fifty units. It survives the
+## lighting change because it is a difference in BRIGHTNESS, which shading
+## scales rather than erases.
 ## Two materials per identity colour, so six saucers share twelve, not sixty.
 static func _saucer_material(color: Color, accent: bool) -> StandardMaterial3D:
 	var key := color.to_html(false) + ("+a" if accent else "")
 	if _saucer_mats.has(key):
 		return _saucer_mats[key]
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var m := _lit_material()
 	m.albedo_color = color.lerp(Color(1, 1, 1), 0.5) if accent else color
 	m.emission_enabled = true
 	m.emission = color
@@ -238,11 +287,12 @@ static func _saucer_material(color: Color, accent: bool) -> StandardMaterial3D:
 ## ONE material for every pickup in the world — same hue, same brightness, by
 ## rule (spec §4: brightness tiers are explicitly rejected; silhouette does all
 ## the categorising). Being literally one material is also the cheapest possible
-## answer for ~90 abductables.
+## answer for ~90 abductables. Lit since 2026-07-28, same reasoning as the
+## saucers: silhouette does the categorising, but a cow still has to look like an
+## object rather than a cow-shaped hole full of light.
 static func _pickup_material() -> StandardMaterial3D:
 	if _pickup_mat == null:
-		_pickup_mat = StandardMaterial3D.new()
-		_pickup_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pickup_mat = _lit_material()
 		_pickup_mat.albedo_color = PICKUP_WARM
 		_pickup_mat.emission_enabled = true
 		_pickup_mat.emission = PICKUP_WARM
@@ -251,10 +301,28 @@ static func _pickup_material() -> StandardMaterial3D:
 	return _pickup_mat
 
 
-static func terrain_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = TERRAIN_SHADER
+## The blue world's house style: ordinary lighting, no shine, no banding. Every
+## surface in that world is built from this, so "low poly 3D" is one function.
+static func _lit_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.roughness = 1.0
+	m.metallic = 0.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return m
+
+
+## The heightfield's material. NIGHT bands it in-shader over the district vertex
+## colours; BLUE just lights those same vertex colours normally (2026-07-28).
+static func terrain_material() -> Material:
+	if palette != PALETTE_BLUE:
+		var m := ShaderMaterial.new()
+		m.shader = TERRAIN_SHADER
+		return m
+	var s := _lit_material()
+	s.vertex_color_use_as_albedo = true
+	s.vertex_color_is_srgb = true      # the ladder is authored in sRGB, like the shader's pow(2.2)
+	s.cull_mode = BaseMaterial3D.CULL_DISABLED  # heightfield winding is authored top-down
+	return s
 
 
 ## EVERY arena declares its palette in _enter_tree. This is a static that

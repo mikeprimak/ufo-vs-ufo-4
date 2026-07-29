@@ -152,10 +152,11 @@ func _prune() -> void:
 			_names.erase(key)
 
 
-## A registered combatant wrecked another saucer — `killer` is whoever the
-## victim's damage ledger credited (Health._top_damager), NOT necessarily who
-## fired last. Unregistered killers (shotgunners, the arena itself) are ignored
-## — no credit, by design.
+## A registered combatant is credited with wrecking another saucer. Called ONCE
+## PER CREDITED KILLER (2026-07-28): credit is SHARED between the finisher and
+## everyone who did real damage on that life (Health._credited), because ordering
+## one winner always robbed somebody who had genuinely earned it. Unregistered
+## killers (shotgunners, the arena itself) are ignored — no credit, by design.
 func record_kill(killer: Node, victim: Node = null) -> void:
 	if match_over or not _scores.has(killer):
 		return

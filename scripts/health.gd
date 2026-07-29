@@ -113,30 +113,48 @@ func _die(killer: Node) -> void:
 		_trail.emitting = true   # the wreck streams sparks through its tumble
 	else:
 		explode()
-	# kill credit goes to whoever did the MOST damage on the books, not to
-	# whoever landed the last shot (2026-07-28 ruling). Suicides and pure terrain
-	# deaths still credit nobody, and GameState ignores unregistered killers.
-	var credited := _top_damager(killer)
-	if credited != null:
-		GameState.record_kill(credited, entity)
+	# EVERY saucer that did real work on this life gets the kill (2026-07-28,
+	# third pass — see _credited). Suicides and pure terrain deaths still credit
+	# nobody, and GameState ignores unregistered killers.
+	for c in _credited(killer):
+		GameState.record_kill(c, entity)
 	_book.clear()
 	died.emit()
 
 
-## The biggest contributor still on the ledger. The KILLING BLOW only breaks
-## ties — landing the finisher on a saucer someone else ground down is worth
-## exactly as much as the damage it did, which is the whole point of the change.
-func _top_damager(killer: Node) -> Node:
-	var best: Node = null
-	var best_dmg := 0.0
+## WHO GETS THE KILL — and the answer is "everyone who earned it".
+##
+## Two user reports, a month apart, both about the same swap: losing a kill you
+## had done 80% of the work for, and then losing a kill you had personally
+## finished with a sniper shot. Killing-blow credit produces the first;
+## most-damage credit produces the second. There is no way to order ONE winner
+## that doesn't hand somebody an unfair loss, because both players genuinely
+## earned it — so nobody is ordered any more. The kill is SHARED:
+##   · the FINISHER always scores (you pulled the trigger, you saw it die);
+##   · so does every other attacker on the ledger who dealt at least
+##     kill_credit_share of the damage that killed it.
+## Kills stay the ONE number on the board (CLAUDE.md §5) — this doesn't add an
+## assist currency, it just stops the board taking a kill away from one player to
+## give it to another. Chip damage still buys nothing: 25% of a life is a real
+## fight, and the ledger has already forgotten anyone who left it 10s ago.
+func _credited(killer: Node) -> Array:
+	var out: Array = []
+	var total := 0.0
+	for a in _book:
+		if is_instance_valid(a):
+			total += _book[a].x
+	if total <= 0.0:
+		return out
+	var bar: float = total * Tuning.kill_credit_share
 	for a in _book:
 		if not is_instance_valid(a):
 			continue
-		var dmg: float = _book[a].x
-		if dmg > best_dmg or (is_equal_approx(dmg, best_dmg) and a == killer):
-			best = a
-			best_dmg = dmg
-	return best
+		if a == killer or _book[a].x >= bar:
+			out.append(a)
+	# a killer who is somehow NOT on the books (a shove with no damage of its
+	# own) still finished it — but only if it dealt something at some point,
+	# which is exactly what being absent from the ledger rules out. So: nothing.
+	return out
 
 
 ## The explosion itself. Immediate for anything without a wipeout; saucer

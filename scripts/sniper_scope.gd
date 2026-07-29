@@ -6,15 +6,23 @@ extends Control
 ##   · a CIRCLE reticle with a DOT in the middle — asked for LARGE on 2026-07-27
 ##     and then cut hard on 2026-07-28 ("much smaller, about 80% smaller"), so
 ##     the drawing scales itself off the radius rather than off fixed pixels
-##   · everything OUTSIDE the circle covered by a dark semi-transparent overlay
-##   · an enemy inside the circle reads as TARGETED
+##   · everything OUTSIDE the aperture covered by a dark semi-transparent overlay
+##   · an enemy inside the aperture reads as TARGETED
 ##   · a CIRCULAR BAR around the reticle counting the 2 seconds down
 ##
-## The circle is not decoration: its radius is DERIVED from the weapon's own
-## hold cone (Tuning.sniper_hold_cone_deg) and the camera's live FOV, so the
-## ring you see is exactly the angle sniper_laser.gd tests at zero. Inside it
-## the shot lands, outside it the shot misses — and because the radius rides the
-## live FOV, the circle visibly OPENS as the 0.2s zoom blends in.
+## THE APERTURE IS A TALL SLOT, NOT A CIRCLE (2026-07-28): the weapon now tests
+## bearing and elevation separately — tight horizontally, generous vertically,
+## because facing has no vertical axis to aim with (sniper_laser._best_in_reticle).
+## So the drawing has two parts: the small CIRCLE, which is the bearing test and
+## the thing your eye centres on, and two vertical RAILS marking how far up and
+## down the shot will reach. Everything between the rails is live; everything
+## outside them is blacked out, so nothing reachable is ever hidden and nothing
+## visible is ever unreachable.
+##
+## None of it is decoration: the half-width comes from Tuning.sniper_hold_cone_deg
+## and the half-height from Tuning.weapon_elev_cone_deg, both through the camera's
+## live FOV — so the aperture visibly OPENS as the 0.2s zoom blends in, and
+## retuning either cone moves the weapon and the HUD together.
 ##
 ## This is the one place in the game with a target readout, and it is bounded to
 ## the scope: AIMING_SPEC §4's assist layer stays invisible everywhere else.
@@ -59,7 +67,8 @@ func _draw() -> void:
 		return
 	var vp := get_viewport_rect().size
 	var centre := _scope_centre(cam, vp)
-	var radius := _scope_radius(cam, vp)
+	var radius := _cone_px(cam, vp, Tuning.sniper_hold_cone_deg)
+	var half_h: float = maxf(_cone_px(cam, vp, Tuning.weapon_elev_cone_deg), radius)
 	if radius < 4.0:
 		return
 
@@ -67,11 +76,26 @@ func _draw() -> void:
 	var hot: bool = target != null
 	var ink := TARGETED if hot else RETICLE
 
-	# 1. blackout everything outside the circle. One fat ring whose INNER edge is
-	#    the scope circle — reaches past the far corner of any viewport.
-	var cover := vp.length() + radius
-	draw_arc(centre, radius + cover * 0.5, 0.0, TAU, ARC_STEPS,
-			Color(0.0, 0.0, 0.02, Tuning.sniper_scope_dim), cover)
+	# 1. blackout everything outside the SLOT — four rects around the live
+	#    aperture. (It was one fat ring around a circle until the weapon grew its
+	#    vertical window; a circle would now be hiding targets the shot can reach.)
+	var dim := Color(0.0, 0.0, 0.02, Tuning.sniper_scope_dim)
+	var slot := Rect2(centre - Vector2(radius, half_h), Vector2(radius, half_h) * 2.0)
+	var far := vp.length()
+	draw_rect(Rect2(centre.x - far, centre.y - far, far - radius, far * 2.0), dim)
+	draw_rect(Rect2(centre.x + radius, centre.y - far, far, far * 2.0), dim)
+	draw_rect(Rect2(centre.x - radius, centre.y - far, radius * 2.0, far - half_h), dim)
+	draw_rect(Rect2(centre.x - radius, centre.y + half_h, radius * 2.0, far), dim)
+
+	# 1b. the rails: how far up and down this shot reaches. Faint, because the
+	#     circle is what you aim with — these only say "height is taken care of".
+	var rail := Color(ink.r, ink.g, ink.b, ink.a * 0.32)
+	for sx in [-1.0, 1.0]:
+		draw_line(Vector2(centre.x + sx * radius, slot.position.y),
+				Vector2(centre.x + sx * radius, slot.end.y), rail, 1.0, true)
+	for sy in [-1.0, 1.0]:
+		var y: float = centre.y + float(sy) * half_h
+		draw_line(Vector2(centre.x - radius, y), Vector2(centre.x + radius, y), rail, 1.0, true)
 
 	# 2. the circle itself, a hairline crosshair inside it, and the centre dot
 	draw_arc(centre, radius, 0.0, TAU, ARC_STEPS, ink, 2.0, true)
@@ -91,22 +115,22 @@ func _draw() -> void:
 
 	# 4. TARGETED: bracket whoever the shot is currently going to take
 	if hot:
-		_draw_target_mark(cam, target, centre, radius)
+		_draw_target_mark(cam, target, centre, radius, slot)
 
 
 ## Corner brackets on the victim plus a word, so "this one is going to be hit"
 ## is unmistakable at a glance. Clamped inside the circle — the mark belongs to
 ## the scope, so it never wanders out into the blackout.
-func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2, radius: float) -> void:
+func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2, radius: float,
+		slot: Rect2) -> void:
 	if cam.is_position_behind(target.global_position):
 		return
 	if radius >= BRACKET_MIN_RADIUS:
 		var bracket: float = clampf(radius * BRACKET_FRAC, BRACKET_MIN, BRACKET_MAX)
 		var p := cam.unproject_position(target.global_position)
-		var off := p - centre
 		# the mark belongs to the scope — it never wanders out into the blackout
-		if off.length() > radius - bracket:
-			p = centre + off.normalized() * maxf(radius - bracket, 0.0)
+		p.x = clampf(p.x, slot.position.x + bracket, slot.end.x - bracket)
+		p.y = clampf(p.y, slot.position.y + bracket, slot.end.y - bracket)
 		var arm: float = bracket * 0.42
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
@@ -133,9 +157,9 @@ func _scope_centre(cam: Camera3D, vp: Vector2) -> Vector2:
 
 ## Cone half-angle → pixels, through the camera's CURRENT (mid-blend) FOV.
 ## Godot's Camera3D.fov is vertical under the default KEEP_HEIGHT, so the
-## viewport's half-HEIGHT is the reference span.
-func _scope_radius(cam: Camera3D, vp: Vector2) -> float:
+## viewport's half-HEIGHT is the reference span for both axes.
+func _cone_px(cam: Camera3D, vp: Vector2, deg: float) -> float:
 	var half_fov := deg_to_rad(cam.fov) * 0.5
 	if half_fov < 0.001:
 		return 0.0
-	return (vp.y * 0.5) * tan(deg_to_rad(Tuning.sniper_hold_cone_deg)) / tan(half_fov)
+	return (vp.y * 0.5) * tan(deg_to_rad(deg)) / tan(half_fov)

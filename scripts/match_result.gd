@@ -15,8 +15,11 @@ extends Control
 ##
 ## Gamepad: PLAY AGAIN takes focus the moment the screen appears, and
 ## scripts/menu_nav.gd (2026-07-28 user ask) backstops the pad — left stick as
-## well as D-pad, B returns to the menu, and any nav press re-grabs focus if a
-## stray click dropped it. It runs while the tree is paused like everything here.
+## well as D-pad, EVERY face button presses the selection, and any nav press
+## re-grabs focus if a stray click dropped it. It runs while the tree is paused
+## like everything here. (B used to be a RETURN TO MENU shortcut; it selects like
+## the rest now — 2026-07-28, "they should all work to select". ESC still backs
+## out, which is the keyboard's version of the same thing.)
 
 const MenuNav := preload("res://scripts/menu_nav.gd")
 
