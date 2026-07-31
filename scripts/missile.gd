@@ -36,8 +36,9 @@ var _excludes: Array[RID] = []
 var _shooter: Node3D = null   # never retargets onto whoever fired it
 var _retarget_cd := 0.0
 var _swoop_t := 0.0           # > 0 = the WILD twin's blind run, no homing yet
-var _turn_mult := 1.0         # the wild one turns harder once it commits
-var _speed_mult := 1.0        # the wild one LEAVES slow and winds up to 1.0
+var _turn_mult := 1.0         # the wild one turns LAZIER (2026-07-31 — deliberately the worse torpedo)
+var _speed_mult := 1.0        # the wild one LEAVES slow and winds up toward its cap
+var _speed_cap := 1.0         # the ceiling the wind-up reaches — below 1.0 for the wild one
 var _speed_rate := 0.0        # /s the mult climbs; 0 = already at full speed
 
 var _looked := false
@@ -106,6 +107,7 @@ func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObj
 	_swoop_t = 0.0
 	_turn_mult = 1.0
 	_speed_mult = 1.0
+	_speed_cap = 1.0
 	_speed_rate = 0.0
 	if wild:
 		# peel off to a random side, with a little vertical bias so the pair
@@ -116,10 +118,15 @@ func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObj
 		var deg := randf_range(Tuning.missile_wild_launch_min_deg,
 				Tuning.missile_wild_launch_max_deg)
 		_dir = dir.rotated(axis, deg_to_rad(deg) * side).normalized()
+		# THE WORSE TORPEDO (2026-07-31 user ruling): lazier turn AND a speed
+		# ceiling below its twin's — whoever the first one hit can still
+		# outmanoeuvre this one. The delay/angle/wind-up stay: it must still
+		# read as a second tube, just a heavier, dumber round out of it.
 		_swoop_t = Tuning.missile_wild_swoop_s
 		_turn_mult = Tuning.missile_wild_turn_mult
 		_speed_mult = clampf(Tuning.missile_wild_speed_start, 0.05, 1.0)
-		_speed_rate = (1.0 - _speed_mult) / maxf(Tuning.missile_wild_speed_up_s, 0.01)
+		_speed_cap = clampf(Tuning.missile_wild_speed_max, _speed_mult, 1.0)
+		_speed_rate = (_speed_cap - _speed_mult) / maxf(Tuning.missile_wild_speed_up_s, 0.01)
 	_target = target
 	_life = Tuning.missile_lifetime
 	# the shooter's own drones (4.2) hunt the shooter's target — exclude them
@@ -187,7 +194,7 @@ func _physics_process(delta: float) -> void:
 	# the wind-up: a wild torpedo drops out of the tube heavy and lights its drive
 	# while it corrects, so the acceleration and the course change are one beat
 	if _speed_rate > 0.0:
-		_speed_mult = minf(_speed_mult + _speed_rate * delta, 1.0)
+		_speed_mult = minf(_speed_mult + _speed_rate * delta, _speed_cap)
 	var step := _dir * Tuning.missile_speed * _speed_mult * delta
 	var next := global_position + step
 	var query := PhysicsRayQueryParameters3D.create(global_position, next, 0xFFFFFFFF, _excludes)

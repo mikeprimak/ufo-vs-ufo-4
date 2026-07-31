@@ -84,16 +84,19 @@ func _ready() -> void:
 		_phase.append(0.0)
 
 	# the visible blast radius: one flat torus that snaps out to mine_radius and
-	# fades — the radial blast's wave language, sized to the damage it's showing
+	# fades — the radial blast's wave language, sized to the damage it's showing.
+	# 2026-07-31 user retune: "deeper in the inward horizontal plane" — the band
+	# is a wide flat washer now (inner 0.45 of outer), filling inward toward the
+	# bomb instead of a thin hoop at the rim.
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_ring_mat.albedo_color = Color(1.0, 0.55, 0.2, 0.0)
 	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.82
+	ring_mesh.inner_radius = 0.45
 	ring_mesh.outer_radius = 1.0
-	ring_mesh.rings = 24
+	ring_mesh.rings = 32
 	ring_mesh.ring_segments = 6
 	ring_mesh.material = _ring_mat
 	_ring = MeshInstance3D.new()

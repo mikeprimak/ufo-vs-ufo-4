@@ -21,11 +21,31 @@
 - **Docs:** WEAPONS_SPEC §2.6/§2.7/§3.3/§3.8–§3.10 (+ §6 plasma-supersession note, §7 anti-camping resolved by the strike), NUMBERS (new-weapons table + mine/cloak/sniper rows), DECISIONS.
 - **Perf note (part 3's doctrine respected):** everything pooled/unshaded/no-lights — the strike is 3 meshes + one audio loop, the well 3 meshes, the trail a hard 32-mesh cap, scatter 25 pooled flashes; damage is distance checks at slow cadences, no physics areas.
 
-### ⚑ SANDBOX MODE IS ON (follow-up user ask: "remove enemies, and make the pickups infinite")
-Two new DEV toggles in `Tuning.gd`, both defaulting **true**:
-- **`dev_no_rivals`** — rival saucers free themselves at `_enter_tree` (registration guarded at the beam, so no scoreboard ghosts). Nothing shoots back anywhere. **Flip to `false` before using `rival_test`/`swipe_test`** — their whole point is the rival — and to restore the brawl.
-- **`dev_infinite_items`** — ammo never depletes, LB re-deploys without emptying the slot, grants REPLACE (the full-slot lock is off, so flying over any jeep/van swaps to it — the beam grabs everything), and eaten pickups regrow **at their spot in ~1s** (the never-pop walk-in diegesis is waived in sandbox only).
-Both are dev conveniences, not design changes — the live-economy rules (full-slot lock, deploy-empties-slot, diegetic regen) are all still in the code behind the flags.
+### ⚑ ROUND 2 (same sitting, user feedback on round 1 before playtest)
+- **Per-weapon reticles** (`aim_hud.gd` rewritten): MG = gapped circle + iron-sight post · scatter = TRUE pellet cone through the live FOV (a big circle) · sniper = fine scope hairs · missile = lock diamond · drones = 3 tiny saucers · **radial = no reticle** (recommended, taken) · **mothership = ground circle at the strike point, true beam radius** (`_update_aim_ring` in mothership_strike.gd; screen crosshair = bare dot). Empty slot keeps the old dot+ticks.
+- **Retunes:** scatter range 30→**60**, cooldown 0.9→**0.45** · strike radius 6→**10** · mine blast 14→**20u** + inward-filling washer ring · **plasma burns the owner too** (puffs spawn 4u back so laying is safe) · **drones die at 6s** (`drone_lifetime_s`).
+- **EMP FX = electricity** (strobing thin ring + per-frame lightning spokes, zero debris) — can't be mistaken for the radial's fat waves any more.
+- **Gravity well FX = the rubber-sheet demo**: one ArrayMesh line grid at hover height sagging into a funnel, black mass in the dip, single draw call; ball flies the lob, sheet unrolls on park. Lifted props still fall home when it dies.
+- **Drone/decoy copies sanitized** (`_sanitize_copy` in both): no inherited shield bubble, no cloak ghost, always repainted clean.
+- Verified: `weapons4_test` + `shell_probe` (11/11) headless clean after all rewrites.
+- Suggested commit: `Weapons round 2: per-weapon reticles + mothership ground ring, electric EMP, rubber-sheet gravity well, plasma burns owner, 6s drones, bigger mine, longer/faster scatter, clean drone/decoy copies`
+
+### ⚑ ROUND 3 (same sitting, user feedback)
+- **Wild torpedo = the worse one:** turn ×0.55 (was 2.0), speed capped at 0.8× via new `missile_wild_speed_max` — dodgeable after the first connects.
+- **Mothership strike drops 25u ahead of the hull** (`strike_aim_dist`, supersedes far-point aiming; the ground ring teaches the distance) · creep 6→**8**.
+- **Decoy spawns 6u behind you** — it was spawning inside your collider and the contact read as a ram (the tilt/wobble report).
+- **Gravity well:** grid clipped to a CIRCLE + rim ring · lasts **5s** (was 3.5) · **catches the owner too** if you fly in · lob ball now identity-coloured (was near-black).
+- **Scatter:** range **90u**, bolts 0.24u thick, reticle = plain circle (no ticks) whose segments SKIP your own hull on screen.
+- **Drones:** no seek range — hunt the nearest enemy map-wide; with no enemy they prowl outward, never escort. `drone_seek_range` deleted.
+- **weapons4_test restocks**: authored pickups respawn at their spots 2s after being eaten, forever.
+- Verified: `weapons4_test` + `shell_probe` (11/11) headless clean.
+- Suggested commit: `Weapons round 3: dodgeable second torpedo, 25u close-drop strike, circular owner-hostile gravity well, thicker/longer scatter + hull-clear reticle, roaming drones, offset decoy spawn, restocking test bench`
+
+### ⚑ SANDBOX MODE (user ask: "remove enemies, and make the pickups infinite" — enemies half CORRECTED same day: bench-only)
+Two DEV toggles in `Tuning.gd`:
+- **`dev_no_rivals`** — now defaults **false** (user: "turn back on enemies. i only wanted them off for that one weapons test level"). The rivals are back in every arena; `weapons4_test` is enemy-free by simply not authoring rivals in the scene any more (deploy a DECOY as a target dummy there). The toggle stays available for a global enemy-free mode.
+- **`dev_infinite_items`** — still **true** everywhere: ammo never depletes, LB re-deploys without emptying the slot, grants REPLACE (fly over any jeep/van to swap), eaten pickups regrow at their spot in ~1s (walk-in diegesis waived). `weapons4_test` additionally restocks its authored pickups itself (see round 3).
+Both are dev conveniences, not design changes — the live-economy rules are all still in the code behind the flags.
 
 ### Verified
 `weapons4_test` headless exit 0, zero SCRIPT ERROR · `shell_probe` **11/11 PASS** (new ids visible in the §5 distribution dump; re-run green with both sandbox toggles ON) · `kansas_probe` PASS · `arena_test` headless clean with rivals removed.

@@ -40,7 +40,7 @@ func _ready() -> void:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = Color(1.0, 0.5, 0.3, 0.0)
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.09, 0.09, 1.0)
+		mesh.size = Vector3(0.24, 0.24, 1.0)   # 2026-07-31 round 3: "thicker" (was 0.09)
 		mesh.material = mat
 		var m := MeshInstance3D.new()
 		m.mesh = mesh

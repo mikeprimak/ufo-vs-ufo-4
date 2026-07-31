@@ -34,13 +34,15 @@ var _sheath_mat: StandardMaterial3D
 var _core: MeshInstance3D
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
+var _aim_ring: MeshInstance3D          # the GROUND reticle while the item is held (2026-07-31)
+var _aim_ring_mat: StandardMaterial3D
+var _aim_tinted := false
 var _burst: CPUParticles3D
 var _hum: AudioStreamPlayer3D = null
 var _hum_anchor: Node3D
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
-@onready var _aim: Node = get_parent().get_node_or_null("AimSystem")
 
 var _queued := false
 
@@ -102,6 +104,29 @@ func _ready() -> void:
 	_ring.visible = false
 	add_child(_ring)
 
+	# THE RETICLE IS ON THE GROUND (2026-07-31 user spec): while the slot holds
+	# the strike, this thin calm circle rides the terrain at the aim line's
+	# landing point — exactly where and exactly as wide as the beam will land.
+	# Deliberately quieter than the wind-up ring (thin, low alpha, no throb):
+	# one is "you could", the other is "RUN".
+	_aim_ring_mat = StandardMaterial3D.new()
+	_aim_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_aim_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_aim_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_aim_ring_mat.albedo_color = Color(1.0, 0.5, 0.3, 0.30)
+	var aim_mesh := TorusMesh.new()
+	aim_mesh.inner_radius = 0.93
+	aim_mesh.outer_radius = 1.0
+	aim_mesh.rings = 32
+	aim_mesh.ring_segments = 4
+	aim_mesh.material = _aim_ring_mat
+	_aim_ring = MeshInstance3D.new()
+	_aim_ring.mesh = aim_mesh
+	_aim_ring.top_level = true
+	_aim_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_aim_ring.visible = false
+	add_child(_aim_ring)
+
 	var burst_mesh := BoxMesh.new()
 	burst_mesh.size = Vector3(0.35, 0.35, 0.35)
 	var burst_mat := StandardMaterial3D.new()
@@ -146,6 +171,7 @@ func _physics_process(delta: float) -> void:
 	_queued = false
 	if want and _can_fire():
 		_fire(_aim_point())
+	_update_aim_ring()
 
 	if _windup_t > 0.0:
 		_windup_t = maxf(_windup_t - delta, 0.0)
@@ -168,6 +194,27 @@ func _physics_process(delta: float) -> void:
 		_burn_targets()
 
 
+## The held-item ground reticle (player only — a rival aiming needs no UI).
+## Two short rays a tick while the item is banked; hidden the moment the
+## wind-up starts, because the throbbing warning ring takes over that spot.
+func _update_aim_ring() -> void:
+	var want: bool = body.is_in_group("player") and _slots.offensive_is("mothership") \
+			and _windup_t <= 0.0 and _burn_t <= 0.0 and not body.is_wrecked() \
+			and not (body.has_method("is_stunned") and body.is_stunned())
+	if not want:
+		_aim_ring.visible = false
+		return
+	if not _aim_tinted:
+		_aim_tinted = true
+		var c := ArtPipeline.body_color(body)
+		_aim_ring_mat.albedo_color = Color(c.r, c.g, c.b, 0.30)
+	var at := _aim_point()
+	at.y = _ground_y(at)
+	_aim_ring.global_position = at + Vector3.UP * 0.35
+	_aim_ring.scale = Vector3(Tuning.strike_radius, 1.5, Tuning.strike_radius)
+	_aim_ring.visible = true
+
+
 ## Rival brain entry: call the strike down on this enemy.
 func try_fire(target: Node3D) -> void:
 	if _can_fire() and is_instance_valid(target):
@@ -180,21 +227,15 @@ func _can_fire() -> bool:
 			and not (body.has_method("is_stunned") and body.is_stunned())
 
 
-## Where the strike lands for the PLAYER: the aim line's landing point — the
-## same truth the crosshair shows (assist mark first, then terrain).
+## Where the strike lands for the PLAYER (2026-07-31 round 3 — supersedes the
+## far-aim-point version): a FIXED strike_aim_dist ahead of the hull. The
+## weapon is a close-in drop you WALK onto people rather than a cross-map call
+## — and the ground ring makes the fixed distance instantly learnable.
 func _aim_point() -> Vector3:
-	if _aim != null:
-		var m = _aim.highlighted_target   # untyped: freed-mid-frame guard
-		if is_instance_valid(m):
-			return m.global_position
 	var fwd := -body.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var from := body.global_position + fwd * 2.0
-	var to := body.global_position + fwd * Tuning.aim_line_length
-	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [body.get_rid()])
-	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.position if hit else to
+	return body.global_position + fwd * Tuning.strike_aim_dist
 
 
 func _fire(target_point: Vector3) -> void:

@@ -145,13 +145,17 @@ var missile_spread := 1.6                # u the pair are separated by at launch
 # ---- THE SECOND TORPEDO (2026-07-28 user rework: 40° off the nose "looked like
 # ---- a faulty gun". It is a SECOND TUBE now, not a shotgun barrel: it leaves a
 # ---- beat later, barely off the line, slow, and accelerates as it corrects).
+# ---- 2026-07-31 user ruling: it is DELIBERATELY THE WORSE TORPEDO — slower top
+# ---- speed, lazier turn — "a player that gets hit by the first should still be
+# ---- able to outmanoeuvre the second". Supersedes the 2.0 turn multiplier.
 var missile_wild_delay_s := 0.2          # s after its twin before the second tube fires
 var missile_wild_launch_min_deg := 5.0   # exit angle off the aim line, low end...
 var missile_wild_launch_max_deg := 20.0  # ...and high end — rolled per shot, either side
 var missile_wild_swoop_s := 0.15         # s of blind run so the offset line is visible before it corrects
-var missile_wild_turn_mult := 2.0        # then turns HARDER than its twin to make the intercept
+var missile_wild_turn_mult := 0.55       # turns LAZIER than its twin (was 2.0 — the intercept is dodgeable now)
 var missile_wild_speed_start := 0.45     # fraction of missile_speed it LEAVES at (a slow, heavy launch)
-var missile_wild_speed_up_s := 1.7       # s to wind up to full speed as it settles onto the target (user retune 2026-07-29: was 0.9 — the wind-up IS the correction, so it wants longer to read)
+var missile_wild_speed_max := 0.8        # ...and the ceiling it winds up TO — it never reaches its twin's speed
+var missile_wild_speed_up_s := 1.7       # s to wind up to that ceiling as it settles onto the target (2026-07-29: the wind-up IS the correction, so it wants longer to read)
 var torpedo_radius := 0.40               # the orb itself — a ball of light, no fins, no body
 var torpedo_glow_scale := 2.3            # additive halo around it, as a multiple of the core radius
 var missile_retarget_cone_deg := 15.0    # nose-cone half-angle for mid-flight pickup
@@ -196,11 +200,16 @@ var radial_ring_reach := 1.15            # ring grows to this fraction past the 
 # ---- holder cap + the shot budget are the two entity controls) ----
 var item_drone_charges := 1              # one deploy per grant
 var drone_count := 4                     # per swarm (§2.3)
+var drone_lifetime_s := 6.0              # 2026-07-31 user ruling: drones die 6s after release — a lifetime is
+                                         # BACK (partially supersedes the 2026-07-24 "shot budget bounds them"
+                                         # call: the budget and fragility still apply, this is just a fourth exit)
 var drone_cap := 2                       # GLOBAL owner cap: holding unfired OR flying a live swarm counts; at cap the vehicle yields its machine gun instead
 var drone_scale := 0.22                  # of the owner's Visual (user retune: was 0.35 — smaller)
 var drone_shot_budget := 10              # lasers per drone — the 10th shot is its last (replaces the lifetime)
 var drone_release_interval := 0.3        # s between drones leaving the hull — they come out the bottom ONE BY ONE
-var drone_seek_range := 60.0             # drones HUNT the nearest enemy saucer inside this (user retune — attack dogs, not escorts); none in range → escort the owner
+# drone_seek_range DELETED 2026-07-31 (user: "drones should not hover around me,
+# they should go hunting") — the hunt has no range cap now, and with no enemy
+# alive a drone prowls outward from wherever it is instead of escorting the hull.
 var drone_muster_s := 1.2                # s each drone lingers at the owner after release before flowing to its prey (user retune — the send-off should read)
 var drone_speed := 18.0                  # u/s cruise cap (user retune — they zipped; slower than a saucer so the flight is WATCHABLE and outrunnable)
 var drone_standoff := 10.0               # buzz ring around the HUNTED enemy — inside laser range, outside its ram reach
@@ -273,7 +282,7 @@ var mine_pool := 3                       # live mines per owner — a 4th deploy
 # then explodes at mine_fuse_s with a VISIBLE blast ring out to mine_radius —
 # damaging every saucer inside it, the owner included.
 var mine_fuse_s := 3.0                   # s from drop to detonation — always, proximity plays no part
-var mine_radius := 14.0                  # blast reach — going near it hurts
+var mine_radius := 20.0                  # blast reach (2026-07-31 retune: "bigger" — was 14)
 var mine_damage := 40.0
 var mine_knockback := 20.0
 # CLOAK: A CLOCK **OR** THE FIRST SHOT (2026-07-28 user call, second pass:
@@ -297,13 +306,14 @@ var decoy_speed_scale := 0.85            # patrols at rival speed — must read 
 # like a black hole — they aggregate in a ball. The owner is exempt.
 var gravity_well_range := 70.0           # u the lob travels before stopping (~20 hull lengths at classic size)
 var gravity_well_lob_s := 0.9            # s the ball is in flight (a visible lob, not a teleport)
-var gravity_well_s := 3.5                # s the pull runs once parked
+var gravity_well_s := 5.0                # s the pull runs once parked (2026-07-31 round 3: "a bit longer" — was 3.5)
 var gravity_well_radius := 25.0          # u — anything inside is caught in the pull
 var gravity_well_pull := 26.0            # u/s² acceleration toward the point on saucers
 var gravity_well_prop_pull := 14.0       # u/s straight drag speed on humans/cows/vehicles (they have no physics to fight with)
 # PLASMA TRAIL (defensive): a crop-duster cloud out the back of the saucer as it
-# flies. Any OTHER saucer inside the cloud takes tick damage; puffs live
-# plasma_puff_s then fade. Owner-immune — it leaves your own tailpipe.
+# flies. ANY saucer inside the cloud takes tick damage — the OWNER INCLUDED
+# (2026-07-31 user ruling: "even the user should take damage if they fly
+# through plasma cloud" — supersedes the same-day owner-immunity call).
 var plasma_emit_s := 5.0                 # s the trail pours out after deploy
 var plasma_emit_interval := 0.18         # s between puffs (~28 puffs per deploy — the pool is sized to this)
 var plasma_puff_s := 5.0                 # s each puff lives (fade is its last second)
@@ -319,17 +329,19 @@ var emp_stun_s := 1.5                    # s a struck saucer is dead in the air
 # short-range bolts thrown across a cone in one blast; close range, multi-target.
 var scatter_count := 25                  # bolts per blast (user spec: "about 25 lasers")
 var scatter_cone_deg := 12.0             # half-angle of the cone they scatter across
-var scatter_range := 30.0                # u a bolt reaches — limited distance is the balance
+var scatter_range := 90.0                # u a bolt reaches (2026-07-31 retunes: 30 → 60 "double" → 90 "50% further")
 var scatter_pellet_damage := 3.0         # per bolt that connects (a full point-blank wall is 75)
-var scatter_cooldown := 0.9              # s between blasts
+var scatter_cooldown := 0.45             # s between blasts (2026-07-31 retune: "shorter reload" — was 0.9)
 var item_scatter_rounds := 3             # blasts per military-vehicle grant
 # MOTHERSHIP STRIKE (offensive): a wide continuous beam from orbit onto the
 # point you were aiming at, telegraphed, then it burns for strike_s while
 # CREEPING along your aim line — everyone must run from it, you included.
-var strike_radius := 6.0                 # u — the beam column's damage radius
+var strike_radius := 10.0                # u — the beam column's damage radius (2026-07-31 retune: "wider" — was 6)
+var strike_aim_dist := 25.0              # u AHEAD OF THE HULL the strike lands (2026-07-31 round 3: a fixed
+                                         # close-in drop, not the far aim point — you walk it onto people)
 var strike_windup_s := 0.8               # s the target ring glows on the ground before the beam lands (the warning)
 var strike_s := 5.0                      # s the beam burns once it lands
-var strike_creep := 6.0                  # u/s it crawls along the firer's aim line
+var strike_creep := 8.0                  # u/s it crawls along the firer's aim line (round 3: "a bit faster" — was 6)
 var strike_tick_damage := 7.0            # per tick standing in it...
 var strike_tick_interval := 0.2          # ...at this cadence (35 dps — outrunnable, lethal to campers)
 var item_strike_rounds := 1              # one call-down per grant — an execution, not a magazine
@@ -574,11 +586,11 @@ var decor_cull_distance := 240.0         # small yard charm (wells, coops) stops
 
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
-# 2026-07-31 user ask: "remove enemies, and make the pickups infinite" — a
-# sandbox to fly the new arsenal in. Both are toggles so the brawl comes back
-# with two `false`s; flip dev_no_rivals off before using rival_test/swipe_test
-# (their whole point is the rival).
-var dev_no_rivals := true                # true = rival saucers remove themselves at spawn — nothing shoots back
+# 2026-07-31 user ask: "remove enemies, and make the pickups infinite" — then
+# corrected same day: enemies OFF was meant for the weapons bench ONLY, so
+# dev_no_rivals defaults FALSE and weapons4_test simply ships without rivals.
+# The infinite-items sandbox stays on everywhere until further notice.
+var dev_no_rivals := false               # true = rival saucers remove themselves at spawn — nothing shoots back anywhere
 var dev_infinite_items := true           # true = ammo never depletes, deploys don't empty the slot, grants
                                          # REPLACE (fly over any jeep/van to swap — the full-slot lock is off),
                                          # and eaten pickups regrow in ~1s at their spot (diegesis waived)

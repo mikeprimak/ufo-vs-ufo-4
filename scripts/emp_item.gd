@@ -8,25 +8,35 @@ extends Node
 ##     doesn't check registrations — falls out of the sky and dies on the
 ##     ground (drone.emp_fall);
 ##   · zero damage. The kill it sets up still has to be earned with a weapon.
-## LOS-gated per target like the radial blast (§1 hard constraint): a wall
-## between you eats the pulse. A shield does NOT stop it — the bubble stops
-## projectiles, and this is not one; it washes through.
-## One script serves player and rival (activate() contract). Code-built FX,
-## no lights (PERFORMANCE.md): one expanding wave + a white pop, in the
-## owner's identity colour like everything else it emits.
+## LOS-gated per target like the radial blast (§1 hard constraint). A shield
+## does NOT stop it — the bubble stops projectiles, and this washes through.
+##
+## THE LOOK IS ELECTRICITY, NOT EXPLOSION (2026-07-31 user note: "make the EMP
+## pulse more visually distinct from the area blast"). The radial blast is two
+## fat smooth torus waves + flat debris — so the EMP is everything that isn't:
+##   · a THIN expanding ring that STROBES (hard on/off flicker, ~17 Hz) instead
+##     of fading smoothly — flicker is the universal "electrical" tell;
+##   · LIGHTNING SPOKES — a dozen thin jagged rays out of the hull, re-rolled
+##     every frame so they crackle, reaching only as far as the ring has got;
+##   · no debris, no fireball. Nothing burns; everything shorts.
+## Still identity-coloured (washed toward white — a spark is mostly white-hot),
+## still unshaded meshes only, no lights (PERFORMANCE.md).
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
-const RING_TIME := 0.4
-const RING_ALPHA := 0.5
-const TUBE := 0.16
+const FX_TIME := 0.45
+const STROBE_S := 0.055        # full on/off period of the flicker
+const SPOKES := 12
+const RING_ALPHA := 0.65
+const SPOKE_ALPHA := 0.8
 
-var _ring_t := 0.0
+var _fx_t := 0.0
 var _tinted := false
 
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
-var _burst: CPUParticles3D
-var _burst_mat: StandardMaterial3D
+var _spokes: Array[MeshInstance3D] = []
+var _spoke_mat: StandardMaterial3D
+var _centre := Vector3.ZERO
 
 @onready var body: CharacterBody3D = get_parent()
 
@@ -38,10 +48,10 @@ func _ready() -> void:
 	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_ring_mat.albedo_color = Color(0.7, 0.85, 1.0, 0.0)
 	var mesh := TorusMesh.new()
-	mesh.inner_radius = 0.68
+	mesh.inner_radius = 0.9     # THIN — the radial's waves are fat; this is a wire
 	mesh.outer_radius = 1.0
-	mesh.rings = 24
-	mesh.ring_segments = 6
+	mesh.rings = 32
+	mesh.ring_segments = 4
 	mesh.material = _ring_mat
 	_ring = MeshInstance3D.new()
 	_ring.mesh = mesh
@@ -50,27 +60,22 @@ func _ready() -> void:
 	_ring.visible = false
 	add_child(_ring)
 
-	var burst_mesh := BoxMesh.new()
-	burst_mesh.size = Vector3(0.22, 0.22, 0.22)
-	_burst_mat = StandardMaterial3D.new()
-	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_burst_mat.albedo_color = Color(0.85, 0.95, 1.0)
-	burst_mesh.material = _burst_mat
-	_burst = CPUParticles3D.new()
-	_burst.emitting = false
-	_burst.one_shot = true
-	_burst.explosiveness = 1.0
-	_burst.amount = 30
-	_burst.lifetime = 0.35
-	_burst.direction = Vector3(1.0, 0.0, 0.0)
-	_burst.spread = 180.0
-	_burst.flatness = 1.0     # the pulse lives on the hover plane, like the radial
-	_burst.initial_velocity_min = 24.0
-	_burst.initial_velocity_max = 50.0
-	_burst.gravity = Vector3.ZERO
-	_burst.mesh = burst_mesh
-	_burst.top_level = true
-	add_child(_burst)
+	_spoke_mat = StandardMaterial3D.new()
+	_spoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spoke_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_spoke_mat.albedo_color = Color(0.9, 0.95, 1.0, 0.0)
+	for i in SPOKES:
+		var s_mesh := BoxMesh.new()
+		s_mesh.size = Vector3(0.07, 0.07, 1.0)
+		s_mesh.material = _spoke_mat
+		var s := MeshInstance3D.new()
+		s.mesh = s_mesh
+		s.top_level = true
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.visible = false
+		add_child(s)
+		_spokes.append(s)
 
 
 ## Deploy (from the defensive slot): the pulse is instant — the whole skill,
@@ -79,13 +84,14 @@ func activate() -> void:
 	if not _tinted:
 		_tinted = true
 		var c := ArtPipeline.body_color(body)
-		_ring_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
-		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.7)
+		# washed hard toward white: a spark is mostly white-hot, and the flicker
+		# pattern (not the hue) is what carries "whose" anyway
+		var hot := c.lerp(Color(1, 1, 1), 0.45)
+		_ring_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)
+		_spoke_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)
 	var at := body.global_position
-	_ring.global_position = at
-	_ring_t = RING_TIME
-	_burst.global_position = at
-	_burst.restart()
+	_centre = at
+	_fx_t = FX_TIME
 	Sfx.play("blast", at, 1.5, 0.7)   # the blast voice, up a fifth — electric, not explosive
 	Sfx.play("special", at, 1.3)
 
@@ -115,15 +121,38 @@ func activate() -> void:
 
 
 func _process(delta: float) -> void:
-	if _ring_t <= 0.0:
+	if _fx_t <= 0.0:
 		return
-	_ring_t = maxf(_ring_t - delta, 0.0)
-	var x := 1.0 - _ring_t / RING_TIME
+	_fx_t = maxf(_fx_t - delta, 0.0)
+	if _fx_t <= 0.0:
+		_ring.visible = false
+		for s in _spokes:
+			s.visible = false
+		return
+	var x := 1.0 - _fx_t / FX_TIME
 	var grown := 1.0 - (1.0 - x) * (1.0 - x)
-	var r: float = maxf(Tuning.emp_radius * grown / (1.0 + TUBE), 0.5)
-	_ring.scale = Vector3(r, 3.0, r)
-	_ring_mat.albedo_color.a = RING_ALPHA * (_ring_t / RING_TIME)
-	_ring.visible = _ring_t > 0.0
+	var reach: float = maxf(Tuning.emp_radius * grown, 0.5)
+	# THE STROBE: hard on/off, not a fade — flicker is the electrical signature
+	var lit := fmod(_fx_t, STROBE_S) > STROBE_S * 0.45
+	var die_out := clampf(_fx_t / (FX_TIME * 0.4), 0.0, 1.0)  # only the tail fades
+	_ring.global_position = _centre
+	_ring.scale = Vector3(reach, 2.0, reach)
+	_ring_mat.albedo_color.a = (RING_ALPHA if lit else 0.10) * die_out
+	_ring.visible = true
+	# THE CRACKLE: every frame each spoke re-rolls its bearing and jitter, so
+	# the rays never hold still — lightning, not spears
+	_spoke_mat.albedo_color.a = (SPOKE_ALPHA if lit else 0.05) * die_out
+	for s in _spokes:
+		var yaw := randf() * TAU
+		var len := reach * randf_range(0.55, 1.0)
+		var dir := Vector3(cos(yaw), 0.0, sin(yaw))
+		var tip := _centre + dir * len + Vector3.UP * randf_range(-1.4, 1.4)
+		var mid := _centre.lerp(tip, 0.5)
+		s.global_position = mid
+		var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+		s.look_at(tip, up)
+		s.scale = Vector3(1.0, 1.0, _centre.distance_to(tip))
+		s.visible = true
 
 
 func _clear_los(target: Node3D) -> bool:

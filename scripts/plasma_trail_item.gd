@@ -6,10 +6,12 @@ extends Node
 ## whole trail is gone ~10s after the button, nothing lingers.
 ##
 ## The trail is laid where you FLEW, so the item is a manoeuvre: dragged across
-## a pursuit lane it is a wall, dumped in a duel orbit it is a fence. OWNER-
-## IMMUNE — it leaves your own tailpipe; reversing into your own cloud costing
-## health would punish the exact flying the item exists for. (The mine stays
-## owner-hostile — it is thrown INTO the world; this is worn BY the saucer.)
+## a pursuit lane it is a wall, dumped in a duel orbit it is a fence.
+## THE OWNER BURNS TOO (2026-07-31 user ruling: "even the user should take
+## damage if they fly through plasma cloud" — supersedes the same-day immunity
+## call): the cloud is terrain once it exists, like the mine. The one mercy is
+## geometric — puffs are born just past their own damage radius behind the
+## hull, so laying the trail is safe and only FLYING BACK INTO IT costs you.
 ##
 ## PERFORMANCE.md: pooled unshaded additive spheres in the owner's identity
 ## colour, no lights, no shaders; damage is distance checks against the
@@ -17,7 +19,9 @@ extends Node
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const PUFF_POOL := 32          # emit_s / emit_interval ≈ 28 live puffs, plus headroom
-const REAR_OFFSET := 2.2       # u behind the hull the puff is born
+const REAR_OFFSET := 4.0       # u behind the hull the puff is born — deliberately PAST
+                               # plasma_puff_radius, so the emitter isn't inside its own
+                               # newest puff (the owner burns in the cloud since 2026-07-31)
 const FADE_S := 1.0            # a puff's alpha ramp-out at the end of its life
 const PUFF_ALPHA := 0.34
 
@@ -105,12 +109,12 @@ func _physics_process(delta: float) -> void:
 	_tick_cd = Tuning.plasma_tick_interval
 	for c in GameState.combatants():
 		var e := c as Node3D
-		if e == null or e == body or not is_instance_valid(e):
-			continue  # owner-immune: it's your own tailpipe
+		if e == null or not is_instance_valid(e):
+			continue  # NO owner skip (2026-07-31): your own cloud burns you too
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue
 		if _in_cloud(e.global_position) and e.has_method("take_hit"):
-			e.take_hit(Tuning.plasma_tick_damage, body)  # kill credit → the duster
+			e.take_hit(Tuning.plasma_tick_damage, body)  # kill credit → the duster (self-kill credits nobody)
 
 
 func _drop_puff() -> void:

@@ -3,8 +3,9 @@ extends Node
 ## front about 20 saucer-lengths (gravity_well_range), where it STOPS and hangs,
 ## and for gravity_well_s drags everything nearby — other saucers, humans, cows,
 ## vehicles, tanks — toward its point like a black hole, so they aggregate in a
-## ball. The OWNER is exempt: it is an escape/disruption tool, you fly away from
-## the knot you just tied.
+## ball. THE OWNER IS CAUGHT TOO if they fly too close (2026-07-31 round 3 user
+## ruling — supersedes the owner exemption): gravity doesn't check who paid for
+## it. Throw it and leave.
 ##
 ##   · SAUCERS are pulled through the shove channel (apply_shove per tick), so
 ##     the drag fights their stick without ever taking it away — the same
@@ -13,15 +14,22 @@ extends Node
 ##   · PROPS (the "abductable" group) have no physics to fight with — they are
 ##     drawn straight in and hang clustered around the point until the well
 ##     dies, then FALL back to the terrain (never a teleport).
-## One well per owner: a re-deploy recycles it. Code-built, pooled, no lights
-## (PERFORMANCE.md): a dark core, an additive halo in the owner's identity
-## colour, and a spinning accretion ring.
+##
+## THE LOOK IS THE PHYSICS DEMO (2026-07-31 user spec: "a horizontal grid mesh,
+## floating at ufo height, with a well in the center like is commonly depicted
+## in physics demonstrations"): a wireframe SHEET at hover height, its lines
+## sagging into a funnel at the centre — spacetime with a mass in it — plus a
+## dark ball sitting at the bottom of the dip. Built once as ONE line-primitive
+## ArrayMesh (a single draw call), unshaded additive in the owner's identity
+## colour, no lights (PERFORMANCE.md). During the lob only the ball flies; the
+## sheet unrolls when it parks.
+## One well per owner: a re-deploy recycles it.
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
-const CORE_RADIUS := 1.1
-const HALO_SCALE := 2.6
-const RING_RADIUS := 3.2
-const RING_SPIN_DEG := 220.0   # °/s — the swirl that says "things fall in here"
+const GRID_LINES := 15         # lines each way across the sheet
+const GRID_SAMPLES := 28       # segments per line — enough for the funnel to curve
+const DIP_DEPTH := 6.0         # how far the centre of the sheet sags
+const CORE_RADIUS := 0.9       # the mass at the bottom of the funnel
 const SETTLE_DIST := 1.4       # props stop this far from the point — a ball, not a singularity
 const FALL_GRAVITY := 26.0     # matches wreck_gravity: released props drop believably
 
@@ -33,9 +41,10 @@ var _tinted := false
 var _falling := {}             # prop -> fall speed; released props dropping back to earth
 
 var _root: Node3D
-var _halo_mat: StandardMaterial3D
-var _ring: MeshInstance3D
-var _ring_mat: StandardMaterial3D
+var _core: MeshInstance3D
+var _core_mat: StandardMaterial3D
+var _grid: MeshInstance3D
+var _grid_mat: StandardMaterial3D
 
 @onready var body: CharacterBody3D = get_parent()
 
@@ -44,51 +53,98 @@ func _ready() -> void:
 	_root = Node3D.new()
 	_root.top_level = true
 	_root.visible = false
-	var core := MeshInstance3D.new()
+	# the mass: the OWNER'S identity colour (2026-07-31 round 3 — "the
+	# projectile is black, hard to see"; also the one-colour ruling anyway:
+	# everything a saucer emits wears its colour). Tinted on first deploy.
 	var core_mesh := SphereMesh.new()
 	core_mesh.radius = CORE_RADIUS
 	core_mesh.height = CORE_RADIUS * 2.0
 	core_mesh.radial_segments = 12
 	core_mesh.rings = 6
-	var core_mat := StandardMaterial3D.new()
-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_mat.albedo_color = Color(0.02, 0.02, 0.04)   # the hole itself: near-black in any palette
-	core_mesh.material = core_mat
-	core.mesh = core_mesh
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(core)
-	_halo_mat = StandardMaterial3D.new()
-	_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_halo_mat.albedo_color = Color(1, 1, 1, 0.22)
-	var halo := MeshInstance3D.new()
-	var halo_mesh := SphereMesh.new()
-	halo_mesh.radius = CORE_RADIUS * HALO_SCALE
-	halo_mesh.height = CORE_RADIUS * HALO_SCALE * 2.0
-	halo_mesh.radial_segments = 12
-	halo_mesh.rings = 6
-	halo_mesh.material = _halo_mat
-	halo.mesh = halo_mesh
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(halo)
-	_ring_mat = StandardMaterial3D.new()
-	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_ring_mat.albedo_color = Color(1, 1, 1, 0.35)
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.72
-	ring_mesh.outer_radius = 1.0
-	ring_mesh.rings = 24
-	ring_mesh.ring_segments = 6
-	ring_mesh.material = _ring_mat
-	_ring = MeshInstance3D.new()
-	_ring.mesh = ring_mesh
-	_ring.scale = Vector3(RING_RADIUS, 1.0, RING_RADIUS)
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(_ring)
+	_core_mat = StandardMaterial3D.new()
+	_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_core_mat.albedo_color = Color(0.9, 0.9, 1.0)
+	core_mesh.material = _core_mat
+	_core = MeshInstance3D.new()
+	_core.mesh = core_mesh
+	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root.add_child(_core)
+
+	_grid_mat = StandardMaterial3D.new()
+	_grid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_grid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_grid_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_grid_mat.albedo_color = Color(1, 1, 1, 0.4)
+	_grid = MeshInstance3D.new()
+	_grid.mesh = _build_sheet()
+	_grid.material_override = _grid_mat
+	_grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grid.visible = false
+	_root.add_child(_grid)
 	add_child(_root)
+
+
+## The spacetime sheet, built once: GRID_LINES lines each way, every vertex
+## sagged by a gaussian funnel toward the centre — CLIPPED TO A CIRCLE
+## (2026-07-31 round 3: "a circular outer perimeter"), with an explicit rim
+## ring so the boundary reads as a deliberate edge, not torn cloth.
+## PRIMITIVE_LINES in one ArrayMesh = one draw call for the whole demo.
+func _build_sheet() -> ArrayMesh:
+	var span: float = Tuning.gravity_well_radius            # sheet radius
+	var sigma: float = span * 0.32                          # funnel width
+	var verts := PackedVector3Array()
+	for i in GRID_LINES:
+		var offset: float = lerpf(-span, span, float(i) / float(GRID_LINES - 1))
+		for j in GRID_SAMPLES:
+			var a: float = lerpf(-span, span, float(j) / float(GRID_SAMPLES))
+			var b: float = lerpf(-span, span, float(j + 1) / float(GRID_SAMPLES))
+			# one line along X, one along Z, at this offset — clipped to the disc
+			_add_clipped(verts, Vector2(a, offset), Vector2(b, offset), span, sigma)
+			_add_clipped(verts, Vector2(offset, a), Vector2(offset, b), span, sigma)
+	# the rim: the circular perimeter itself
+	for k in 64:
+		var a1 := TAU * float(k) / 64.0
+		var a2 := TAU * float(k + 1) / 64.0
+		verts.append(Vector3(cos(a1) * span, _sag(cos(a1) * span, sin(a1) * span, sigma), sin(a1) * span))
+		verts.append(Vector3(cos(a2) * span, _sag(cos(a2) * span, sin(a2) * span, sigma), sin(a2) * span))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	return mesh
+
+
+static func _add_clipped(verts: PackedVector3Array, p: Vector2, q: Vector2,
+		span: float, sigma: float) -> void:
+	var pin := p.length() <= span
+	var qin := q.length() <= span
+	if not pin and not qin:
+		return
+	if not pin:
+		p = _to_rim(q, p, span)
+	elif not qin:
+		q = _to_rim(p, q, span)
+	verts.append(Vector3(p.x, _sag(p.x, p.y, sigma), p.y))
+	verts.append(Vector3(q.x, _sag(q.x, q.y, sigma), q.y))
+
+
+## Where the segment from `inside` toward `outside` crosses the disc's rim.
+static func _to_rim(inside: Vector2, outside: Vector2, span: float) -> Vector2:
+	var d := outside - inside
+	var a := d.dot(d)
+	var b := 2.0 * inside.dot(d)
+	var c := inside.dot(inside) - span * span
+	var disc := b * b - 4.0 * a * c
+	if a < 0.000001 or disc < 0.0:
+		return outside
+	var t := (-b + sqrt(disc)) / (2.0 * a)
+	return inside + d * clampf(t, 0.0, 1.0)
+
+
+static func _sag(x: float, z: float, sigma: float) -> float:
+	var r2 := x * x + z * z
+	return -DIP_DEPTH * exp(-r2 / (2.0 * sigma * sigma))
 
 
 ## Deploy (from the defensive slot): lob the ball out along the facing. The
@@ -98,8 +154,8 @@ func activate() -> void:
 	if not _tinted:
 		_tinted = true
 		var c := ArtPipeline.body_color(body)
-		_halo_mat.albedo_color = Color(c.r, c.g, c.b, 0.22)
-		_ring_mat.albedo_color = Color(c.r, c.g, c.b, 0.35)
+		_grid_mat.albedo_color = Color(c.r, c.g, c.b, 0.4)
+		_core_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.25)  # bright and named — visible in flight
 	var fwd := -body.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
@@ -109,6 +165,8 @@ func activate() -> void:
 	_release_props()          # a recycled well lets its old catch go first
 	_lob_t = Tuning.gravity_well_lob_s
 	_pull_t = 0.0
+	_grid.visible = false     # only the ball flies; the sheet unrolls on park
+	_core.position = Vector3.ZERO
 	_root.global_position = _from
 	_root.visible = true
 	Sfx.play("special", _from, 0.7)
@@ -125,7 +183,10 @@ func _physics_process(delta: float) -> void:
 		at.y += sin(PI * eased) * 3.0
 		_root.global_position = at
 		if _lob_t <= 0.0:
+			# park: the sheet unrolls at UFO height, the mass drops into the dip
 			_root.global_position = _to
+			_grid.visible = true
+			_core.position = Vector3(0.0, -DIP_DEPTH, 0.0)
 			_pull_t = Tuning.gravity_well_s
 			Sfx.play("special", _to, 0.55)   # the well OPENS — pitched under the throw
 		return
@@ -141,24 +202,23 @@ func _physics_process(delta: float) -> void:
 	_pull_props(centre, delta)
 
 
-func _process(delta: float) -> void:
-	if not _root.visible:
+func _process(_delta: float) -> void:
+	# the sheet breathes a little while open, and thins out over its last
+	# half-second so the cut isn't a pop. No spin: a spinning grid reads as a
+	# gadget; a still sheet reads as geometry, which is the joke.
+	if not _root.visible or _pull_t <= 0.0:
 		return
-	_ring.rotate_y(deg_to_rad(RING_SPIN_DEG) * delta)
-	# the well breathes while open; the halo dims out over the last half-second
-	var a := 0.22
-	if _pull_t > 0.0:
-		a = (0.22 + 0.10 * sin(Time.get_ticks_msec() * 0.012)) \
-				* clampf(_pull_t / 0.5, 0.0, 1.0)
-	_halo_mat.albedo_color.a = a
+	var breathe := 0.34 + 0.10 * sin(Time.get_ticks_msec() * 0.004)
+	_grid_mat.albedo_color.a = breathe * clampf(_pull_t / 0.5, 0.0, 1.0)
 
 
 ## Saucers: dragged through the shove channel — the same no-control-loss rule
-## as every knockback. The owner is exempt; a wrecked hull is already cargo.
+## as every knockback. NO owner exemption (2026-07-31 round 3): fly too close
+## to your own well and it takes you too. A wrecked hull is already cargo.
 func _pull_saucers(centre: Vector3, delta: float) -> void:
 	for c in GameState.combatants():
 		var e := c as Node3D
-		if e == null or e == body or not is_instance_valid(e):
+		if e == null or not is_instance_valid(e):
 			continue
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue
@@ -192,7 +252,8 @@ func _pull_props(centre: Vector3, delta: float) -> void:
 
 
 ## The well died (or was recycled): everything hanging in the ball falls back
-## to the terrain — a real drop, never a snap.
+## to the terrain — a real drop, never a snap (2026-07-31 user spec: "after it
+## wears off, any ground items that have been sucked up should fall").
 func _release_props() -> void:
 	if not _root.visible:
 		return  # fresh deploy / nothing was ever caught

@@ -24,6 +24,7 @@ var owner_body: CharacterBody3D = null   # friendly fire: the owner can never hu
 
 var _falling := false         # EMP'd (2026-07-31): dead electronics, ballistic drop
 var _fall_v := 0.0
+var _life := 0.0              # s left (2026-07-31 user ruling: drones die 6s after release)
 var _shots_left := 0
 var _laser_cd := 0.0
 var _beam_t := 0.0
@@ -95,6 +96,7 @@ func activate(at: Vector3) -> void:
 	var c := ArtPipeline.body_color(owner_body)
 	_beam_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 	_shots_left = Tuning.drone_shot_budget
+	_life = Tuning.drone_lifetime_s    # the 6s clock (2026-07-31) — a fourth way to die
 	_muster_t = Tuning.drone_muster_s  # a beat at the hull before the hunt — the send-off reads
 	_laser_cd = randf_range(0.3, Tuning.drone_laser_interval)  # desync the volley
 	var ang := randf() * TAU  # fresh full-random bearing per release
@@ -159,30 +161,37 @@ func _physics_process(delta: float) -> void:
 			die()   # dead on arrival — the burst plays where it hit
 		return
 
+	# the 6s lifetime (2026-07-31 user ruling — joins the hit, the ram and the
+	# empty magazine as ways out; every exit still explodes via die())
+	_life -= delta
+	if _life <= 0.0:
+		die()
+		return
+
 	if _beam_t > 0.0:
 		_beam_t = maxf(_beam_t - delta, 0.0)
 		_beam_mat.albedo_color.a = 0.85 * (_beam_t / BEAM_TIME)
 		_beam.visible = _beam_t > 0.0
 
-	# hunt (user retune — seek the nearest enemy, don't hover on the owner):
-	# anchor on the prey at standoff range — inside laser reach, outside its
-	# ram radius — or fall back to escorting the owner when nothing's in seek
-	# range (or while the post-release muster beat plays). The buzz stays
-	# chaotic: a private bearing re-rolled on this drone's own clock.
+	# hunt (2026-07-31 user ruling: "drones should not hover around me, they
+	# should go hunting" — the seek RANGE is gone): anchor on the nearest enemy
+	# anywhere on the map, at standoff range — inside laser reach, outside its
+	# ram radius. With no enemy alive at all the drone PROWLS — a random walk
+	# outward from wherever it is, never an escort orbit around the owner. The
+	# buzz stays chaotic: a private bearing re-rolled on this drone's own clock.
 	_wander_cd -= delta
 	if _wander_cd <= 0.0:
 		_roll_wander()
 	_muster_t = maxf(_muster_t - delta, 0.0)
 	var prey: Node3D = null
 	if _muster_t <= 0.0:
-		prey = _nearest_enemy(Tuning.drone_seek_range)
+		prey = _nearest_enemy(INF)
 	var point: Vector3
 	if prey != null:
 		point = prey.global_position + _offset_dir * Tuning.drone_standoff \
 				+ Vector3.UP * _offset_lift
 	else:
-		point = owner_body.global_position + _offset_dir * Tuning.drone_wander_radius \
-				+ Vector3.UP * _offset_lift
+		point = global_position + _offset_dir * Tuning.drone_wander_radius * 2.0
 	# soft chase with a hard cruise cap (user retune — the flight must be
 	# WATCHABLE): eases in near the point, never faster than drone_speed
 	var to_p := point - global_position
@@ -292,6 +301,7 @@ func _build_visual() -> void:
 	var src := owner_body.get_node_or_null("Visual") if owner_body else null
 	if src != null:
 		_visual = src.duplicate()
+		_sanitize_copy(_visual)
 	else:
 		var fallback := MeshInstance3D.new()  # bare harness bodies have no Visual
 		var mesh := CylinderMesh.new()
@@ -302,3 +312,26 @@ func _build_visual() -> void:
 		_visual = fallback
 	_visual.scale = Vector3.ONE * Tuning.drone_scale
 	add_child(_visual)
+
+
+## ALWAYS A CLEAN SAUCER (2026-07-31 user ruling: "drones, decoys should not
+## have shields, cloaks — they should always just look like a normal ufo").
+## The duplicate inherits the owner's moment-of-copy state: an active shield
+## parks its bubble under Visual, and a cloak leaves a ghost material_override
+## (or the Visual outright hidden). Strip the stranger, clear the overrides,
+## repaint through the pipeline — the copy is the owner's hull on a good day.
+func _sanitize_copy(copy: Node3D) -> void:
+	copy.visible = true
+	var bubble := copy.get_node_or_null("ShieldBubble")
+	if bubble != null:
+		copy.remove_child(bubble)
+		bubble.free()
+	_clear_overrides(copy)
+	ArtPipeline.paint_saucer(owner_body, copy, ArtPipeline.body_color(owner_body))
+
+
+func _clear_overrides(node: Node) -> void:
+	if node is GeometryInstance3D:
+		node.material_override = null
+	for child in node.get_children():
+		_clear_overrides(child)

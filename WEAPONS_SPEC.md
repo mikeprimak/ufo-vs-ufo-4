@@ -12,6 +12,7 @@
 - One of each carried at a time. Abducting the matching vehicle type **replaces** the current item.
 - Weapons are not chosen — they are handed to you by the arena. **Distribution by district does as much design work as the weapons themselves** (see §5).
 - All weapons obey the hard constraint from `AIMING_SPEC.md`: **no weapon may reliably hit a target that has broken line of sight.**
+- **[2026-07-31, user spec] Every offensive item draws its OWN reticle** (`aim_hud.gd`): machine gun = gapped circle + iron-sight post · scatter = the true pellet cone as a large circle · sniper = fine scope hairs · missile = lock diamond · drones = three tiny saucers · radial = **no reticle** (no aim exists to indicate) · mothership = a ground circle at the strike point (the screen crosshair drops to a dot). AIMING_SPEC §3/§7 hold: the reticle's position is still pure facing and marks nothing — only its shape names the weapon.
 
 ---
 
@@ -48,6 +49,7 @@
 - ~~Drones **follow the player** — they do not fly off or hold position.~~ **[AMENDED 2026-07-24, playtest ×2] Drones SEEK the nearest enemy saucer** — attack dogs, not escorts: released from the hull's underside **one by one**, each flies to its own chaotic buzz point on a standoff ring around the prey (no coordinated formation). With no enemy in seek range (~60u) they fall back to buzzing around the player.
 - They fire **simple lasers** at nearby enemy saucers. They do not use any other weapon.
 - **[AMENDED 2026-07-24, playtest] Extremely fragile — one and done.** A drone is destroyed by **one weapon hit** of any kind, by **one ram** (an enemy saucer making contact — free, the high-durability counter), or by **firing its own weapon 10 times** (the magazine is the lifespan). Every drone death **explodes**, in the same visual language as a wrecked saucer.
+- **[AMENDED 2026-07-31, user ruling] A 6-second LIFETIME is back** (`drone_lifetime_s`) — drones die 6s after release, whatever else happens (partially supersedes the 2026-07-24 no-expiry call; the magazine and fragility remain, this is a fourth exit). Drone copies are also **sanitized**: a drone never inherits its owner's shield bubble or cloak ghost — it always looks like a clean saucer.
 
 **Entity budget controls (both required):**
 1. **Global cap of two.** Only two players in the arena may hold this weapon at once. While two players hold it, the drone swarm cannot be granted by any pickup. *Holding the item unfired counts against the cap* — simpler and more predictable than counting only active swarms.
@@ -104,7 +106,7 @@ The counted-down execution above stands; what changed is that the reticle became
 **Skill demand:** range management.
 
 - **A shotgun of lasers:** one trigger pull throws `scatter_count` (**25**) individual short-range bolts across a cone (`scatter_cone_deg` 12° half-angle) — distinct beams like shot leaving a barrel, NOT a filled wall of light.
-- **Limited distance** (`scatter_range` 30u) is the balance: at close range one blast can rake several targets at once; at gun range it is nothing.
+- **Limited distance** (`scatter_range` **60u** — doubled from 30 by same-day user retune) is the balance: at close-to-mid range one blast can rake several targets at once; at gun range it is nothing. Reload is quick (`scatter_cooldown` 0.45s, was 0.9 — same retune).
 - Hitscan per bolt; the ray itself is the LOS gate (§1 holds per-pellet). Drones are hittable — a spray shreds a swarm. Shields deflect bolts without popping (the drone-laser rule; pellets never pop shields).
 - Elevation follows the assist mark like every forward weapon (2026-07-28 ruling): the cone's **centreline** pitches to the mark, the bolts scatter around it. Bearing stays the skill.
 - 3 blasts per grant · 3 damage per bolt · 0.9s between blasts.
@@ -112,7 +114,8 @@ The counted-down execution above stands; what changed is that the reticle became
 ### 2.7 Mothership Strike **[NEW 2026-07-31, user spec]**
 **Skill demand:** placement, prediction.
 
-- **Calls a large continuous beam down from orbit** onto a target of your choosing — the aim line's landing point, the same truth the crosshair shows (assist mark first, then terrain).
+- **Calls a large continuous beam down from orbit** onto a target of your choosing — the aim line's landing point, the same truth the crosshair shows (assist mark first, then terrain). Beam radius `strike_radius` **10u** (widened from 6 by same-day user retune).
+- **While the item is held, the reticle is ON THE GROUND** (same-day user spec): a calm identity-colour circle rides the terrain at the strike point, drawn at the beam's true radius — where the ring is, the beam lands, exactly that wide. The screen crosshair drops to a bare dot.
 - **Telegraphed:** the target ring throbs on the ground for `strike_windup_s` (0.8s) *before* the beam lands — the same fairness contract as the sniper's painted victim.
 - Then it **burns for `strike_s` (5s), slowly creeping along the firer's aim line** (`strike_creep` 6 u/s) — everyone must run from it. Ticked damage (`strike_tick_damage` / `strike_tick_interval` ≈ 35 dps): standing in it is death, crossing it is a scare.
 - **The beam is vertical, so ground cover does not block it.** This is area denial in the mine's family, not a sightline weapon — §1 is honoured the way the mine honours it: you beat it with your feet. It is also the anti-camping answer §7 open item 3 was waiting for.
@@ -143,7 +146,7 @@ The counted-down execution above stands; what changed is that the reticle became
 - Dropped in place; **hovers** and remains stationary.
 - **A timed charge, not a proximity trigger:** it detonates `mine_fuse_s` (**3.0s**) after the drop, *always* — nobody can set it off early, and nobody can wait it out standing next to it. `mine_arm_s` and `mine_trigger_radius` are deleted.
 - **The look is a GLOWING BALL in the owner's identity colour** (hot core + additive halo — the photon torpedo's ball-of-light language). **As the fuse burns it PULSES**, swelling in size faster and faster toward zero: the pulse rate IS the countdown, readable from across the arena.
-- **The detonation draws a visible blast ring at exactly `mine_radius`** (14u) — 40 damage + shove to every saucer inside, **including the one that dropped it** (the 2026-07-27 no-owner-immunity ruling carries over). A self-kill credits nobody.
+- **The detonation draws a visible blast ring at exactly `mine_radius`** (**20u** — enlarged from 14 by same-day user retune) — 40 damage + shove to every saucer inside, **including the one that dropped it** (the 2026-07-27 no-owner-immunity ruling carries over). A self-kill credits nobody. The ring is a **wide washer filling inward** (same retune: "deeper in the inward horizontal plane"), not a thin hoop at the rim.
 - *Superseded:* the 2026-07-27 proximity version (dark shell, blinking beacon, 9u trigger, 1s arm grace). The timed fuse keeps the area-denial role — a lane you drop it in is a lane nobody wants to be in for the next three seconds — while making the danger window legible to everyone at once.
 - *Design consequence:* the skill moves from *placement* alone to *placement + timing* — dropped into a duel orbit or a swipe scramble, the question it asks is "who has to leave first."
 
@@ -163,7 +166,7 @@ The counted-down execution above stands; what changed is that the reticle became
 - Do not reintroduce without new user reasoning.
 
 ### 3.6 Decoy
-- Spawns a **visually identical copy of the player's saucer**, including identity colour.
+- Spawns a **visually identical copy of the player's saucer**, including identity colour. **[2026-07-31 user ruling]** The copy is **sanitized**: it never inherits an active shield's bubble or a cloak's ghost material — a decoy (and a drone) always looks like a clean, ordinary saucer.
 - The decoy **flies its own patrol** around the arena autonomously — it does not remain stationary.
 - **[AMENDED 2026-07-24, user call — simplicity]** The decoy does **NOT interact with abductables at all**: no fake abductions, no pickups. It just flies around. (The earlier fake-abduction behaviour may return later if wanted; cut for simplicity.)
 - The decoy **never fires weapons.**
@@ -177,13 +180,12 @@ The counted-down execution above stands; what changed is that the reticle became
 - **Lobbed out in front ~20 saucer-lengths** (`gravity_well_range` 70u, a visible 0.9s throw), where it **stops** and hangs at hover height.
 - For `gravity_well_s` (**3.5s**) it **attracts everything nearby — other saucers, humans, cows, tanks, vehicles — but NOT the owner**, dragging them toward its point like a black hole so they **aggregate in a ball**.
 - Saucers are pulled through the shove channel (the universal no-control-loss contract): strong enough to drag a fight off you, escapable at full stick. Props have no physics to fight with — they are drawn straight into a floating cluster, then **fall back to the terrain** when the well dies (never a snap). Mid-abduction objects belong to the beam, not the well.
-- Look: dark core, additive halo + spinning accretion ring in the owner's identity colour.
+- **Look [reworked same day, user spec]: the physics-demo rubber sheet** — "a horizontal grid mesh, floating at ufo height, with a well in the center like is commonly depicted in physics demonstrations". A wireframe sheet in the owner's identity colour whose lines sag into a gaussian funnel, with a near-black mass sitting at the bottom of the dip. One line-primitive ArrayMesh — a single draw call. During the lob only the ball flies; the sheet unrolls when it parks.
 - *Role:* disruption/escape — tie a knot behind you, or drag a knife fight apart. Also a set-up tool: a balled cluster is a scatter-beam or mine dream.
 
 ### 3.9 Plasma Trail **[NEW 2026-07-31, user spec]**
 - **A crop duster:** deploy, and a cloud of plasma pours out of the BACK of the saucer as you fly, for `plasma_emit_s` (**5s**). Each puff lives `plasma_puff_s` (**5s**) then fades out — nothing lingers past ~10s.
-- **Any OTHER saucer inside the cloud takes tick damage** (`plasma_tick_damage`/`plasma_tick_interval` ≈ 17 dps). Kill credit goes to the duster.
-- **Owner-immune** — it leaves your own tailpipe; charging your own cloud for it would punish the exact flying the item exists for. (Contrast the mine, which stays owner-hostile: that one is thrown *into* the world; this one is worn *by* the saucer.)
+- **ANY saucer inside the cloud takes tick damage — the owner included** (`plasma_tick_damage`/`plasma_tick_interval` ≈ 17 dps; same-day user ruling *"even the user should take damage if they fly through plasma cloud"* supersedes the owner-immunity this section first shipped with). Kill credit goes to the duster; a self-kill credits nobody. The one mercy is geometric: puffs are born just past their own damage radius behind the hull, so *laying* the trail is safe — only flying back into it burns.
 - The trail is laid where you FLEW, so the item is a manoeuvre: dragged across a pursuit lane it is a wall; dumped around a duel orbit it is a fence.
 - *§6's "lingering hazard fields" rejection is explicitly superseded here by user spec* — and the implementation respects the original overdraw concern: ~28 pooled additive puffs in the owner's colour, hard-capped, short-lived, no shaders, no lights.
 
@@ -192,6 +194,7 @@ The counted-down execution above stands; what changed is that the reticle became
 - **Anything electronic goes down, drones included:** every drone in radius — ANYONE'S, the deployer's own too; a pulse doesn't check registrations — **falls out of the sky ballistically and is destroyed** on the ground.
 - **Zero damage.** The kill it sets up still has to be earned with a weapon. A mid-charge sniper is cancelled; a shield does NOT stop it (the bubble stops projectiles; this washes through).
 - LOS-gated per target like the radial blast (§1): a wall between you eats the pulse.
+- **Look [reworked same day, user note: "more visually distinct from the area blast"]: electricity, not explosion** — a thin expanding ring that hard-strobes (~17 Hz) plus a dozen lightning spokes re-rolled every frame, no debris, no fireball. The radial blast keeps its fat smooth waves; nothing about the two now rhymes.
 - *Role:* the fight-starter and the panic answer in one — 1.5 helpless seconds is a missile pair, a scatter blast, or the space to leave.
 
 ---

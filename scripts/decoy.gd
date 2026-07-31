@@ -10,6 +10,7 @@ extends CharacterBody3D
 ## expires quietly at decoy_lifetime (a fake death explosion would oversell).
 ## Owned/recycled by decoy_item.gd — never freed at runtime.
 
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const AVOID_AHEAD := 10.0
@@ -176,6 +177,7 @@ func _build_visual() -> void:
 	var src := owner_body.get_node_or_null("Visual") if owner_body else null
 	if src != null:
 		_visual = src.duplicate()
+		_sanitize_copy(_visual)
 	else:
 		var fallback := MeshInstance3D.new()
 		var mesh := CylinderMesh.new()
@@ -185,3 +187,22 @@ func _build_visual() -> void:
 		fallback.mesh = mesh
 		_visual = fallback
 	add_child(_visual)
+
+
+## ALWAYS A CLEAN SAUCER (2026-07-31 user ruling — mirror of drone.gd's): the
+## copy must not ship the owner's shield bubble or cloak ghost.
+func _sanitize_copy(copy: Node3D) -> void:
+	copy.visible = true
+	var bubble := copy.get_node_or_null("ShieldBubble")
+	if bubble != null:
+		copy.remove_child(bubble)
+		bubble.free()
+	_clear_overrides(copy)
+	ArtPipeline.paint_saucer(owner_body, copy, ArtPipeline.body_color(owner_body))
+
+
+func _clear_overrides(node: Node) -> void:
+	if node is GeometryInstance3D:
+		node.material_override = null
+	for child in node.get_children():
+		_clear_overrides(child)
