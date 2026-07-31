@@ -2,10 +2,17 @@
 
 > Mission: smooth on a laptop with **no dedicated GPU**. Performance is a design constraint. Cheaper option wins. Test on the actual low-spec laptop regularly. (Lifted from the racer build; adapted for arenas.)
 
+## ⚑ THE POTATO DOCTRINE (2026-07-31 user rulings — supersedes any softer reading of this file)
+- **"The very top priority for this game is performance over graphics."** The user will change art style, game mechanics and game design to keep combat smooth on weak machines. When perf and looks conflict, perf wins without debate.
+- **Design for WELL BELOW the threshold, not at it.** *"I don't want to be optimizing at the threshold of performance, I want to design for well below the threshold."* A feature that runs at 60 exactly is over budget — build so a worse machine than the bench still has headroom.
+- **Weigh this first in every decision, and push back**: if a request (including the user's own) would spend the headroom, say so before building.
+- **Proven on target hardware, 2026-07-31:** environment glow (one "cheap" full-screen pass) was the Kansas lag — convicted by F4 A/B, removed. Full-screen post effects are effectively banned; any exception needs an on-target A/B first.
+- **Tools**: F3 = metrics HUD (frame vs cpu ms = GPU- vs script-bound; draw calls vs a healthy arena's baseline = prop cost) · F4 = glow A/B · F5 = 3D render-scale ladder. Every change set quotes its frame cost or shows the F3 numbers unchanged.
+
 ## Hard targets
 - **60 fps** on integrated graphics at 1080p (30 lock only if forced).
-- The dev's own no-GPU laptop is the min-spec bench.
-- In-game quality toggle (Low/Medium) + resolution setting.
+- The dev's own no-GPU laptop is the min-spec bench — **with headroom to spare, not just passing**.
+- In-game quality toggle (Low/Medium) + resolution setting (`Tuning.render_scale` is the engine half of this, 0.70 default).
 
 ## Biggest win: only render/simulate what's near the player
 - An arena is bounded, but can be busy (humans, ground forces, rivals, projectiles). **Cull and LOD aggressively** — only fully render/animate what's on-screen or near. Distant humans/enemies can be cheap billboards or simplified.
@@ -14,8 +21,10 @@
 ## Rendering
 - **Compatibility (GL) renderer**, not Forward+.
 - Flat / unlit or simple-shaded materials. No realistic PBR, no per-pixel lighting everywhere.
-- No realtime shadows on most objects (bake/fake). No dynamic GI/SSAO/heavy post. Light bloom OK.
+- No realtime shadows on most objects (bake/fake). No dynamic GI/SSAO/heavy post. ~~Light bloom OK.~~ **Bloom is NOT OK (2026-07-31): the F4 A/B convicted even "one tight full-screen pass" of the Kansas lag on the target machine. No full-screen post, period.**
 - Low-poly: saucer <=1,500 tris; humans/props tiny; on-screen total well under ~150k. Small atlased textures; reuse materials (fewer draw calls). Limit transparency/overdraw (beams, trails modest).
+- **Repeated decor is MultiMeshed, never per-node** (kansas_arena `_batch`/`_flush_batches`: 316 fence/hay/horizon nodes → 5 draws, identical pixels). Any arena that scatters the same mesh more than ~10× uses the batcher.
+- **Sub-pixel props get visibility ranges** (`Tuning.decor_cull_distance`): if it's invisible at distance X anyway, stop rendering it there.
 
 ## CPU / simulation
 - Cheap collision: spheres on saucers, simple shapes on ground/props. No mesh-accurate collision, no crumple physics — fake impact feel.

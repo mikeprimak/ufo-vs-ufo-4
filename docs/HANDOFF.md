@@ -2,7 +2,65 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 2) — **ROADMAP 6.2: REAL MODELS, VIA QUATERNIUS CC0** — ⏳ UNPLAYED
+> **⚠ OPEN THREAD, LEFT AT COMMIT TIME (2026-07-31, Mike's last words before closing the session):** *"kansas is still feeling unpleasant for some reason, not sure if its smoothness or the look."* This is AFTER the potato-doctrine pass (part 3 below) landed. **First job next session: separate the two hypotheses.** Smoothness = F3 in Kansas vs Sector 51 (frame ms / worst-frame / draw calls — if Kansas now matches S51, it isn't perf). Look = F5 to 100% + F4 glow ON for ten seconds answers "was it the look" instantly (the pass removed bloom, pickup outlines, and 30% of render resolution). It may also be NEITHER: Kansas's design (open middle, flat plain, long sightlines) reads very differently from S51's mesa maze — "unpleasant" could be the arena, not the renderer. The potato doctrine (PERFORMANCE.md, top) governs whatever the answer is.
+>
+> Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
+
+## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 4 — parallel window) — **WEAPONS BATCH: 5 NEW ITEMS + MINE/CLOAK/SNIPER REWORKS** — ⏳ UNPLAYED
+
+**All user-specced, one message.** (Built in a second Claude window alongside part 3's perf work — the shared files touched were the three arenas' district pool tables, `combat_hud.gd` and `Tuning.gd`; both change sets merged cleanly.)
+
+### What changed
+- **SNIPER FEEL PASS** (`sniper_laser.gd` / `sniper_scope.gd` / `player_ufo.gd`): scoped turn answers instantly (`sniper_zoom_turn_scale` 0.5→0.7 + new scoped-only `sniper_turn_settle` 20/s — the "starts slow left/right" complaint was wind-up, not rate) · reticle 1.6→2.0° · **edge-overlap acquire** (`sniper_acquire_slack` — a UFO "just a bit inside" the circle is TARGETED; the hull's angular radius counts toward the cone) · **countdown is a circle inside the reticle shrinking onto the centre dot** over the 2s (the outer ring is deleted) · **"HIT!"** flashes in the scope during the 0.6s post-shot hold when the beam connected.
+- **CLOAK BEATS HOMING** (`missile.gd` + launcher): a torpedo DROPS its target the frame it cloaks (per-frame, not scan-cadence); decloaking doesn't resume the chase; a pending second tube launches blind if its mark cloaked between tubes.
+- **MINE = TIMED BOMB** (`mine_item.gd` rewritten): glowing identity-colour ball, pulses faster/bigger as the **3s fuse** burns (1.5→7 Hz — the pulse IS the countdown), then a **visible snap-out ring at exactly `mine_radius`** + 40 dmg to everyone inside, owner included. No arm, no trigger radius (both dials deleted from Tuning/NUMBERS).
+- **NEW DEFENSIVE ×3** (nodes on both saucer scenes, `DEFENSIVE_NODES` + rival deploy/AI): **Gravity Well** (`gravity_well_item.gd` — lobbed 70u over 0.9s, 3.5s pull: saucers dragged via apply_shove at 26 u/s², props drawn into a floating ball then dropped diegetically; owner exempt) · **Plasma Trail** (`plasma_trail_item.gd` — 5s crop-duster cloud, 32-puff pool, ~17 dps to other saucers, owner-immune) · **EMP** (`emp_item.gd` — 18u pulse, ZERO damage: every other saucer shut down 1.5s via new `apply_emp`/`is_stunned` on both bodies — dead stick/aim/trigger/LB/beam, hover stays on — and every drone in radius, anyone's, falls ballistically and dies, `drone.emp_fall`).
+- **NEW OFFENSIVE ×2** (nodes on both scenes, rival brain wired): **Scatter Beam** (`scatter_beam.gd` — 25 hitscan laser pellets across a 12° cone, 30u range, 3 dmg each; shields deflect without popping; cone centreline pitches to the assist mark; 3 blasts/grant) · **Mothership Strike** (`mothership_strike.gd` — orbital beam at the aim line's landing point: 0.8s throbbing ground-ring telegraph, 5s burn creeping 6 u/s along the aim line, 35 dps ticked, hurts the owner too; vertical, so cover doesn't block it — area denial in the mine's family; 1/grant).
+- **EMP stun gates** on every fire path (machine gun, both launchers, radial, drones, sniper start+mid-charge cancel, scatter, strike), both LB deploy paths, and the tractor beam.
+- **Wiring:** district pools in all 3 arenas (scatter→close cover, mothership→open ground, defensives sprinkled) · `item_ammo` + tank-model keys for the new ids · HUD names + icons for all five (mine icon redrawn to the glowing ball) · `weapons4_test.tscn` has a labelled jeep/van per new item.
+- **Docs:** WEAPONS_SPEC §2.6/§2.7/§3.3/§3.8–§3.10 (+ §6 plasma-supersession note, §7 anti-camping resolved by the strike), NUMBERS (new-weapons table + mine/cloak/sniper rows), DECISIONS.
+- **Perf note (part 3's doctrine respected):** everything pooled/unshaded/no-lights — the strike is 3 meshes + one audio loop, the well 3 meshes, the trail a hard 32-mesh cap, scatter 25 pooled flashes; damage is distance checks at slow cadences, no physics areas.
+
+### ⚑ SANDBOX MODE IS ON (follow-up user ask: "remove enemies, and make the pickups infinite")
+Two new DEV toggles in `Tuning.gd`, both defaulting **true**:
+- **`dev_no_rivals`** — rival saucers free themselves at `_enter_tree` (registration guarded at the beam, so no scoreboard ghosts). Nothing shoots back anywhere. **Flip to `false` before using `rival_test`/`swipe_test`** — their whole point is the rival — and to restore the brawl.
+- **`dev_infinite_items`** — ammo never depletes, LB re-deploys without emptying the slot, grants REPLACE (the full-slot lock is off, so flying over any jeep/van swaps to it — the beam grabs everything), and eaten pickups regrow **at their spot in ~1s** (the never-pop walk-in diegesis is waived in sandbox only).
+Both are dev conveniences, not design changes — the live-economy rules (full-slot lock, deploy-empties-slot, diegetic regen) are all still in the code behind the flags.
+
+### Verified
+`weapons4_test` headless exit 0, zero SCRIPT ERROR · `shell_probe` **11/11 PASS** (new ids visible in the §5 distribution dump; re-run green with both sandbox toggles ON) · `kansas_probe` PASS · `arena_test` headless clean with rivals removed.
+
+### How to playtest (`tests/weapons4_test.tscn`, or any arena)
+- Jeep rows near spawn: SW pair = **SCATTER** (RB close to a rival — the pellet spray should rake it and any drones) · SE pair = **STRIKE** (aim, RB, watch the ground ring throb, then RUN — it creeps your way if you fired toward yourself-adjacent ground). Van row behind: **GRAV | PLASMA | EMP**, labelled. Mine: LB, watch the pulse accelerate, eat your own blast once on purpose. Cloak: get a torpedo pair chasing you, LB — both should go stupid instantly. Sniper: turn feel first, then the shrinking countdown circle, then "HIT!".
+
+### Suggested commit message
+`Weapons batch: scatter beam + mothership strike, gravity well + plasma trail + EMP, timed pulsing mine, cloak breaks homing, sniper feel pass (faster scoped turn, bigger inclusive reticle, shrinking countdown, HIT!)`
+
+---
+
+## PREVIOUS (2026-07-31, twenty-third sitting, part 3) — **THE POTATO DOCTRINE: GLOW REMOVED + FOUR OPTIMIZATIONS** — ⏳ AWAITING KANSAS RE-TEST
+
+**The lag hunt, resolved into doctrine.** Mike's reports, in order: jank in the BLUE world only, predating the 6.2 models → F3 metrics HUD + F4 glow A/B built → **his A/B verdict: "glow had an impact. remove it."** → *"the very top priority for this game is performance over graphics"* → *"I don't want to be optimizing at the threshold of performance, I want to design for well below the threshold… if I ask you to do something that may compromise this, tell me."* **PERFORMANCE.md now opens with the doctrine** (headroom by design; full-screen post banned; push back on requests that spend headroom — including his).
+
+### The five changes (all landed, all probes green)
+1. **Glow OFF permanently** — `blue_glow_strength` 0.0. The one full-screen pass the blue world had is gone; the warm-loot read survives on the emissive materials.
+2. **Kansas decor batched: 316 instances → 5 draw calls** (`_batch`/`_flush_batches` in kansas_arena.gd) — every fence section, hay bale and outskirts silhouette was its own node/draw; now one MultiMesh per (mesh, material) group. Identical pixels, colliders untouched.
+3. **3D render scale 0.70** (`Tuning.render_scale`, applied at boot by debug_overlay) — ~half the pixel work; bilinear upscale; HUD/menus stay native-crisp. **F5 cycles 1.0/0.85/0.7/0.55 live** (`debug_scale`, new input action).
+4. **Blue pickup outlines OFF** (`Tuning.blue_pickup_outline` false) — the inverted-hull next_pass drew every abductable mesh twice. Saucers keep theirs (six heroes ≠ ninety props). Night palette untouched, byte-identical.
+5. **Visibility ranges on sub-pixel charm** (`Tuning.decor_cull_distance` 240) — wells and coops stop rendering where they'd be sub-pixel anyway.
+
+### How to playtest
+Kansas with F3 up: draw calls should be **hundreds lower** than last time and frame ms well under Sector 51 parity. F5 through the scale ladder to pick the sharpness/speed trade — if 0.85 is smooth **with headroom**, we can raise the default; if only 0.55 is, say so. Check the blue world still *reads*: pickups without outlines, no bloom halo, 70% render scale — art-style verdicts welcome, the doctrine says perf wins.
+
+### Verified
+`kansas_test` headless exit 0 (log line: `decor batched: 316 instances in 5 draws`) · `kansas_probe` PASS (92 slots, layout/loot/gates identical — colliders untouched) · `shell_probe` **11/11 PASS**.
+
+### Suggested commit message
+`Potato doctrine: glow removed, Kansas decor 316→5 draws (MultiMesh), 0.7 render scale + F5 ladder, blue pickup outlines off, sub-pixel decor culled`
+
+---
+
+## PREVIOUS (2026-07-31, twenty-third sitting, part 2) — **ROADMAP 6.2: REAL MODELS, VIA QUATERNIUS CC0** — ⏳ UNPLAYED
 
 **The Synty import, without Synty.** Mike dropped a zip library into `3d-low-poly-assets/` (now `.gdignore`d so the editor never crawls it) and named six packs: Farm Buildings, Tank Pack, Realistic Car Pack, Posed Background Characters, Buildings pack, Farm Animals. **All CC0 1.0 public domain** (verified per-pack; the Buildings zip ships no licence file — flagged in `assets/models/buildings/LICENSE_NOTE.txt`). 45 OBJ models copied to `assets/models/{farm,buildings,tanks,cars,people,animals}` with licences beside them.
 

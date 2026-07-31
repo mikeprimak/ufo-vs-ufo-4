@@ -163,6 +163,16 @@ func _physics_process(delta: float) -> void:
 		if _swoop_t <= 0.0:
 			_scan_nose_cone()  # mid-swoop the nose points AWAY — no opportunist swaps
 
+	# CLOAKING BREAKS THE LOCK, INSTANTLY (2026-07-31 user ruling: "going cloaked
+	# should instantly break homing — a viable way to evade incoming homing
+	# missiles"). Checked every frame, not at the scan cadence: the whole point
+	# is that the torpedo lets go the moment the lights go out. The target is
+	# DROPPED, not skipped — decloaking later doesn't resume the pursuit; the
+	# torpedo must re-acquire through the nose cone like anything else.
+	if is_instance_valid(_target) and _target.has_method("is_cloaked") \
+			and _target.is_cloaked():
+		_target = null
+
 	# lazy pursuit: bend toward the target, capped at the (slow) turn rate.
 	# Protect this slowness — it's what makes watching the torpedo a moment.
 	# Targets contract: a dead target leaves the "targets" group -> fly straight.

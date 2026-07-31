@@ -127,5 +127,7 @@ static func _tank_path(item_id: String) -> String:
 		"machine_gun": i = 1
 		"radial": i = 2
 		"drone_swarm": i = 3
-		"sniper": i = 0   # shares the heavy hull — the sniper is rare enough
+		"sniper": i = 0      # shares the heavy hull — the sniper is rare enough
+		"scatter": i = 1     # 2026-07-31: rides the gun-carrier hull (both are bullet-hoses)
+		"mothership": i = 2  # rides the radial's hull — both are one-button ordnance
 	return "res://assets/models/tanks/%s.obj" % TANKS[i]

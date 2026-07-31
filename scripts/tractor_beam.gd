@@ -55,6 +55,8 @@ func _ready() -> void:
 	_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cone.visible = false
 	add_child(_cone)
+	if player.is_queued_for_deletion():
+		return  # dev_no_rivals: the owner freed itself at _enter_tree — never register a ghost
 	get_node("../Health").died.connect(_on_died)
 	GameState.register(player)  # show every saucer on the scoreboard from t=0
 	var c := ArtPipeline.color_for_combatant(player)
@@ -63,7 +65,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_hum(delta)  # above the wreck gate so a death fades the hum instead of freezing it
-	if player.is_wrecked():  # beam is dead too; risers already in flight finish on their own
+	if player.is_wrecked() \
+			or (player.has_method("is_stunned") and player.is_stunned()):
+		# beam is dead too (wreck or EMP); risers already in flight finish on their own
 		_cone.visible = false
 		return
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)

@@ -38,22 +38,24 @@ const REGEN_SCRIPT := preload("res://scripts/district_regen.gd")
 # correct and intentional, §5); the wash's chase lanes get pursuit weapons +
 # boost/mine; the facility mixes everything; the crater carries the best of
 # both slots — max risk, best loot.
+## 2026-07-31: scatter (close cover) + mothership (open ground) join the
+## military pools; gravity well / plasma trail / EMP join the civilian ones.
 const DISTRICT_MIL := {
-	"crater": ["missile", "sniper", "drone_swarm", "radial"],
-	"test_range": ["sniper", "missile", "machine_gun"],
-	"mesa_maze": ["radial", "drone_swarm", "machine_gun"],
-	"dry_wash": ["machine_gun", "missile", "radial", "drone_swarm"],
-	"facility": ["machine_gun", "missile", "radial", "drone_swarm", "sniper"],
+	"crater": ["missile", "sniper", "drone_swarm", "radial", "mothership"],
+	"test_range": ["sniper", "missile", "machine_gun", "mothership"],
+	"mesa_maze": ["radial", "drone_swarm", "machine_gun", "scatter"],
+	"dry_wash": ["machine_gun", "missile", "radial", "drone_swarm", "scatter"],
+	"facility": ["machine_gun", "missile", "radial", "drone_swarm", "sniper", "scatter"],
 }
 ## (Chaff was CUT from the game 2026-07-27 — user call. Its slots in these
 ## cycles went to the neighbouring items, so every district keeps the same
 ## count and the abundance ruling is untouched.)
 const DISTRICT_CIV := {
-	"crater": ["shield", "cloak", "decoy", "boost"],
-	"test_range": ["shield", "decoy", "boost"],
-	"mesa_maze": ["cloak", "mine", "decoy", "shield"],
-	"dry_wash": ["boost", "mine", "decoy"],
-	"facility": ["shield", "boost", "mine", "cloak", "decoy"],
+	"crater": ["shield", "cloak", "decoy", "boost", "emp"],
+	"test_range": ["shield", "decoy", "boost", "gravity_well"],
+	"mesa_maze": ["cloak", "mine", "decoy", "shield", "plasma_trail"],
+	"dry_wash": ["boost", "mine", "decoy", "plasma_trail"],
+	"facility": ["shield", "boost", "mine", "cloak", "decoy", "gravity_well", "emp"],
 }
 
 # ---- Terrain field (north = -Z; all in world units) ----

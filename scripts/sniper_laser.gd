@@ -32,6 +32,7 @@ var _target: Node3D = null    # whoever is in the reticle RIGHT NOW — re-read 
 var _toggle_queued := false
 var _flash_t := 0.0
 var _hold_t := 0.0            # > 0 = the post-shot camera follow-through (see camera_hold)
+var _shot_hit := false        # did the last shot connect? The scope's "HIT!" reads this (2026-07-31)
 var _aim_point := Vector3.ZERO  # where the shot currently lands — the scope's reticle height
 var _tinted := false          # identity paint (2026-07-27) — applied on first charge
 
@@ -115,7 +116,8 @@ func _physics_process(delta: float) -> void:
 	_toggle_queued = false
 
 	if _charge_t <= 0.0:
-		if toggle and _slots.offensive_is("sniper") and not body.is_wrecked():
+		if toggle and _slots.offensive_is("sniper") and not body.is_wrecked() \
+				and not _stunned():
 			_start(_aim.highlighted_target if _aim else null)
 		return
 
@@ -123,8 +125,8 @@ func _physics_process(delta: float) -> void:
 	if toggle:
 		_cancel()  # weapon retained (§2.5)
 		return
-	if body.is_wrecked() or not _slots.offensive_is("sniper"):
-		_cancel()  # died, or the slot emptied mid-charge
+	if body.is_wrecked() or not _slots.offensive_is("sniper") or _stunned():
+		_cancel()  # died, EMP'd, or the slot emptied mid-charge
 		return
 	_charge_t -= delta
 	# LIVE reticle (2026-07-27): whoever is inside the scope circle right now is
@@ -184,6 +186,16 @@ func scope_target() -> Node3D:
 	return _target if is_instance_valid(_target) else null
 
 
+## Did the last shot actually damage someone? Read by the scope during the
+## post-shot camera hold — the "HIT!" callout (2026-07-31 user ask).
+func shot_hit() -> bool:
+	return _shot_hit
+
+
+func _stunned() -> bool:
+	return body.has_method("is_stunned") and body.is_stunned()
+
+
 func _start(target: Node3D) -> void:
 	if not _tinted:
 		# identity paint (2026-07-27): the telegraph is the SHOOTER'S colour, so
@@ -241,6 +253,7 @@ func _update_telegraph() -> void:
 func _fire() -> void:
 	_slots.consume_offensive()
 	_telegraph.visible = false
+	_shot_hit = false
 	var from := _muzzle()
 	Sfx.play("sniper", from)
 	var dir := _fwd()
@@ -275,6 +288,7 @@ func _impact(target: Node, at: Vector3) -> void:
 	if target.has_method("missile_blocked") and target.missile_blocked():
 		return  # the bubble ate the biggest hit in the game — and popped
 	target.take_hit(Tuning.sniper_damage, body)  # kill credit (3.4)
+	_shot_hit = true  # damage actually landed — the scope's "HIT!" fires off this
 
 
 ## WHO IS IN THE SCOPE — two separate tests since 2026-07-28, because the two
@@ -321,6 +335,12 @@ func _best_in_reticle() -> Node3D:
 		if flat.length() < 0.001:
 			continue  # directly overhead: no bearing to speak of
 		var bearing := fwd.angle_to(flat.normalized())
+		# INCLUSIVE ACQUIRE (2026-07-31 user call: "if a ufo is just a bit inside
+		# ur reticle it is acquired"): credit the hull's own angular size toward
+		# the cone test, so a saucer whose EDGE overlaps the circle is targeted —
+		# not only one whose centre crossed it. Slack scales with distance for free.
+		bearing = maxf(bearing
+				- atan(_hull_radius(t3) / dist) * Tuning.sniper_acquire_slack, 0.0)
 		if bearing >= best_bearing:
 			continue
 		if absf(asin(clampf(dir.y, -1.0, 1.0))) >= elev_cone:
@@ -330,6 +350,14 @@ func _best_in_reticle() -> Node3D:
 		best = t3
 		best_bearing = bearing
 	return best
+
+
+## Approximate hull radius for the acquire slack — the same 1.75u base disc the
+## hit-flash shell uses, scaled by the profile's Visual scale (a Mothership is a
+## genuinely bigger thing to have inside your reticle than a drone).
+func _hull_radius(t: Node3D) -> float:
+	var visual := t.get_node_or_null("Visual")
+	return 1.75 * (visual.scale.x if visual != null else 1.0)
 
 
 func _clear_los(target: Node3D) -> bool:

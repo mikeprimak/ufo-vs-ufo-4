@@ -148,7 +148,8 @@ func try_fire() -> void:
 
 func _can_fire() -> bool:
 	return _slots.offensive_is("radial") and not body.is_wrecked() \
-			and _cooldown == 0.0
+			and _cooldown == 0.0 \
+			and not (body.has_method("is_stunned") and body.is_stunned())
 
 
 func _fire() -> void:

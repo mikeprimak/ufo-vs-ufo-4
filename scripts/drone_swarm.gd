@@ -42,7 +42,8 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	var want := _queued
 	_queued = false
-	if want and _slots.offensive_is("drone_swarm") and not body.is_wrecked():
+	if want and _slots.offensive_is("drone_swarm") and not body.is_wrecked() \
+			and not (body.has_method("is_stunned") and body.is_stunned()):
 		_slots.consume_offensive()
 		deploy()
 

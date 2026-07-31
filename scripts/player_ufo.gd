@@ -53,6 +53,7 @@ var _tumble_rot := Vector3.ZERO          # current visual tilt, radians
 var _tumble_vel := Vector3.ZERO          # its angular rate
 var _wreck_t := 0.0                      # > 0 = mid-wipeout, counting down to the explosion
 var _wreck_vel := Vector3.ZERO           # the dead hull's ballistic velocity
+var _stun_t := 0.0                       # > 0 = EMP'd (2026-07-31): floating, dead stick, no weapons
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -182,6 +183,20 @@ func is_cloaked() -> bool:
 	return _cloak != null and _cloak.is_cloaked()
 
 
+## EMP contract (2026-07-31): a pulse shuts this saucer down — no movement, no
+## aim, no weapons, no beam — for the duration. It keeps floating (hover is the
+## one thing that stays on: the saucer doesn't fall, it drifts helplessly).
+func apply_emp(duration: float) -> void:
+	if _health.wrecked:
+		return
+	_stun_t = maxf(_stun_t, duration)
+	_kick_tumble(1.4)  # the hit-the-breakers lurch — visible from across the arena
+
+
+func is_stunned() -> bool:
+	return _stun_t > 0.0
+
+
 ## Universal fallback teleport (LIFTED shape, §3e): control stays live, speed
 ## ramps back up rather than dead-stopping. Donor's yaw arg dropped — facing
 ## is aim here, so we keep whatever way the player was looking.
@@ -221,9 +236,19 @@ func _physics_process(delta: float) -> void:
 				delta * (1.0 - Tuning.relocate_start_speed_scale)
 				/ maxf(Tuning.relocate_time_cost, 0.001))
 
+	# EMP stun (2026-07-31): everything electronic is off — stick, aim, weapons.
+	# The saucer keeps hovering (it floats, it doesn't fall) and knockback still
+	# lands; you are cargo until the electronics reboot.
+	_stun_t = maxf(_stun_t - delta, 0.0)
+
 	# --- Rotate first (facing = aim), then move relative to the new facing:
 	# x = strafe, y = fwd/back — full-speed circle-strafe (AIMING_SPEC §3).
-	_apply_steering(delta)
+	if _stun_t > 0.0:
+		_mouse_delta = Vector2.ZERO  # buffered aim input dies with the electronics
+		_turn_vel = lerpf(_turn_vel, 0.0, 1.0 - exp(-Tuning.turn_settle_lerp * delta))
+		look_rate = absf(_turn_vel)
+	else:
+		_apply_steering(delta)
 	var desired: Vector3 = Basis(Vector3.UP, rotation.y) \
 			* Vector3(_move_input.x * Tuning.strafe_speed * _stat_speed,
 					0.0, _move_input.y * Tuning.max_move_speed * _stat_speed)
@@ -238,7 +263,7 @@ func _physics_process(delta: float) -> void:
 	# fought by move_accel (would clip the donor's floaty push-around short)
 	var flat := Vector3(velocity.x, 0.0, velocity.z) \
 			- Vector3(_knockback.x, 0.0, _knockback.z)
-	if _move_input.length_squared() < 0.001:  # no movement input (rotation doesn't drive)
+	if _move_input.length_squared() < 0.001 or _stun_t > 0.0:  # no movement input (rotation doesn't drive) — or EMP'd: dead stick
 		# linear ease to rest — constant decel, no asymptotic crawl-then-snap
 		flat = flat.move_toward(Vector3.ZERO, Tuning.stop_decel * delta)
 	else:
@@ -312,15 +337,20 @@ func _apply_steering(delta: float) -> void:
 			assist = 1.0 - Tuning.aim_friction
 	# zoomed sniper charge (4.3): the narrow FOV multiplies apparent turn
 	# speed, so the raw rate comes down with it — fine aim under the 3-2-1
-	if _sniper and _sniper.is_charging():
+	var scoped: bool = _sniper != null and _sniper.is_charging()
+	if scoped:
 		assist *= Tuning.sniper_zoom_turn_scale
 	# settle-lerp on the turn RATE (donor trick): the turn eases up to speed
-	# and eases to rest — smooth, controllable, no snap
+	# and eases to rest — smooth, controllable, no snap. SCOPED, the settle is
+	# much faster (2026-07-31 user report: "seems to start slow when i move
+	# left/right") — the wind-up that feels floaty in open flight reads as lag
+	# under a 30-FOV reticle, so the scope trades the ease for answer.
 	# star mode out-aims as well as out-runs (typed: _boost is an untyped Node)
 	var boost_turn: float = _boost.turn_mult() if _boost else 1.0
 	var desired: float = steer * Tuning.turn_rate_deg * _stat_turn * boost_turn \
 			* Tuning.aim_sensitivity * assist
-	_turn_vel = lerpf(_turn_vel, desired, 1.0 - exp(-Tuning.turn_settle_lerp * delta))
+	var settle: float = Tuning.sniper_turn_settle if scoped else Tuning.turn_settle_lerp
+	_turn_vel = lerpf(_turn_vel, desired, 1.0 - exp(-settle * delta))
 	look_rate = absf(_turn_vel)
 	var yaw_delta := -deg_to_rad(_turn_vel) * delta
 	# mouse steers raw — mouse users supply their own smoothing

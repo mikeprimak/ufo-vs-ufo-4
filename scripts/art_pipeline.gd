@@ -371,6 +371,10 @@ static func _saucer_material(color: Color, kind: String) -> StandardMaterial3D:
 ## answer for ~90 abductables. Lit since 2026-07-28, same reasoning as the
 ## saucers: silhouette does the categorising, but a cow still has to look like an
 ## object rather than a cow-shaped hole full of light.
+## The outline pass is behind `Tuning.blue_pickup_outline` since 2026-07-31
+## (potato doctrine): next_pass means every abductable mesh is DRAWN TWICE, and
+## warm-white emissive on a dark blue world already can't be mistaken for
+## scenery. Saucers keep their outlines — six heroes, not ninety props.
 static func _pickup_material() -> StandardMaterial3D:
 	if _pickup_mat == null:
 		_pickup_mat = _lit_material()
@@ -378,7 +382,8 @@ static func _pickup_material() -> StandardMaterial3D:
 		_pickup_mat.emission_enabled = true
 		_pickup_mat.emission = PICKUP_WARM
 		_pickup_mat.emission_energy_multiplier = Tuning.blue_pickup_emission
-		_pickup_mat.next_pass = _shared_outline()
+		if Tuning.blue_pickup_outline:
+			_pickup_mat.next_pass = _shared_outline()
 	return _pickup_mat
 
 

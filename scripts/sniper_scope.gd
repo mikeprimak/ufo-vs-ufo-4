@@ -6,9 +6,13 @@ extends Control
 ##   · a CIRCLE reticle with a DOT in the middle — asked for LARGE on 2026-07-27
 ##     and then cut hard on 2026-07-28 ("much smaller, about 80% smaller"), so
 ##     the drawing scales itself off the radius rather than off fixed pixels
+##     (and nudged back up "slightly larger" on 2026-07-31 — the cone dial moved)
 ##   · everything OUTSIDE the aperture covered by a dark semi-transparent overlay
 ##   · an enemy inside the aperture reads as TARGETED
-##   · a CIRCULAR BAR around the reticle counting the 2 seconds down
+##   · the countdown (2026-07-31 rework, "more obvious"): a circle INSIDE the
+##     reticle that shrinks from the full aperture down to the centre dot over
+##     the 2s charge — it replaces the old outer ring, which read as decoration
+##   · a landed shot flashes "HIT!" in the scope during the post-shot camera hold
 ##
 ## ⚑ THE APERTURE IS A CIRCLE THAT RIDES UP AND DOWN (2026-07-29 user ruling:
 ## "the sniper visual shows a large bar — do not show that; make the reticle
@@ -42,10 +46,8 @@ extends Control
 
 const RETICLE := Color(0.78, 0.95, 1.0, 0.92)      # idle: the crosshair's cold cyan
 const TARGETED := Color(1.0, 0.32, 0.28, 0.98)     # red = offensive, same language as the HUD squares
-const RING_BG := Color(1.0, 1.0, 1.0, 0.16)        # the countdown's unspent track
 const ARC_STEPS := 128
-const RING_GAP := 12.0       # px between the reticle circle and the countdown ring
-const RING_WIDTH := 5.0
+const RING_GAP := 12.0       # px clearance under the TARGET label (the outer ring it once hugged is gone)
 # Bracket and crosshair-tick sizes RIDE the circle (2026-07-28). They used to be
 # fixed pixels, tuned when the 8° circle was ~190px across; at the 1.6° circle
 # the user asked for (~38px) a fixed 22px bracket would be bigger than the scope
@@ -93,7 +95,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if _sniper == null or not _sniper.is_charging():
+	if _sniper == null:
+		return
+	if not _sniper.is_charging():
+		# the post-shot follow-through: the blackout is gone but the camera is
+		# still down the barrel (camera_hold) — if the shot connected, say so
+		# right where you're looking (2026-07-31 user ask)
+		if _sniper.camera_hold() and _sniper.shot_hit():
+			_draw_hit()
 		return
 	var cam: Camera3D = aim.camera
 	if cam == null:
@@ -126,14 +135,17 @@ func _draw() -> void:
 		draw_line(centre + dir * (radius - tick), centre + dir * radius, ink, 1.0, true)
 	draw_circle(centre, 2.5, ink)
 
-	# 3. the countdown: a ring just outside the circle that empties clockwise
-	#    from 12 o'clock over sniper_charge_s
+	# 3. the countdown (2026-07-31 user rework — "a circle in the reticle that
+	#    gradually gets smaller until the centre at 2 secs"): a second circle
+	#    INSIDE the aperture, collapsing from the full reticle onto the centre
+	#    dot as the charge burns. Where the circle is IS how long you have —
+	#    when it kisses the dot, the shot goes.
 	var left: float = _sniper.charge_frac()
-	var r_ring := radius + RING_GAP
-	draw_arc(centre, r_ring, 0.0, TAU, ARC_STEPS, RING_BG, RING_WIDTH, true)
 	if left > 0.001:
-		draw_arc(centre, r_ring, -PI * 0.5, -PI * 0.5 + TAU * left, ARC_STEPS,
-				ink, RING_WIDTH, true)
+		var r_count: float = maxf(radius * left, 3.0)
+		draw_circle(centre, r_count, Color(ink.r, ink.g, ink.b, 0.07))
+		draw_arc(centre, r_count, 0.0, TAU, ARC_STEPS,
+				Color(ink.r, ink.g, ink.b, 0.95), 3.0, true)
 
 	# 4. TARGETED: bracket whoever the shot is currently going to take
 	if hot:
@@ -167,9 +179,22 @@ func _draw_target_mark(cam: Camera3D, target: Node3D, centre: Vector2,
 	var font := ThemeDB.fallback_font
 	var label := "TARGET"
 	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	# clear of the countdown ring, which now sits close outside a small circle
 	draw_string(font, centre + Vector2(-w * 0.5, radius + RING_GAP + 34.0), label,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TARGETED)
+
+
+## "HIT!" — drawn during the post-shot zoom hold when the beam connected, so the
+## reward lands in the same view the shot did (2026-07-31 user ask).
+func _draw_hit() -> void:
+	var vp := get_viewport_rect().size
+	var font := ThemeDB.fallback_font
+	var label := "HIT!"
+	var px := 44
+	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var at := Vector2(vp.x * 0.5 - w * 0.5, vp.y * 0.5 - 70.0)
+	draw_string(font, at + Vector2(2.5, 2.5), label,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0, 0, 0, 0.75))
+	draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, TARGETED)
 
 
 ## Where the reticle sits. TWO DIFFERENT SOURCES, on purpose (2026-07-29):

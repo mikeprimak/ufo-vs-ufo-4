@@ -17,7 +17,7 @@
 
 ## 2. OFFENSIVE WEAPONS
 
-Five weapons, each with a distinct skill demand.
+**Seven** weapons since the 2026-07-31 additions (§2.6 Scatter Beam, §2.7 Mothership Strike), each with a distinct skill demand.
 
 ### 2.1 Homing Missile → **PHOTON TORPEDOES**
 **Skill demand:** prediction, cover-reading. **The core weapon of the game.**
@@ -93,11 +93,37 @@ The counted-down execution above stands; what changed is that the reticle became
 
 **Cost of the mechanic:** during the countdown the player cannot see the rest of the arena — the blackout outside the circle now enforces that literally. Four other saucers may be converging. That blindness is the tension and should not be mitigated.
 
+**[AMENDED 2026-07-31, user feel pass — RESPONSIVENESS + READABILITY]**
+- **The scoped turn answers immediately.** Report: *"seems to start slow when i move left/right."* Two dials moved together: `sniper_zoom_turn_scale` 0.5 → **0.7**, and a scoped-only turn settle (`sniper_turn_settle` **20**/s vs the open-flight 8) so the turn rate reaches its target without the floaty wind-up — under a 30° FOV the ease reads as lag, not feel.
+- **Reticle slightly larger:** `sniper_hold_cone_deg` 1.6 → **2.0°**.
+- **Acquire is INCLUSIVE:** a saucer whose *edge* overlaps the circle is TARGETED — the hull's angular radius is credited toward the cone test (`sniper_acquire_slack`), so "just a bit inside the reticle" acquires. Ties still go to nearest-centre; cover still cancels outright.
+- **The countdown is a circle INSIDE the reticle that shrinks from the full aperture to the centre dot over the 2s** — when it kisses the dot, the shot goes. Replaces the outer ring, which read as decoration.
+- **A landed shot flashes "HIT!"** in the scope during the post-shot camera hold (`sniper_shot_hold_s`) — the reward lands in the same view the shot did.
+
+### 2.6 Scatter Beam **[NEW 2026-07-31, user spec]**
+**Skill demand:** range management.
+
+- **A shotgun of lasers:** one trigger pull throws `scatter_count` (**25**) individual short-range bolts across a cone (`scatter_cone_deg` 12° half-angle) — distinct beams like shot leaving a barrel, NOT a filled wall of light.
+- **Limited distance** (`scatter_range` 30u) is the balance: at close range one blast can rake several targets at once; at gun range it is nothing.
+- Hitscan per bolt; the ray itself is the LOS gate (§1 holds per-pellet). Drones are hittable — a spray shreds a swarm. Shields deflect bolts without popping (the drone-laser rule; pellets never pop shields).
+- Elevation follows the assist mark like every forward weapon (2026-07-28 ruling): the cone's **centreline** pitches to the mark, the bolts scatter around it. Bearing stays the skill.
+- 3 blasts per grant · 3 damage per bolt · 0.9s between blasts.
+
+### 2.7 Mothership Strike **[NEW 2026-07-31, user spec]**
+**Skill demand:** placement, prediction.
+
+- **Calls a large continuous beam down from orbit** onto a target of your choosing — the aim line's landing point, the same truth the crosshair shows (assist mark first, then terrain).
+- **Telegraphed:** the target ring throbs on the ground for `strike_windup_s` (0.8s) *before* the beam lands — the same fairness contract as the sniper's painted victim.
+- Then it **burns for `strike_s` (5s), slowly creeping along the firer's aim line** (`strike_creep` 6 u/s) — everyone must run from it. Ticked damage (`strike_tick_damage` / `strike_tick_interval` ≈ 35 dps): standing in it is death, crossing it is a scare.
+- **The beam is vertical, so ground cover does not block it.** This is area denial in the mine's family, not a sightline weapon — §1 is honoured the way the mine honours it: you beat it with your feet. It is also the anti-camping answer §7 open item 3 was waiting for.
+- **No owner exemption** — you run from your own strike too.
+- 1 per grant — an execution-tier item, like the sniper round.
+
 ---
 
 ## 3. DEFENSIVE ITEMS
 
-**Five** items since the 2026-07-27 chaff cut (shield · speed boost · mine · cloak · decoy). Note the deliberate spread across survival, mobility, denial, and manipulation.
+**Eight** items since the 2026-07-31 additions (shield · speed boost · mine · cloak · decoy · **gravity well · plasma trail · EMP**, §3.8–§3.10). Note the deliberate spread across survival, mobility, denial, and manipulation.
 
 ### 3.1 Shield / Deflector
 - Surrounds the craft. **Invisible to enemies** — they cannot tell the player has it.
@@ -113,12 +139,13 @@ The counted-down execution above stands; what changed is that the reticle became
 - Readable tell: a pulsing halo RING at the hull's rim in the owner's identity colour. A ring, not a bubble — an enveloping aura hid your own ship for eight seconds, which is a bad trade for a buff.
 - *Why:* the mushroom was a disengage button you pressed once and forgot. Star mode is a window you get to **play** inside.
 
-### 3.3 Mine
+### 3.3 Mine — **TIMED BOMB (reworked 2026-07-31, user spec; supersedes the proximity model)**
 - Dropped in place; **hovers** and remains stationary.
-- **[AMENDED 2026-07-27, user call] Detonates when ANY saucer comes near — including the one that dropped it.** Owner immunity is gone. Trigger radius 9u (was 5), blast reach 14u (was 8). `mine_arm_s` (1.0s) is the only grace: leave before it wakes up.
-- *Why:* a mine you were immune to was a free trailing weapon. A mine that does not care whose it is turns a mined lane into ground **both** of you have to respect, which is what area denial means. A self-kill credits nobody (Health ignores attacker == victim).
-- **Clearly visible — deliberately not deceptive.** Readable from a distance; the beacon blinks in the owner's identity colour.
-- *Design consequence:* because they are obvious, mines must be used tactically — around corners, in the Mesa Maze, on likely approach lines. They are area denial, not ambush.
+- **A timed charge, not a proximity trigger:** it detonates `mine_fuse_s` (**3.0s**) after the drop, *always* — nobody can set it off early, and nobody can wait it out standing next to it. `mine_arm_s` and `mine_trigger_radius` are deleted.
+- **The look is a GLOWING BALL in the owner's identity colour** (hot core + additive halo — the photon torpedo's ball-of-light language). **As the fuse burns it PULSES**, swelling in size faster and faster toward zero: the pulse rate IS the countdown, readable from across the arena.
+- **The detonation draws a visible blast ring at exactly `mine_radius`** (14u) — 40 damage + shove to every saucer inside, **including the one that dropped it** (the 2026-07-27 no-owner-immunity ruling carries over). A self-kill credits nobody.
+- *Superseded:* the 2026-07-27 proximity version (dark shell, blinking beacon, 9u trigger, 1s arm grace). The timed fuse keeps the area-denial role — a lane you drop it in is a lane nobody wants to be in for the next three seconds — while making the danger window legible to everyone at once.
+- *Design consequence:* the skill moves from *placement* alone to *placement + timing* — dropped into a duel orbit or a swipe scramble, the question it asks is "who has to leave first."
 
 *Note: an earlier idea to disguise mines as pedestrians is rejected. Humans carry a warm amber emissive light as the "health pickup" tell (see `ART_DIRECTION_SPEC.md` §4.3). A mine disguised as a human would poison that signal, which is doing significant readability work.*
 
@@ -128,6 +155,7 @@ The counted-down execution above stands; what changed is that the reticle became
 - ~~Duration ~10s.~~ **AMENDED 2026-07-28 (user ruling): `cloak_s` = 20s, and TAKING DAMAGE DOES NOT REVEAL YOU.** The two ends are the clock and your own first shot (a wreck also ends it).
   - The intermediate 2026-07-28 version — no clock at all, ending on fire *or* damage — is superseded and should not be reinstated: a stray tracer you couldn't see coming ended it, so the item only worked where nothing was happening.
   - A cloak hides you; it never made you intangible. Rams, swipes, mines and stray fire all still connect and still hurt. They just don't switch the lights on.
+- **[AMENDED 2026-07-31, user ruling] Cloaking INSTANTLY breaks homing and targeting on you.** A torpedo already chasing you lets go the frame the lights go out — checked every frame, not at the scan cadence — and decloaking later does not resume the chase (re-acquire goes through the nose cone like anything else). This makes the cloak **a viable answer to an incoming homing missile**, not just a way to avoid being acquired. The aim assist, rival senses, drones and the sniper scope already dropped a cloaked saucer live; the mid-flight torpedo was the one pursuer that didn't.
 
 ### 3.5 Chaff — CUT
 - **[CUT 2026-07-27, user call]** Removed from the game entirely: script, nodes, Tuning dials, HUD icon, district cycles and the missile's lock-breaking path all deleted.
@@ -144,6 +172,27 @@ The counted-down execution above stands; what changed is that the reticle became
 
 ### 3.7 Beam Jammer — CUT
 - **[RESOLVED 2026-07-24, user call]** Cut from the set. Was a candidate that disabled nearby abduction beams; not built. Do not revisit without new user reasoning.
+
+### 3.8 Gravity Well **[NEW 2026-07-31, user spec]**
+- **Lobbed out in front ~20 saucer-lengths** (`gravity_well_range` 70u, a visible 0.9s throw), where it **stops** and hangs at hover height.
+- For `gravity_well_s` (**3.5s**) it **attracts everything nearby — other saucers, humans, cows, tanks, vehicles — but NOT the owner**, dragging them toward its point like a black hole so they **aggregate in a ball**.
+- Saucers are pulled through the shove channel (the universal no-control-loss contract): strong enough to drag a fight off you, escapable at full stick. Props have no physics to fight with — they are drawn straight into a floating cluster, then **fall back to the terrain** when the well dies (never a snap). Mid-abduction objects belong to the beam, not the well.
+- Look: dark core, additive halo + spinning accretion ring in the owner's identity colour.
+- *Role:* disruption/escape — tie a knot behind you, or drag a knife fight apart. Also a set-up tool: a balled cluster is a scatter-beam or mine dream.
+
+### 3.9 Plasma Trail **[NEW 2026-07-31, user spec]**
+- **A crop duster:** deploy, and a cloud of plasma pours out of the BACK of the saucer as you fly, for `plasma_emit_s` (**5s**). Each puff lives `plasma_puff_s` (**5s**) then fades out — nothing lingers past ~10s.
+- **Any OTHER saucer inside the cloud takes tick damage** (`plasma_tick_damage`/`plasma_tick_interval` ≈ 17 dps). Kill credit goes to the duster.
+- **Owner-immune** — it leaves your own tailpipe; charging your own cloud for it would punish the exact flying the item exists for. (Contrast the mine, which stays owner-hostile: that one is thrown *into* the world; this one is worn *by* the saucer.)
+- The trail is laid where you FLEW, so the item is a manoeuvre: dragged across a pursuit lane it is a wall; dumped around a duel orbit it is a fence.
+- *§6's "lingering hazard fields" rejection is explicitly superseded here by user spec* — and the implementation respects the original overdraw concern: ~28 pooled additive puffs in the owner's colour, hard-capped, short-lived, no shaders, no lights.
+
+### 3.10 EMP **[NEW 2026-07-31, user spec]**
+- **The radial blast's shape with a DISABLE payload instead of damage:** instant, no aim, every OTHER saucer within `emp_radius` (18u) is **shut down for `emp_stun_s` (1.5s)** — it floats in place, dead stick, dead aim, dead trigger, dead defensive slot, dead beam. Hover stays on (it floats, it doesn't fall) and knockback still lands: the victim is cargo until the electronics reboot.
+- **Anything electronic goes down, drones included:** every drone in radius — ANYONE'S, the deployer's own too; a pulse doesn't check registrations — **falls out of the sky ballistically and is destroyed** on the ground.
+- **Zero damage.** The kill it sets up still has to be earned with a weapon. A mid-charge sniper is cancelled; a shield does NOT stop it (the bubble stops projectiles; this washes through).
+- LOS-gated per target like the radial blast (§1): a wall between you eats the pulse.
+- *Role:* the fight-starter and the panic answer in one — 1.5 helpless seconds is a missile pair, a scatter blast, or the space to leave.
 
 ---
 
@@ -206,6 +255,8 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 
 *Chaff was cut 2026-07-27; its slots went to the neighbouring items, so every district keeps the same count and the abundance ruling is untouched.*
 
+*2026-07-31: the five new items joined the cycles in all three arenas — **scatter** in the close-cover districts, **mothership** in the open-ground ones, **gravity well / plasma trail / EMP** spread across the defensive cycles (see each arena's `DISTRICT_MIL`/`DISTRICT_CIV`).*
+
 *The population probe (`tests/population_probe.tscn`) audits this every run: no maze snipers, snipers at the range, both slot types in every district, full id coverage map-wide.*
 
 ---
@@ -217,7 +268,7 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 - **Repair / heal item.** Health comes only from abduction (`PROJECT_BRIEF.md` §4). Non-negotiable.
 - **Emergency ascent.** Breaks the fixed hover height rule.
 - **Blink / teleport.** Previously rejected as a character ability; as an item it undermines the cover rules by breaking LOS instantly.
-- **Lingering hazard fields / large smoke volumes.** Overdraw risk (`ART_DIRECTION_SPEC.md` §5.3) and poor readability at speed.
+- **Lingering hazard fields / large smoke volumes.** Overdraw risk (`ART_DIRECTION_SPEC.md` §5.3) and poor readability at speed. **[PARTIALLY SUPERSEDED 2026-07-31 by user spec: the Plasma Trail (§3.9) is exactly this, requested by name.** The overdraw concern is answered with a hard pool cap (~28 short-lived puffs) rather than by keeping the rejection.]
 - **Mines disguised as humans.** Poisons the health-pickup colour signal.
 - **Stationary decoy.** Superseded by the patrolling, fake-abducting decoy.
 
@@ -227,7 +278,7 @@ Because weapons are granted rather than chosen, **which weapon appears where** i
 
 1. **Set size.** Currently 5 offensive, 6 defensive. Twisted Metal's roster was smaller than remembered; every addition is a balance problem plus an asset plus FX budget.
 2. ~~**Beam Jammer** — commit or cut.~~ **[RESOLVED 2026-07-24: CUT]** (§3.7)
-3. **Anti-camping.** With the lob cut, no weapon currently punishes a player hiding behind cover. May need a different solution.
+3. ~~**Anti-camping.** With the lob cut, no weapon currently punishes a player hiding behind cover. May need a different solution.~~ **[RESOLVED 2026-07-31: the Mothership Strike (§2.7) is the answer** — vertical area denial that ground cover can't block, telegraphed and outrunnable, so it flushes a camper without violating the LOS rule for aimed weapons.]
 4. **Sniper camera** — true zoom is specified, but interaction with the chase camera's facing-lag and level horizon (`AIMING_SPEC.md`) needs resolving in-engine.
 5. **Swipe edge cases** — behaviour when two mid-abduction saucers collide is defined (normal collision), but simultaneous multi-saucer overlap is not.
 6. ~~**Full district distribution table.**~~ **[RESOLVED 2026-07-24: built at 4.5 — see §5.]**

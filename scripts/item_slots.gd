@@ -41,7 +41,9 @@ func _physics_process(_delta: float) -> void:
 ## grant outright. Returns whether the item actually landed — the caller (the
 ## beam) uses that to decide whether the pickup was legal in the first place.
 func grant_offensive(id: String, ammo: int) -> bool:
-	if offensive_id != "":
+	# dev_infinite_items (2026-07-31 sandbox): grants REPLACE — fly over any
+	# jeep to swap weapons; the full-slot lock is a live-economy rule
+	if offensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	offensive_id = id
 	offensive_ammo = ammo
@@ -50,7 +52,7 @@ func grant_offensive(id: String, ammo: int) -> bool:
 
 
 func grant_defensive(id: String) -> bool:
-	if defensive_id != "":
+	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
 	changed.emit()
@@ -60,6 +62,8 @@ func grant_defensive(id: String) -> bool:
 ## The beam's pre-check: is this kind of loot worth stopping for? (Also what
 ## keeps a full-slot player from vacuuming a jeep into nothing.)
 func slot_free(kind: String) -> bool:
+	if Tuning.dev_infinite_items:
+		return true  # sandbox: the beam grabs everything, grants replace
 	match kind:
 		"offensive":
 			return offensive_id == ""
@@ -77,34 +81,42 @@ func offensive_is(id: String) -> bool:
 ## Also the cloak's fire-reveal chokepoint (4.4): every weapon pays here, so
 ## firing-while-cloaked shows the saucer without any weapon knowing cloaks.
 func consume_offensive() -> void:
-	offensive_ammo -= 1
-	if offensive_ammo <= 0:
-		offensive_id = ""
-		offensive_ammo = 0
+	if not Tuning.dev_infinite_items:  # sandbox: the magazine is bottomless
+		offensive_ammo -= 1
+		if offensive_ammo <= 0:
+			offensive_id = ""
+			offensive_ammo = 0
 	var cloak := get_node_or_null("../CloakItem")
 	if cloak:
-		cloak.notify_fire()
+		cloak.notify_fire()  # firing still breaks a cloak, sandbox or not
 	changed.emit()
 
 
-## Defensive id → the component node that implements it (all six share the
+## Defensive id → the component node that implements it (all share the
 ## one-method activate() contract).
 ## (Chaff was CUT 2026-07-27 — user call. Missiles are beaten by cover and the
 ## cloak now; there is no dedicated anti-missile item.)
+## 2026-07-31: Gravity Well, Plasma Trail and EMP join the set (user spec).
 const DEFENSIVE_NODES := {
 	"shield": "ShieldItem", "boost": "SpeedBoostItem", "mine": "MineItem",
 	"cloak": "CloakItem", "decoy": "DecoyItem",
+	"gravity_well": "GravityWellItem", "plasma_trail": "PlasmaTrailItem",
+	"emp": "EMPItem",
 }
 
 
 func _deploy_defensive() -> void:
 	if defensive_id == "" or player.is_wrecked():
 		return  # empty slot = nothing (no error, no fallback)
+	if player.has_method("is_stunned") and player.is_stunned():
+		return  # EMP'd (2026-07-31): LB is electronics too — the item stays banked
 	if DEFENSIVE_NODES.has(defensive_id):
 		var item := get_node_or_null("../" + DEFENSIVE_NODES[defensive_id])
 		if item:
 			item.activate()
 	# the slot empties on DEPLOY (WEAPONS_SPEC §3.1) — you can pick up another
-	# defensive item while the deployed one is still working
-	defensive_id = ""
+	# defensive item while the deployed one is still working. In the sandbox the
+	# slot stays loaded: LB again re-deploys the same item forever.
+	if not Tuning.dev_infinite_items:
+		defensive_id = ""
 	changed.emit()

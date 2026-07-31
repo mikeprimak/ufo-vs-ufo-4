@@ -121,6 +121,8 @@ func _physics_process(delta: float) -> void:
 		_barrel = _barrel.lerp(Vector2.ZERO, minf(Tuning.gun_spread_settle * delta, 1.0))
 	if player.is_wrecked():
 		return
+	if player.has_method("is_stunned") and player.is_stunned():
+		return  # EMP'd (2026-07-31): the trigger is as dead as the stick
 	if not slots.offensive_is("machine_gun"):
 		return  # the slot decides who owns RB — empty slot = nothing fires
 	if _firing and _cooldown == 0.0:

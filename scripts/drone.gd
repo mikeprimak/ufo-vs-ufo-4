@@ -22,6 +22,8 @@ const BEAM_TIME := 0.12       # s the laser flash lives
 var active := false
 var owner_body: CharacterBody3D = null   # friendly fire: the owner can never hurt its own drones
 
+var _falling := false         # EMP'd (2026-07-31): dead electronics, ballistic drop
+var _fall_v := 0.0
 var _shots_left := 0
 var _laser_cd := 0.0
 var _beam_t := 0.0
@@ -98,6 +100,7 @@ func activate(at: Vector3) -> void:
 	var ang := randf() * TAU  # fresh full-random bearing per release
 	_offset_dir = Vector3(cos(ang), 0.0, sin(ang)) * randf_range(0.4, 1.2)
 	_roll_wander()
+	_falling = false
 	active = true
 	visible = true
 	_shape.set_deferred("disabled", false)
@@ -112,6 +115,7 @@ func die() -> void:
 	_burst.restart()
 	Sfx.play("boom", global_position, 1.8, 0.35)  # small craft, small pop — same language
 	active = false
+	_falling = false
 	visible = false
 	_beam.visible = false
 	_shape.set_deferred("disabled", true)
@@ -127,10 +131,32 @@ func take_hit(_damage: float, attacker: Node = null) -> void:
 	die()
 
 
+## EMP (2026-07-31): the electronics are gone — the drone drops like the brick
+## it now is and DIES on the ground (still shootable and rammable on the way
+## down; die() covers every exit). Explosion on impact, same language as ever.
+func emp_fall() -> void:
+	if not active or _falling:
+		return
+	_falling = true
+	_fall_v = 0.0
+	_beam.visible = false
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(owner_body) \
 			or (owner_body.has_method("is_wrecked") and owner_body.is_wrecked()):
 		die()  # the swarm dies with its owner — no leaderless formations
+		return
+
+	if _falling:  # EMP'd: ballistic, no hunting, no shooting — just the drop
+		_fall_v += 26.0 * delta
+		global_position.y -= _fall_v * delta
+		var query := PhysicsRayQueryParameters3D.create(
+				global_position + Vector3.UP * 0.5,
+				global_position + Vector3.DOWN * 0.5)
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty() or global_position.y < -50.0:
+			die()   # dead on arrival — the burst plays where it hit
 		return
 
 	if _beam_t > 0.0:

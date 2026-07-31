@@ -72,7 +72,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_run_pending(delta)
 	if _want_fire and slots.offensive_is("missile") \
-			and not player.is_wrecked() and _cooldown == 0.0:
+			and not player.is_wrecked() and _cooldown == 0.0 \
+			and not (player.has_method("is_stunned") and player.is_stunned()):
 		_fire()
 		_cooldown = Tuning.missile_cooldown
 
@@ -93,10 +94,14 @@ func _run_pending(delta: float) -> void:
 			continue
 		if player.is_wrecked():
 			continue
+		if player.has_method("is_stunned") and player.is_stunned():
+			continue  # the second tube is electronics too (2026-07-31 EMP)
 		var dir: Vector3 = aim.aim_dir
 		var target: Node3D = p["target"]
 		if not is_instance_valid(target):
 			target = null
+		elif target.has_method("is_cloaked") and target.is_cloaked():
+			target = null  # cloaked between the tubes — the second torpedo launches blind (2026-07-31)
 		_launch(p["index"], dir, target)
 	_pending = still
 

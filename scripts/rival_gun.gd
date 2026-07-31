@@ -82,6 +82,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	if not is_instance_valid(_target):
 		return
+	if body.has_method("is_stunned") and body.is_stunned():
+		return  # EMP'd (2026-07-31): the burst holds until the electronics reboot
 	if _slots != null and not _slots.offensive_is("machine_gun"):
 		return  # slot-gated (3.6): dry or holding something else = no fire
 

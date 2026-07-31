@@ -45,6 +45,10 @@ func item_ammo() -> int:
 			return Tuning.item_drone_charges
 		"sniper":
 			return Tuning.item_sniper_rounds
+		"scatter":
+			return Tuning.item_scatter_rounds
+		"mothership":
+			return Tuning.item_strike_rounds
 	return Tuning.item_mg_rounds
 
 

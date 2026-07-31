@@ -1,4 +1,4 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -23,6 +23,11 @@
 [ext_resource type="Script" path="res://scripts/target_hud.gd" id="15_target_hud"]
 [ext_resource type="Script" path="res://scripts/sniper_scope.gd" id="16_scope"]
 [ext_resource type="Script" path="res://scripts/ufo_engine.gd" id="17_engine"]
+[ext_resource type="Script" path="res://scripts/scatter_beam.gd" id="18_scatter"]
+[ext_resource type="Script" path="res://scripts/mothership_strike.gd" id="19_strike"]
+[ext_resource type="Script" path="res://scripts/gravity_well_item.gd" id="20_gravity"]
+[ext_resource type="Script" path="res://scripts/plasma_trail_item.gd" id="21_plasma"]
+[ext_resource type="Script" path="res://scripts/emp_item.gd" id="22_emp"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -216,6 +221,21 @@ script = ExtResource("11_cloak")
 
 [node name="DecoyItem" type="Node" parent="."]
 script = ExtResource("11_decoy")
+
+[node name="ScatterBeam" type="Node" parent="."]
+script = ExtResource("18_scatter")
+
+[node name="MothershipStrike" type="Node" parent="."]
+script = ExtResource("19_strike")
+
+[node name="GravityWellItem" type="Node" parent="."]
+script = ExtResource("20_gravity")
+
+[node name="PlasmaTrailItem" type="Node" parent="."]
+script = ExtResource("21_plasma")
+
+[node name="EMPItem" type="Node" parent="."]
+script = ExtResource("22_emp")
 
 [node name="HitFeedback" type="Node" parent="."]
 script = ExtResource("14_hitfx")

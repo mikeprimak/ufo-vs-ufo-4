@@ -74,6 +74,34 @@ item_id = "decoy"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0, 54)
 item_id = "shield"
 
+[node name="ScatterJeep1" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 24)
+item_id = "scatter"
+
+[node name="ScatterJeep2" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 30)
+item_id = "scatter"
+
+[node name="StrikeJeep1" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 24)
+item_id = "mothership"
+
+[node name="StrikeJeep2" parent="." instance=ExtResource("6_military")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, 30)
+item_id = "mothership"
+
+[node name="VanGravity" parent="." instance=ExtResource("7_civilian")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 0, 62)
+item_id = "gravity_well"
+
+[node name="VanPlasma" parent="." instance=ExtResource("7_civilian")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 62)
+item_id = "plasma_trail"
+
+[node name="VanEMP" parent="." instance=ExtResource("7_civilian")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0, 62)
+item_id = "emp"
+
 [node name="Human1" parent="." instance=ExtResource("5_human")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -25)
 

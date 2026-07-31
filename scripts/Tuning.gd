@@ -235,16 +235,24 @@ var sniper_charge_speed_scale := 0.4     # movement while charging (§2.5: full 
 # ---- the sniper was the one weapon testing it as if it were a manual axis.
 # ---- HORIZONTAL aim is still the whole skill test — this dial never widens it.
 var weapon_elev_cone_deg := 10.0         # half-angle of the vertical window forward weapons reach into
-var sniper_hold_cone_deg := 1.6          # THE RETICLE: half-angle of the scope circle; the HUD derives its
+var sniper_hold_cone_deg := 2.0          # THE RETICLE: half-angle of the scope circle; the HUD derives its
                                          # pixel radius from this + the zoom FOV, so what you see is the hit test.
                                          # 2026-07-28 user call: "make the sniper targeted area much smaller,
-                                         # about 80% smaller" — 8.0 → 1.6 is 80% off the RADIUS (the circle you
-                                         # see). ~189px across at 720p/30 FOV became ~38px: a scope, not a net.
+                                         # about 80% smaller" — 8.0 → 1.6 was 80% off the RADIUS. 2026-07-31
+                                         # user call: "make the reticle circle slightly larger" — 1.6 → 2.0.
+var sniper_acquire_slack := 1.0          # 2026-07-31 user call: "if a ufo is just a bit inside ur reticle it is
+                                         # acquired" — a target counts as IN the circle when its EDGE overlaps it,
+                                         # not only its centre. This is the fraction of the hull's angular radius
+                                         # credited toward the cone test (1.0 = rim touching rim acquires).
 var sniper_zoom_fov := 30.0              # the zoomed forward view (normal cam 75)
 var sniper_cam_blend_s := 0.2            # camera transition — fast but visibly HAPPENING to you (§2.5)
 var sniper_shot_hold_s := 0.6            # s the ZOOM stays after the shot (2026-07-29 user report: the beam fired while the camera was already blending out, so you never saw your own shot). Control returns instantly; only the camera waits
 var sniper_flash_s := 0.4                # s the fired beam is drawn — must outlive nothing, but it has to still be there when you're looking at it
-var sniper_zoom_turn_scale := 0.5        # aim rate while zoomed — 30 FOV makes raw turn feel 2.5× faster
+var sniper_zoom_turn_scale := 0.7        # aim rate while zoomed (2026-07-31 user report: "seems to start slow
+                                         # when i move left/right" — 0.5 → 0.7, paired with the faster settle below)
+var sniper_turn_settle := 20.0           # /s ease of the turn rate WHILE SCOPED (normal turn_settle_lerp is 8) —
+                                         # the scope wants the turn to ANSWER, not wind up; this is the "starts
+                                         # slow" fix's other half
 var sniper_scope_dim := 0.78             # opacity of the blackout outside the scope circle
 var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
 
@@ -259,9 +267,13 @@ var boost_accel_mult := 1.7              # the handling half: you reach that spe
 var boost_turn_mult := 1.35              # turn IS aim (§3), so star mode out-aims as well as out-runs
 var boost_ram_damage := 30.0             # boosted CONTACT hits this hard (§3.2 — escape or ram, your choice; normal ram is 5)
 var mine_pool := 3                       # live mines per owner — a 4th deploy recycles the oldest
-var mine_arm_s := 1.0                    # dropped mine is inert this long (leave before it wakes up — it does not care whose it is)
-var mine_trigger_radius := 9.0           # ANY saucer inside this → detonation (user retune: was 5, owner-immune)
-var mine_radius := 14.0                  # blast reach (was 8) — going near it hurts
+# MINE IS A TIMED BOMB NOW (2026-07-31 user rework — supersedes the proximity
+# model outright: no arm delay, no trigger radius). Dropped as a glowing ball in
+# the owner's identity colour, it PULSES faster and bigger as the fuse burns,
+# then explodes at mine_fuse_s with a VISIBLE blast ring out to mine_radius —
+# damaging every saucer inside it, the owner included.
+var mine_fuse_s := 3.0                   # s from drop to detonation — always, proximity plays no part
+var mine_radius := 14.0                  # blast reach — going near it hurts
 var mine_damage := 40.0
 var mine_knockback := 20.0
 # CLOAK: A CLOCK **OR** THE FIRST SHOT (2026-07-28 user call, second pass:
@@ -278,6 +290,49 @@ var cloak_self_alpha := 0.18            # PER-SURFACE opacity of your OWN cloake
 var decoy_health := 60.0                 # §3.6: absorbs missiles/sniper fire, dies loudly
 var decoy_lifetime := 25.0               # then blinks quietly out (no fake death explosion)
 var decoy_speed_scale := 0.85            # patrols at rival speed — must read as a live saucer
+
+# ---- 2026-07-31 NEW WEAPONS (user spec — three defensive, two offensive) ----
+# GRAVITY WELL (defensive): lobbed ~20 saucer-lengths ahead, stops, and for
+# gravity_well_s drags every OTHER saucer + every abductable toward its point
+# like a black hole — they aggregate in a ball. The owner is exempt.
+var gravity_well_range := 70.0           # u the lob travels before stopping (~20 hull lengths at classic size)
+var gravity_well_lob_s := 0.9            # s the ball is in flight (a visible lob, not a teleport)
+var gravity_well_s := 3.5                # s the pull runs once parked
+var gravity_well_radius := 25.0          # u — anything inside is caught in the pull
+var gravity_well_pull := 26.0            # u/s² acceleration toward the point on saucers
+var gravity_well_prop_pull := 14.0       # u/s straight drag speed on humans/cows/vehicles (they have no physics to fight with)
+# PLASMA TRAIL (defensive): a crop-duster cloud out the back of the saucer as it
+# flies. Any OTHER saucer inside the cloud takes tick damage; puffs live
+# plasma_puff_s then fade. Owner-immune — it leaves your own tailpipe.
+var plasma_emit_s := 5.0                 # s the trail pours out after deploy
+var plasma_emit_interval := 0.18         # s between puffs (~28 puffs per deploy — the pool is sized to this)
+var plasma_puff_s := 5.0                 # s each puff lives (fade is its last second)
+var plasma_puff_radius := 2.8            # u damage radius per puff
+var plasma_tick_damage := 5.0            # per tick to a saucer inside the cloud...
+var plasma_tick_interval := 0.3          # ...at this cadence (≈17 dps — real pain, not instant delete)
+# EMP (defensive): the radial blast's shape with a DISABLE payload instead of
+# damage. Every OTHER saucer in radius is shut down — floats, can't move, can't
+# shoot — for emp_stun_s; drones in radius fall out of the sky and die.
+var emp_radius := 18.0                   # a shade past the radial blast's 16 — it answers the same pressure
+var emp_stun_s := 1.5                    # s a struck saucer is dead in the air
+# SCATTER BEAM (offensive): a shotgun of lasers — scatter_count individual
+# short-range bolts thrown across a cone in one blast; close range, multi-target.
+var scatter_count := 25                  # bolts per blast (user spec: "about 25 lasers")
+var scatter_cone_deg := 12.0             # half-angle of the cone they scatter across
+var scatter_range := 30.0                # u a bolt reaches — limited distance is the balance
+var scatter_pellet_damage := 3.0         # per bolt that connects (a full point-blank wall is 75)
+var scatter_cooldown := 0.9              # s between blasts
+var item_scatter_rounds := 3             # blasts per military-vehicle grant
+# MOTHERSHIP STRIKE (offensive): a wide continuous beam from orbit onto the
+# point you were aiming at, telegraphed, then it burns for strike_s while
+# CREEPING along your aim line — everyone must run from it, you included.
+var strike_radius := 6.0                 # u — the beam column's damage radius
+var strike_windup_s := 0.8               # s the target ring glows on the ground before the beam lands (the warning)
+var strike_s := 5.0                      # s the beam burns once it lands
+var strike_creep := 6.0                  # u/s it crawls along the firer's aim line
+var strike_tick_damage := 7.0            # per tick standing in it...
+var strike_tick_interval := 0.2          # ...at this cadence (35 dps — outrunnable, lethal to campers)
+var item_strike_rounds := 1              # one call-down per grant — an execution, not a magazine
 
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----
@@ -506,12 +561,27 @@ var blue_saucer_roughness := 0.22        # ...and tight enough that the highligh
 var blue_glass_alpha := 0.5              # canopy/dome: how much hull you see THROUGH it. 1.0 = solid again
 var blue_light_emission_mult := 3.0      # nose + rim lamps, as a multiple of blue_saucer_emission — these are the only parts meant to read as a light SOURCE
 var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world (also under lighting now)
-var blue_glow_strength := 0.55           # the §5 bloom. 0.0 turns glow OFF outright — the first dial to reach for if integrated graphics dips
+var blue_glow_strength := 0.0            # the §5 bloom — OFF (2026-07-31 playtest: the F4 A/B convicted glow of the Kansas lag on target hardware; performance beats graphics, user ruling). Was 0.55; >0 restores the full-screen pass
 var blue_glow_bloom := 0.10              # keep TIGHT (§5): turned up, everything smears into mush and the silhouettes go, and silhouette is load-bearing here
 var blue_glow_hdr_threshold := 0.9       # only the emissive classes (saucers, pickups) clear this — the world never blooms
 
+# ---- POTATO PERFORMANCE (2026-07-31 user doctrine: "performance over graphics,
+# ---- the very top priority" — willing to change art/mechanics/design for it.
+# ---- The target machine is the dev's iGPU laptop; F3 = metrics, PERFORMANCE.md) ----
+var render_scale := 0.70                 # 3D buffer scale, bilinear upscale — the HUD stays crisp (2D is unscaled). F5 cycles it live for A/B; 1.0 = native
+var blue_pickup_outline := false         # the inverted-hull second pass on every abductable mesh — OFF: ~90 pickups drew TWICE for an outline that warm-white-on-dark-blue doesn't need. Night keeps its outlines (that world performs)
+var decor_cull_distance := 240.0         # small yard charm (wells, coops) stops rendering past this — 3u props are invisible at that range anyway, so the cull can't be seen happening
+
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)
+# 2026-07-31 user ask: "remove enemies, and make the pickups infinite" — a
+# sandbox to fly the new arsenal in. Both are toggles so the brawl comes back
+# with two `false`s; flip dev_no_rivals off before using rival_test/swipe_test
+# (their whole point is the rival).
+var dev_no_rivals := true                # true = rival saucers remove themselves at spawn — nothing shoots back
+var dev_infinite_items := true           # true = ammo never depletes, deploys don't empty the slot, grants
+                                         # REPLACE (fly over any jeep/van to swap — the full-slot lock is off),
+                                         # and eaten pickups regrow in ~1s at their spot (diegesis waived)
 
 # ---- Boundaries (pattern LIFTED; arena geometry is new) ----
 var arena_radius := 220.0                # playable circle, units — invisible, no ceiling needed

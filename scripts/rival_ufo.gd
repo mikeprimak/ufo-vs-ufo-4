@@ -64,6 +64,7 @@ var _tumble_rot := Vector3.ZERO
 var _tumble_vel := Vector3.ZERO
 var _wreck_t := 0.0
 var _wreck_vel := Vector3.ZERO
+var _stun_t := 0.0                  # > 0 = EMP'd (2026-07-31): brain, stick and guns all dark
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -78,9 +79,21 @@ var _wreck_vel := Vector3.ZERO
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
 @onready var _boost: Node = get_node_or_null("SpeedBoostItem")
 @onready var _cloak: Node = get_node_or_null("CloakItem")
+@onready var _scatter: Node = get_node_or_null("ScatterBeam")
+@onready var _strike: Node = get_node_or_null("MothershipStrike")
+
+
+## DEV: an enemy-free sandbox (2026-07-31 user ask). Freed in _enter_tree so
+## the removal happens before this frame renders; children's _ready still runs
+## before the deferred free lands, so registration is guarded at the beam.
+func _enter_tree() -> void:
+	if Tuning.dev_no_rivals:
+		queue_free()
 
 
 func _ready() -> void:
+	if is_queued_for_deletion():
+		return  # dev_no_rivals: don't wire signals on a corpse
 	_health.died.connect(_on_died)
 	_health.regenerated.connect(_on_regenerated)
 	_health.defer_burst = true   # explode at the END of the wipeout (2026-07-27)
@@ -154,7 +167,7 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	# sense as a flinch response (boost and mine wait for the FLEE read)
 	if not _health.wrecked and _health.health <= Tuning.rival_shield_health \
 			and _slots.defensive_id != "" \
-			and not _slots.defensive_id in ["boost", "mine"]:
+			and not _slots.defensive_id in ["boost", "mine", "plasma_trail", "gravity_well"]:
 		if _slots.defensive_id == "shield" and _shield and _shield.active:
 			return  # one bubble at a time — keep the spare banked
 		_deploy_defensive()
@@ -204,7 +217,10 @@ func _physics_process(delta: float) -> void:
 		_process_wreck(delta)
 		return
 
-	if not hold_position:
+	# EMP stun (2026-07-31, mirror of the player's): the brain doesn't tick, the
+	# stick is dead, the gun holds — the saucer floats and drifts until it reboots.
+	_stun_t = maxf(_stun_t - delta, 0.0)
+	if not hold_position and _stun_t <= 0.0:
 		_think_cd -= delta
 		if _think_cd <= 0.0:
 			_think_cd = Tuning.rival_think_interval
@@ -232,6 +248,10 @@ func _physics_process(delta: float) -> void:
 	if dist > ARRIVE_RADIUS:
 		desired = to_goal / dist * max_speed * clampf(dist / SLOW_RADIUS, 0.2, 1.0)
 	desired = _avoid(desired)  # nav fix (3.6): whiskers bend intent around walls
+	if _stun_t > 0.0:  # EMP: dead stick — coast to a helpless drift
+		desired = Vector3.ZERO
+		_gun.set_target(null)
+		_ram_left = 0.0
 	# star mode lifts the rival's handling too — the item behaves the same in
 	# anyone's hands, which is what makes it worth stealing a van for
 	var boost_accel: float = _boost.accel_mult() if _boost else 1.0
@@ -259,7 +279,8 @@ func _physics_process(delta: float) -> void:
 	if _health.wrecked:
 		return  # slammed to death this frame
 
-	_apply_facing(delta)
+	if _stun_t <= 0.0:
+		_apply_facing(delta)  # a stunned saucer can't even turn to face you
 	_settle_tumble(delta)  # rock from the last knock, easing back to level
 
 
@@ -354,6 +375,15 @@ func _think() -> void:
 			# LOS or close in and punish the slowed rival
 			if _sniper and _slots.offensive_is("sniper") and not sniping and can_shoot:
 				_sniper.try_fire(_enemy)
+			# 2026-07-31 additions: the scatter beam is a knife-fight weapon —
+			# spent only with the enemy well inside its reach; the mothership
+			# strike goes down on any clear shot (its wind-up ring is the
+			# victim's warning, the same fairness as the sniper's telegraph)
+			if _scatter and _slots.offensive_is("scatter") and can_shoot \
+					and enemy_dist <= Tuning.scatter_range * 0.7:
+				_scatter.try_fire(_enemy)
+			if _strike and _slots.offensive_is("mothership") and can_shoot:
+				_strike.try_fire(_enemy)
 		State.FLEE:
 			_face_target = null
 			_gun.set_target(null)
@@ -364,8 +394,9 @@ func _think() -> void:
 					and enemy_dist <= Tuning.radial_radius * 0.7:
 				_radial.try_fire()
 			# the escape items (4.4): a banked boost speeds the run, a banked
-			# mine seeds the pursuit lane behind it
-			if _slots.defensive_id in ["boost", "mine"]:
+			# mine/plasma trail seeds the pursuit lane behind it, a gravity
+			# well drags the pursuers off it (2026-07-31 additions)
+			if _slots.defensive_id in ["boost", "mine", "plasma_trail", "gravity_well"]:
 				_deploy_defensive()
 			# no auto-heal (3.4): the only way back up is EATING — run for the
 			# nearest food that isn't at the threat's feet
@@ -391,9 +422,23 @@ func is_cloaked() -> bool:
 	return _cloak != null and _cloak.is_cloaked()
 
 
+## EMP contract (2026-07-31, mirror of the player's): shut down for the duration.
+func apply_emp(duration: float) -> void:
+	if _health.wrecked:
+		return
+	_stun_t = maxf(_stun_t, duration)
+	_kick_tumble(1.4)
+
+
+func is_stunned() -> bool:
+	return _stun_t > 0.0
+
+
 ## Deploy whatever the defensive slot holds (4.4) — the rival mirror of
-## item_slots._deploy_defensive, one activate() contract for all six.
+## item_slots._deploy_defensive, one activate() contract for all of them.
 func _deploy_defensive() -> void:
+	if _stun_t > 0.0:
+		return  # EMP'd electronics can't pop an item either
 	var id: String = _slots.take_defensive()
 	var node: Node = null
 	match id:
@@ -402,6 +447,9 @@ func _deploy_defensive() -> void:
 		"mine": node = get_node_or_null("MineItem")
 		"cloak": node = _cloak
 		"decoy": node = get_node_or_null("DecoyItem")
+		"gravity_well": node = get_node_or_null("GravityWellItem")
+		"plasma_trail": node = get_node_or_null("PlasmaTrailItem")
+		"emp": node = get_node_or_null("EMPItem")
 	if node:
 		node.activate()
 

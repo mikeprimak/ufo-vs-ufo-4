@@ -45,9 +45,9 @@ const GHOST_DRAIN := 70.0
 
 const COL_BG := Color(0.05, 0.05, 0.08, 0.78)
 const COL_TRACK := Color(0.17, 0.17, 0.23, 0.92)  # the bar's empty half — the
-                                                  # night sky is black, so the
-                                                  # pool's full length needs a
-                                                  # visible floor of its own
+												  # night sky is black, so the
+												  # pool's full length needs a
+												  # visible floor of its own
 const COL_EDGE_OFF := Color("ff3b3b")   # §4.3 military/weapon red
 const COL_EDGE_DEF := Color("ffc857")   # §4.3 civilian/defensive amber
 const COL_HP_HI := Color("4dffc3")
@@ -61,10 +61,12 @@ const COL_DIM := Color(0.55, 0.56, 0.66, 0.6)
 const OFF_NAMES := {
 	"machine_gun": "GUN", "missile": "MISSILE", "radial": "BLAST",
 	"drone_swarm": "DRONES", "sniper": "SNIPER",
+	"scatter": "SCATTER", "mothership": "STRIKE",
 }
 const DEF_NAMES := {
 	"shield": "SHIELD", "boost": "BOOST", "mine": "MINE",
 	"cloak": "CLOAK", "decoy": "DECOY",
+	"gravity_well": "GRAV", "plasma_trail": "PLASMA", "emp": "EMP",
 }
 
 var _hp := 0.0
@@ -315,11 +317,16 @@ func _draw_icon(id: String, box: Rect2, accent: Color) -> void:
 		"radial": _icon_blast(accent)
 		"drone_swarm": _icon_drones(accent)
 		"sniper": _icon_sniper(accent)
+		"scatter": _icon_scatter(accent)
+		"mothership": _icon_strike(accent)
 		"shield": _icon_shield(accent)
 		"boost": _icon_boost(accent)
 		"mine": _icon_mine(accent)
 		"cloak": _icon_cloak(accent)
 		"decoy": _icon_decoy(accent)
+		"gravity_well": _icon_gravity(accent)
+		"plasma_trail": _icon_plasma(accent)
+		"emp": _icon_emp(accent)
 		_: draw_circle(Vector2.ZERO, 0.2, accent)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -378,6 +385,27 @@ func _icon_sniper(c: Color) -> void:
 	draw_line(Vector2(0.11, 0.0), Vector2(0.45, 0.0), c, 0.03)
 
 
+func _icon_scatter(c: Color) -> void:
+	# a laser shotgun: distinct bolts fanning out of one point — spray, not wall
+	for a in [-0.42, -0.25, -0.08, 0.08, 0.25, 0.42]:
+		var d := Vector2.RIGHT.rotated(a)
+		var reach: float = 0.46 - 0.10 * absf(a)
+		draw_line(Vector2(-0.38, 0.0) + d * 0.10, Vector2(-0.38, 0.0) + d * reach,
+			Color(c.r, c.g, c.b, 0.95 - absf(a)), 0.05)
+	draw_circle(Vector2(-0.38, 0.0), 0.09, c)
+
+
+func _icon_strike(c: Color) -> void:
+	# the fleet overhead: a big saucer silhouette pouring a wide beam down
+	_saucer(Vector2(0.0, -0.30), 0.72, c)
+	draw_polygon(PackedVector2Array([
+		Vector2(-0.13, -0.22), Vector2(0.13, -0.22),
+		Vector2(0.22, 0.44), Vector2(-0.22, 0.44)]),
+		PackedColorArray([Color(c.r, c.g, c.b, 0.45)]))
+	draw_rect(Rect2(-0.06, -0.22, 0.12, 0.66), Color(1.0, 1.0, 1.0, 0.85))
+	draw_line(Vector2(-0.30, 0.44), Vector2(0.30, 0.44), c, 0.06)
+
+
 func _icon_shield(c: Color) -> void:
 	var pts := PackedVector2Array([
 		Vector2(0.0, -0.42), Vector2(0.34, -0.28), Vector2(0.30, 0.14),
@@ -410,6 +438,35 @@ func _icon_mine(c: Color) -> void:
 	draw_arc(Vector2.ZERO, 0.25, 0.0, TAU, 24, c, 0.06, true)
 	# the blinking beacon it drops with (§3.3 — visible on purpose)
 	draw_circle(Vector2.ZERO, 0.11, Color(1.0, 0.25, 0.25, 0.55 + 0.45 * sin(_t * 6.0)))
+
+
+func _icon_gravity(c: Color) -> void:
+	# a black hole: dark core, bright accretion arcs spiralling in, infalling dots
+	draw_circle(Vector2.ZERO, 0.15, Color(0.05, 0.05, 0.09))
+	draw_arc(Vector2.ZERO, 0.15, 0.0, TAU, 20, c, 0.05, true)
+	draw_arc(Vector2.ZERO, 0.27, 0.4, 0.4 + PI * 1.3, 20, Color(c.r, c.g, c.b, 0.8), 0.055, true)
+	draw_arc(Vector2.ZERO, 0.40, 2.6, 2.6 + PI * 1.2, 24, Color(c.r, c.g, c.b, 0.5), 0.05, true)
+	for a in [0.9, 2.8, 4.4]:
+		draw_circle(Vector2.RIGHT.rotated(a) * 0.36, 0.045, Color(c.r, c.g, c.b, 0.85))
+
+
+func _icon_plasma(c: Color) -> void:
+	# the crop duster: a small saucer leaving a puff cloud behind it
+	_saucer(Vector2(0.26, -0.20), 0.52, c)
+	var i := 0
+	for p in [Vector2(0.04, 0.10), Vector2(-0.14, 0.20), Vector2(-0.32, 0.28)]:
+		draw_circle(p, 0.16 - 0.02 * i, Color(c.r, c.g, c.b, 0.75 - 0.22 * i))
+		i += 1
+
+
+func _icon_emp(c: Color) -> void:
+	# a pulse ring with a lightning bolt through the middle
+	draw_arc(Vector2.ZERO, 0.30, 0.0, TAU, 28, Color(c.r, c.g, c.b, 0.9), 0.055, true)
+	draw_arc(Vector2.ZERO, 0.44, 0.0, TAU, 32, Color(c.r, c.g, c.b, 0.4), 0.05, true)
+	draw_polygon(PackedVector2Array([
+		Vector2(0.08, -0.34), Vector2(-0.12, 0.04), Vector2(-0.01, 0.04),
+		Vector2(-0.08, 0.34), Vector2(0.13, -0.06), Vector2(0.01, -0.06)]),
+		PackedColorArray([Color(1.0, 1.0, 0.85)]))
 
 
 func _icon_cloak(c: Color) -> void:

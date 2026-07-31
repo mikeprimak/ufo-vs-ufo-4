@@ -16,21 +16,23 @@ var defensive_id := ""       # "" = empty; "shield"
 ## under, item_slots.gd): a full slot rejects the grant. Rivals get no exception,
 ## so "spend it or you can't restock" is a pressure they feel too.
 func grant_offensive(id: String, ammo: int) -> bool:
-	if offensive_id != "":
-		return false
+	if offensive_id != "" and not Tuning.dev_infinite_items:
+		return false  # sandbox mirror of the player's slots: grants replace
 	offensive_id = id
 	offensive_ammo = ammo
 	return true
 
 
 func grant_defensive(id: String) -> bool:
-	if defensive_id != "":
+	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
 	return true
 
 
 func slot_free(kind: String) -> bool:
+	if Tuning.dev_infinite_items:
+		return true
 	match kind:
 		"offensive":
 			return offensive_id == ""
@@ -50,17 +52,20 @@ func has_offensive() -> bool:
 ## Pay one shot. At zero the slot EMPTIES — no fallback, same as the player.
 ## Same cloak fire-reveal chokepoint as the player's slots (4.4).
 func consume_offensive() -> void:
-	offensive_ammo -= 1
-	if offensive_ammo <= 0:
-		offensive_id = ""
-		offensive_ammo = 0
+	if not Tuning.dev_infinite_items:
+		offensive_ammo -= 1
+		if offensive_ammo <= 0:
+			offensive_id = ""
+			offensive_ammo = 0
 	var cloak := get_node_or_null("../CloakItem")
 	if cloak:
 		cloak.notify_fire()
 
 
 ## Deploy consumes the slot (WEAPONS_SPEC §3.1) — returns what was held.
+## Sandbox: the slot stays loaded, same as the player's.
 func take_defensive() -> String:
 	var d := defensive_id
-	defensive_id = ""
+	if not Tuning.dev_infinite_items:
+		defensive_id = ""
 	return d

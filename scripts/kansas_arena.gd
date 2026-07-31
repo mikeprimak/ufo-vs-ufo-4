@@ -72,19 +72,21 @@ const OPENINGS := [0.0, 90.0, 180.0, 270.0]
 ##   elevators — the long elevator row east: the sniper's home
 ##   fields    — open crop country south: pursuit gear, boost, mines
 ##   yard      — the equipment yard west: mixed, everything
+## 2026-07-31: scatter (close cover) + mothership (open ground) join the
+## military pools; gravity well / plasma trail / EMP join the civilian ones.
 const DISTRICT_MIL := {
-	"center": ["sniper", "missile", "drone_swarm", "radial"],
-	"barnyard": ["radial", "drone_swarm", "machine_gun"],
-	"elevators": ["sniper", "missile", "machine_gun"],
-	"fields": ["machine_gun", "missile", "radial", "drone_swarm"],
-	"yard": ["machine_gun", "missile", "radial", "drone_swarm", "sniper"],
+	"center": ["sniper", "missile", "drone_swarm", "radial", "mothership"],
+	"barnyard": ["radial", "drone_swarm", "machine_gun", "scatter"],
+	"elevators": ["sniper", "missile", "machine_gun", "scatter"],
+	"fields": ["machine_gun", "missile", "radial", "drone_swarm", "mothership"],
+	"yard": ["machine_gun", "missile", "radial", "drone_swarm", "sniper", "scatter"],
 }
 const DISTRICT_CIV := {
-	"center": ["shield", "boost", "cloak", "decoy"],
-	"barnyard": ["cloak", "mine", "decoy", "shield"],
-	"elevators": ["shield", "decoy", "boost"],
-	"fields": ["boost", "mine", "decoy"],
-	"yard": ["shield", "boost", "mine", "cloak", "decoy"],
+	"center": ["shield", "boost", "cloak", "decoy", "emp"],
+	"barnyard": ["cloak", "mine", "decoy", "shield", "plasma_trail"],
+	"elevators": ["shield", "decoy", "boost", "gravity_well"],
+	"fields": ["boost", "mine", "decoy", "plasma_trail"],
+	"yard": ["shield", "boost", "mine", "cloak", "decoy", "gravity_well", "emp"],
 }
 
 # ---- BLUE WORLD palette (spec §2): ONE hue, distinguished only by VALUE and
@@ -106,6 +108,14 @@ var _rng := RandomNumberGenerator.new()
 # Every obstacle registers its XZ footprint here as it is built, so pickups and
 # respawn points can be rejected off solid geometry without a hand-kept table.
 var _foot: Array[Dictionary] = []       # {c: Vector2 centre, e: Vector2 half-extents, yaw}
+
+# Repeated decor accumulates here and is flushed into ONE MultiMeshInstance3D
+# per (mesh, material) group at the end of the build (2026-07-31 potato
+# doctrine): ~300 fence sections + hay bales + the whole outskirts horizon were
+# each a separate node, i.e. a separate draw call, and draw calls are exactly
+# what integrated graphics can't afford. Same meshes, same materials, same
+# transforms — identical pixels, a handful of draws instead of hundreds.
+var _batches := {}                      # key -> {mesh, mat, xf: Array[Transform3D]}
 
 # Diegetic regen entries (spec §5.3), by what walks or drives out of them.
 var _doors: Array[Vector2] = []         # farmhouse/barn doorways — farmers walk out
@@ -137,6 +147,7 @@ func _enter_tree() -> void:
 	_build_center()
 	_build_ring()
 	_build_outskirts()
+	_flush_batches()
 	_populate_abductables()
 	_place_respawn_points()
 	# NO outlines (§3.2 — scenery never outlines), and since 2026-07-28 no banding
@@ -466,9 +477,11 @@ func _farmstead(at: Vector2, facing: float) -> void:
 	for i in 3:
 		_hay_bale(at + t * (10.0 * float(i) - 10.0) + t.rotated(PI * 0.5) * 15.0, yaw)
 	_model_decor("res://assets/models/farm/Well.obj", Vector3.ONE * 3.0,
-			at + t * 12.0 + t.rotated(PI * 0.5) * 20.0, yaw, true)
+			at + t * 12.0 + t.rotated(PI * 0.5) * 20.0, yaw, true,
+			Tuning.decor_cull_distance)
 	_model_decor("res://assets/models/farm/ChickenCoop.obj", Vector3.ONE * 2.6,
-			at - t * 12.0 + t.rotated(PI * 0.5) * 18.0, yaw, true)
+			at - t * 12.0 + t.rotated(PI * 0.5) * 18.0, yaw, true,
+			Tuning.decor_cull_distance)
 	_pastures.append(at - t.rotated(PI * 0.5) * 22.0)
 
 
@@ -540,23 +553,29 @@ func _windmill(at: Vector2) -> void:
 ## silhouettes so the world doesn't stop at the play area. Decor only, and well
 ## outside the bounds circle, so it costs nothing but the draw.
 func _build_outskirts() -> void:
+	# three shared meshes, three batched draws — the horizon used to be ~35 nodes
+	var tall_m := BoxMesh.new()
+	tall_m.size = Vector3(22.0, 26.0, 15.0)
+	var short_m := BoxMesh.new()
+	short_m.size = Vector3(22.0, 13.0, 15.0)
+	var silo_m := CylinderMesh.new()
+	silo_m.top_radius = 3.6
+	silo_m.bottom_radius = 3.6
+	silo_m.height = 32.0
+	silo_m.radial_segments = 8
 	for i in 26:
 		var a := TAU * float(i) / 26.0 + 0.2
 		var r := 262.0 + fmod(float(i) * 37.0, 44.0)
 		var p := Vector2(sin(a) * r, -cos(a) * r)
 		var y := ground_height(p.x, p.y)
 		var tall := i % 3 == 0
-		var m := BoxMesh.new()
-		m.size = Vector3(22.0, 26.0 if tall else 13.0, 15.0)
-		_decor(m, Transform3D(Basis(Vector3.UP, -a),
-				Vector3(p.x, y + m.size.y * 0.5, p.y)), _mat_dark)
+		var m := tall_m if tall else short_m
+		_batch("outskirt_tall" if tall else "outskirt_short", m, _mat_dark,
+				Transform3D(Basis(Vector3.UP, -a),
+				Vector3(p.x, y + m.size.y * 0.5, p.y)))
 		if tall:
-			var silo := CylinderMesh.new()
-			silo.top_radius = 3.6
-			silo.bottom_radius = 3.6
-			silo.height = 32.0
-			silo.radial_segments = 8
-			_decor(silo, Transform3D(Basis(), Vector3(p.x + 16.0, y + 16.0, p.y)), _mat_dark)
+			_batch("outskirt_silo", silo_m, _mat_dark,
+					Transform3D(Basis(), Vector3(p.x + 16.0, y + 16.0, p.y)))
 
 
 # ------------------------------------------------------------- dressing ----
@@ -566,16 +585,27 @@ func _build_outskirts() -> void:
 ## saucers off the ground. Its whole job is to draw the eye down the lanes.
 ## 6.2: built from the Quaternius Fence section, ~6u per segment, ground-snapped
 ## per segment so a line over a rise doesn't float. `_posts` kept for callers.
+## BATCHED since 2026-07-31 (potato doctrine): ~300 sections were ~300 nodes —
+## the arena's single biggest draw-call bill. The fit math is ModelLib.fitted's,
+## baked into each instance transform instead of a wrapper node.
 func _fence_line(from: Vector2, to: Vector2, _posts: int) -> void:
+	var mesh := ModelLib.mesh("res://assets/models/farm/Fence.obj")
+	var aabb := mesh.get_aabb()
 	var dist := from.distance_to(to)
 	var segs := maxi(int(dist / 6.0), 1)
 	var yaw := atan2(-(to - from).y, (to - from).x)
+	var size := Vector3(dist / float(segs) + 0.05, 2.2, 0.4)
+	var s := Vector3(size.x / maxf(aabb.size.x, 0.001),
+			size.y / maxf(aabb.size.y, 0.001),
+			size.z / maxf(aabb.size.z, 0.001))
+	var c := aabb.get_center()
+	var fit := Transform3D(Basis.from_scale(s),
+			Vector3(-c.x * s.x, -aabb.position.y * s.y, -c.z * s.z))
 	for i in segs:
 		var p := from.lerp(to, (float(i) + 0.5) / float(segs))
-		var w := _model_decor("res://assets/models/farm/Fence.obj",
-				Vector3(dist / float(segs) + 0.05, 2.2, 0.4), p, yaw)
-		for mi in w.get_children():
-			(mi as MeshInstance3D).material_override = _mat_fence
+		var world := Transform3D(Basis(Vector3.UP, yaw),
+				Vector3(p.x, ground_height(p.x, p.y), p.y))
+		_batch("fence", mesh, _mat_fence, world * fit)
 
 
 func _fence_arc(radius: float, from_angle: float, span: float, posts: int) -> void:
@@ -586,14 +616,19 @@ func _fence_arc(radius: float, from_angle: float, span: float, posts: int) -> vo
 				Vector2(cos(a1), sin(a1)) * radius, 2)
 
 
+var _hay_mesh: CylinderMesh = null   # shared across every bale — batched
+
+
 func _hay_bale(at: Vector2, yaw: float) -> void:
-	var m := CylinderMesh.new()
-	m.top_radius = 1.5
-	m.bottom_radius = 1.5
-	m.height = 2.6
-	m.radial_segments = 8
-	_decor(m, Transform3D(Basis(Vector3.FORWARD, PI * 0.5).rotated(Vector3.UP, yaw),
-			Vector3(at.x, ground_height(at.x, at.y) + 1.5, at.y)), _mat_road)
+	if _hay_mesh == null:
+		_hay_mesh = CylinderMesh.new()
+		_hay_mesh.top_radius = 1.5
+		_hay_mesh.bottom_radius = 1.5
+		_hay_mesh.height = 2.6
+		_hay_mesh.radial_segments = 8
+	_batch("hay", _hay_mesh, _mat_road,
+			Transform3D(Basis(Vector3.FORWARD, PI * 0.5).rotated(Vector3.UP, yaw),
+			Vector3(at.x, ground_height(at.x, at.y) + 1.5, at.y)))
 
 
 func _in_opening(angle: float) -> bool:
@@ -867,17 +902,57 @@ func _decor(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	add_child(mi)
 
 
+## Queue one instance of a repeated (mesh, material) decor group; _flush_batches
+## turns each group into a single MultiMeshInstance3D at the end of the build.
+## Identical pixels to the per-node version — the instances carry the same
+## transforms — but the whole group costs one draw call instead of one per node.
+## The trade is per-instance frustum culling (a MultiMesh's AABB spans all of
+## it), which for a few thousand low-poly verts is nothing next to the draws.
+func _batch(key: String, mesh: Mesh, mat: Material, xform: Transform3D) -> void:
+	if not _batches.has(key):
+		_batches[key] = {mesh = mesh, mat = mat, xf = []}
+	_batches[key].xf.append(xform)
+
+
+func _flush_batches() -> void:
+	var groups := 0
+	var instances := 0
+	for key in _batches:
+		var b: Dictionary = _batches[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = b.mesh
+		mm.instance_count = b.xf.size()
+		for i in b.xf.size():
+			mm.set_instance_transform(i, b.xf[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Batch_" + key
+		mmi.multimesh = mm
+		mmi.material_override = b.mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+		groups += 1
+		instances += b.xf.size()
+	_batches.clear()
+	print("[kansas] decor batched: %d instances in %d draws" % [instances, groups])
+
+
 ## 6.2 (2026-07-31): an imported model as decor, DRESSED ONTO THE LADDER —
 ## each surface's source-MTL luminance picks one of the arena's blue values,
 ## so a many-coloured Quaternius barn arrives already speaking §2's one-hue
 ## value language. Colliders are NEVER these models: the probe-verified
 ## obstacle masses stay primitive underneath, and every model shell is built
 ## a shade larger so coincident faces can't z-fight.
+## `cull` > 0 sets a visibility range: the model stops rendering past that
+## distance (potato doctrine). Only for SMALL charm — a 3u well is sub-pixel at
+## 240u, so the cutoff is unseeable; landmarks and cover must never use it.
 func _model_decor(path: String, size: Vector3, at: Vector2, yaw: float,
-		uniform := false) -> Node3D:
+		uniform := false, cull := 0.0) -> Node3D:
 	var wrapper := ModelLib.fitted(path, size, uniform)
 	for mi in wrapper.get_children():
 		_ladder_dress(mi as MeshInstance3D)
+		if cull > 0.0:
+			(mi as MeshInstance3D).visibility_range_end = cull
 	wrapper.position = Vector3(at.x, ground_height(at.x, at.y), at.y)
 	wrapper.rotation.y = yaw
 	add_child(wrapper)

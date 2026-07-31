@@ -55,19 +55,21 @@ const LANE_HALF := 9.0            # the killbox lane through the lattice, |x| < 
 #   lattice = mesa maze (close/area gear, NO sniper: useless at 20u sightlines)
 #   spiral  = dry wash  (chase gear: pursuit weapons, boost, mines)
 #   works   = facility  (mixed, everything)
+## 2026-07-31: scatter (close cover) + mothership (open ground) join the
+## military pools; gravity well / plasma trail / EMP join the civilian ones.
 const DISTRICT_MIL := {
-	"pit": ["missile", "sniper", "drone_swarm", "radial"],
-	"gallery": ["sniper", "missile", "machine_gun"],
-	"lattice": ["radial", "drone_swarm", "machine_gun"],
-	"spiral": ["machine_gun", "missile", "radial", "drone_swarm"],
-	"works": ["machine_gun", "missile", "radial", "drone_swarm", "sniper"],
+	"pit": ["missile", "sniper", "drone_swarm", "radial", "mothership"],
+	"gallery": ["sniper", "missile", "machine_gun", "mothership"],
+	"lattice": ["radial", "drone_swarm", "machine_gun", "scatter"],
+	"spiral": ["machine_gun", "missile", "radial", "drone_swarm", "scatter"],
+	"works": ["machine_gun", "missile", "radial", "drone_swarm", "sniper", "scatter"],
 }
 const DISTRICT_CIV := {
-	"pit": ["shield", "cloak", "decoy", "boost"],
-	"gallery": ["shield", "decoy", "boost"],
-	"lattice": ["cloak", "mine", "decoy", "shield"],
-	"spiral": ["boost", "mine", "decoy"],
-	"works": ["shield", "boost", "mine", "cloak", "decoy"],
+	"pit": ["shield", "cloak", "decoy", "boost", "emp"],
+	"gallery": ["shield", "decoy", "boost", "gravity_well"],
+	"lattice": ["cloak", "mine", "decoy", "shield", "plasma_trail"],
+	"spiral": ["boost", "mine", "decoy", "plasma_trail"],
+	"works": ["shield", "boost", "mine", "cloak", "decoy", "gravity_well", "emp"],
 }
 
 var _rng := RandomNumberGenerator.new()

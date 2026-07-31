@@ -55,9 +55,13 @@ func _process(delta: float) -> void:
 			_was[i] = false
 			_cd[i] = slots[i].interval * randf_range(
 					1.0 - Tuning.regen_jitter, 1.0 + Tuning.regen_jitter)
+			if Tuning.dev_infinite_items:
+				_cd[i] = 1.0  # sandbox: pickups are effectively infinite —
+				              # the replacement appears AT the spot a beat later
 		_cd[i] -= delta
 		if _cd[i] <= 0.0:
-			_live[i] = _spawn(slots[i], true)
+			# sandbox waives the walk-in diegesis; the live game never pops (§10)
+			_live[i] = _spawn(slots[i], not Tuning.dev_infinite_items)
 			_was[i] = true
 
 
