@@ -14,12 +14,29 @@ extends Node
 ## recycles the oldest. Code-built, pooled, no lights (PERFORMANCE.md).
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+## 2026-07-31 PUNCH-UP (user: "while staying low spec, punch up the visuals and
+## sound of the timed mine a bit; also make its explosion radius twice as big;
+## also, further from it should hurt less"). Three separate things, and only the
+## first costs anything on screen:
+##   · the DETONATION grew a FIREBALL — one unshaded additive sphere that snaps
+##     out ahead of the ring and dies in a fifth of a second. A ring alone drew
+##     the blast's edge and left its middle empty, which is why a 40-unit
+##     explosion was reading smaller than it hits;
+##   · the FUSE now TICKS. The pulse was already the countdown; giving it a
+##     sound means you can read the clock on a bomb you can't see, which is what
+##     makes running from one a decision;
+##   · the BANG is layered — a boom pitched an octave down for the weight, a
+##     blast on top for the crack. Same two-WAV grammar as the 6.4 event SFX.
+## Cost: one extra mesh and one extra one-shot voice, both only while a bomb is
+## actually going off.
 const CORE_RADIUS := 0.5      # the glowing ball at rest
 const HALO_SCALE := 2.1       # additive halo, as a multiple of the core
-const PULSE_GROW := 0.45      # fraction the ball swells at the top of a pulse
+const PULSE_GROW := 0.6       # fraction the ball swells at the top of a pulse (was 0.45 — punch-up)
 const PULSE_HZ_START := 1.5   # pulse rate as the fuse starts...
 const PULSE_HZ_END := 7.0     # ...ramping to this just before it blows
-const RING_TIME := 0.45       # s the blast ring lives — the visible radius
+const RING_TIME := 0.6        # s the blast ring lives — the visible radius (was 0.45: a 2x-wider ring needs longer to read)
+const FIRE_TIME := 0.22       # s the fireball lives — always shorter than the ring, so the ring outruns it
+const FIRE_FRAC := 0.55       # fireball radius as a fraction of mine_radius — the killing middle, not the whole reach
 
 var _mines: Array[Node3D] = []          # visual roots, pooled
 var _fuse: Array[float] = []            # per-mine fuse countdown; INF = inactive
@@ -34,6 +51,10 @@ var _halo_mat: StandardMaterial3D
 var _ring: MeshInstance3D               # the detonation's visible blast radius
 var _ring_mat: StandardMaterial3D
 var _ring_t := 0.0
+var _fire: MeshInstance3D               # the fireball inside the ring
+var _fire_mat: StandardMaterial3D
+var _fire_t := 0.0
+var _tick: Array[int] = []              # per-mine pulse count last seen — the fuse tick fires on the change
 var _color := Color(1.0, 0.15, 0.1)     # owner identity, resolved on first deploy
 var _tinted := false
 
@@ -82,6 +103,7 @@ func _ready() -> void:
 		_halos.append(halo)
 		_fuse.append(INF)
 		_phase.append(0.0)
+		_tick.append(0)
 
 	# the visible blast radius: one flat torus that snaps out to mine_radius and
 	# fades — the radial blast's wave language, sized to the damage it's showing.
@@ -106,8 +128,30 @@ func _ready() -> void:
 	_ring.visible = false
 	add_child(_ring)
 
+	# THE FIREBALL: one additive sphere that snaps out and dies inside a fifth of
+	# a second, so the middle of the blast is bright rather than empty. Front-face
+	# rendering is fine — it is gone before you can look at it.
+	_fire_mat = StandardMaterial3D.new()
+	_fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_fire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fire_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_fire_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_fire_mat.albedo_color = Color(1.0, 0.8, 0.5, 0.0)
+	var fire_mesh := SphereMesh.new()
+	fire_mesh.radius = 1.0
+	fire_mesh.height = 2.0
+	fire_mesh.radial_segments = 12
+	fire_mesh.rings = 6
+	fire_mesh.material = _fire_mat
+	_fire = MeshInstance3D.new()
+	_fire.mesh = fire_mesh
+	_fire.top_level = true
+	_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire.visible = false
+	add_child(_fire)
+
 	var burst_mesh := BoxMesh.new()
-	burst_mesh.size = Vector3(0.3, 0.3, 0.3)
+	burst_mesh.size = Vector3(0.45, 0.45, 0.45)
 	_burst_mat = StandardMaterial3D.new()
 	_burst_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_burst_mat.albedo_color = Color(1.0, 0.55, 0.2)
@@ -116,12 +160,14 @@ func _ready() -> void:
 	_burst.emitting = false
 	_burst.one_shot = true
 	_burst.explosiveness = 1.0
-	_burst.amount = 32
-	_burst.lifetime = 0.5
+	# the debris scales with the reach: twice the radius wants chunks that
+	# actually travel it, and a little gravity so they ARC instead of drifting
+	_burst.amount = 56
+	_burst.lifetime = 0.8
 	_burst.spread = 180.0
-	_burst.initial_velocity_min = 12.0
-	_burst.initial_velocity_max = 30.0
-	_burst.gravity = Vector3.ZERO
+	_burst.initial_velocity_min = 20.0
+	_burst.initial_velocity_max = 55.0
+	_burst.gravity = Vector3(0.0, -14.0, 0.0)
 	_burst.mesh = burst_mesh
 	_burst.top_level = true
 	add_child(_burst)
@@ -138,12 +184,17 @@ func activate() -> void:
 		_halo_mat.albedo_color = Color(_color.r, _color.g, _color.b, 0.4)
 		_ring_mat.albedo_color = Color(_color.r, _color.g, _color.b, 0.0)
 		_burst_mat.albedo_color = _color.lerp(Color(1, 1, 1), 0.4)
+		# the fireball wears the colour too — everything a saucer emits does
+		# (2026-07-27). Whiter than the rest of the bomb because it IS the hottest
+		# part, but not pure white: at a glance you still know whose it was.
+		_fire_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)
 	var i := _next
 	_next = (_next + 1) % _mines.size()
 	_mines[i].global_position = body.global_position
 	_mines[i].visible = true
 	_fuse[i] = Tuning.mine_fuse_s
 	_phase[i] = 0.0
+	_tick[i] = 0
 	Sfx.play("mine_drop", _mines[i].global_position)
 
 
@@ -160,6 +211,16 @@ func _process(delta: float) -> void:
 		var swell := 1.0 + PULSE_GROW * throb * (0.6 + 0.8 * burn)
 		_cores[i].scale = Vector3.ONE * swell
 		_halos[i].scale = Vector3.ONE * (swell * (1.0 + 0.25 * throb))
+		# THE FUSE TICKS. One click per pulse, so the accelerating rhythm is
+		# audible as well as visible — a bomb behind a barn still tells you how
+		# long you have. It is the deploy click pitched up and way down in level:
+		# a smaller relative of a sound you already know, which is the cheapest
+		# way to say "same object, later state".
+		var pulses := int(_phase[i])
+		if pulses != _tick[i]:
+			_tick[i] = pulses
+			Sfx.play("mine_drop", _mines[i].global_position,
+					1.7 + 0.5 * burn, 0.18 + 0.32 * burn)
 	if _ring_t > 0.0:
 		_ring_t = maxf(_ring_t - delta, 0.0)
 		var x := 1.0 - _ring_t / RING_TIME
@@ -168,6 +229,15 @@ func _process(delta: float) -> void:
 		_ring.scale = Vector3(r, 2.5, r)
 		_ring_mat.albedo_color.a = 0.5 * (_ring_t / RING_TIME)
 		_ring.visible = _ring_t > 0.0
+	if _fire_t > 0.0:
+		_fire_t = maxf(_fire_t - delta, 0.0)
+		var f := 1.0 - _fire_t / FIRE_TIME
+		# out FAST and gone: the ring overtakes it, which is what sells the ring
+		# as the shockwave rather than as a decal
+		var fr: float = Tuning.mine_radius * FIRE_FRAC * (1.0 - (1.0 - f) * (1.0 - f))
+		_fire.scale = Vector3.ONE * maxf(fr, 0.5)
+		_fire_mat.albedo_color.a = 0.85 * (_fire_t / FIRE_TIME)
+		_fire.visible = _fire_t > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -187,7 +257,13 @@ func _detonate(i: int) -> void:
 	_burst.restart()
 	_ring.global_position = at
 	_ring_t = RING_TIME
-	Sfx.play("boom", at, 1.1, 0.85)
+	_fire.global_position = at
+	_fire_t = FIRE_TIME
+	# LAYERED, not louder: a boom pitched an octave down carries the weight of a
+	# 40-unit blast, and the blast crack on top is the transient that makes it
+	# read as an explosion rather than as a thud.
+	Sfx.play("boom", at, 0.62, 1.3)
+	Sfx.play("blast", at, 1.2, 0.85)
 	for c in GameState.combatants():
 		var e := c as Node3D
 		# no owner exemption in the blast — your own bomb hurts you (2026-07-27
@@ -202,9 +278,17 @@ func _detonate(i: int) -> void:
 			continue
 		out.y = 0.0
 		out = out.normalized() if out.length() > 0.01 else Vector3.FORWARD
+		# DISTANCE FALLOFF (2026-07-31 user: "further from it should hurt less").
+		# It matters far more now the radius is twice what it was: a flat 40 across
+		# 40 units meant a bomb dropped anywhere near a fight killed everyone in it
+		# equally, so there was no reward for reading the blast and backing off.
+		# Linear from full at the centre down to mine_falloff_min at the rim —
+		# linear on purpose, because the player has to be able to eyeball it.
+		var falloff: float = lerpf(1.0, Tuning.mine_falloff_min,
+				clampf(d / maxf(Tuning.mine_radius, 0.001), 0.0, 1.0))
 		# missile-class hit: a shield absorbs it and pops (3.3 rule)
 		if not (e.has_method("missile_blocked") and e.missile_blocked()) \
 				and e.has_method("take_hit"):
-			e.take_hit(Tuning.mine_damage, body)  # kill credit → the owner
+			e.take_hit(Tuning.mine_damage * falloff, body)  # kill credit → the owner
 		if e.has_method("apply_shove"):
-			e.apply_shove(out * Tuning.mine_knockback)
+			e.apply_shove(out * Tuning.mine_knockback * falloff)

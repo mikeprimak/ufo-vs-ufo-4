@@ -90,11 +90,21 @@ func _draw_machine_gun(c: Vector2) -> void:
 
 ## The pellet cone made visible: the ring's pixel radius is the scatter cone
 ## through the camera's CURRENT FOV (same derivation as the sniper scope), so
-## what the circle covers on screen is what the spray covers at range.
-## 2026-07-31 round 3: PLAIN — the pellet ticks are gone — and the ring is
-## drawn as segments so it can SKIP the player's own hull: a HUD circle is
-## always-on-top 2D, and the piece crossing your saucer read as a layer pasted
-## over the ship. Segments near the hull's screen position are simply dropped.
+## what the arcs enclose on screen is what the spray covers at range.
+##
+## 2026-07-31 round 4 (user spec: "not a full circle, just three parts of the
+## circle — top, bottom right, bottom left"): the ring is now THREE arcs on a
+## tripod, and the two gaps at the sides are the point — a full 48px circle at
+## the centre of the screen is a hoop you look THROUGH at the fight, and the
+## thing you most need to see (a saucer crossing your cone laterally) was the
+## thing the ring sat on top of. Three marks still state the cone's width
+## exactly; the eye closes the circle for free.
+## The round-3 hull skip survives inside them: a HUD circle is always-on-top 2D,
+## and the piece crossing your own saucer read as a layer pasted over the ship.
+const SCATTER_ARC_DEG := 46.0     # angular width of each of the three marks
+const SCATTER_ARCS := [-90.0, 30.0, 150.0]   # top · bottom-right · bottom-left (screen Y is down)
+
+
 func _draw_scatter(c: Vector2) -> void:
 	var r := 48.0
 	var cam: Camera3D = aim.camera
@@ -107,13 +117,18 @@ func _draw_scatter(c: Vector2) -> void:
 	if cam != null and _player != null \
 			and not cam.is_position_behind(_player.global_position):
 		hole = cam.unproject_position(_player.global_position)
-	var segs := 72
-	for k in segs:
-		var p1 := c + Vector2.RIGHT.rotated(TAU * k / segs) * r
-		var p2 := c + Vector2.RIGHT.rotated(TAU * (k + 1) / segs) * r
-		if hole.is_finite() and ((p1 + p2) * 0.5).distance_to(hole) < HULL_CLEAR_PX:
-			continue
-		draw_line(p1, p2, RETICLE_COLOR, 1.6, true)
+	var half := deg_to_rad(SCATTER_ARC_DEG) * 0.5
+	var segs := 10
+	for centre_deg in SCATTER_ARCS:
+		var mid := deg_to_rad(centre_deg)
+		for k in segs:
+			var a1 := mid - half + (2.0 * half) * float(k) / float(segs)
+			var a2 := mid - half + (2.0 * half) * float(k + 1) / float(segs)
+			var p1 := c + Vector2.RIGHT.rotated(a1) * r
+			var p2 := c + Vector2.RIGHT.rotated(a2) * r
+			if hole.is_finite() and ((p1 + p2) * 0.5).distance_to(hole) < HULL_CLEAR_PX:
+				continue
+			draw_line(p1, p2, RETICLE_COLOR, 1.8, true)
 	draw_circle(c, CENTER_DOT_RADIUS, RETICLE_COLOR)
 
 

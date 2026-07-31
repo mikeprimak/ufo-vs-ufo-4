@@ -47,6 +47,7 @@ const GRUMBLE_GAP_S := 1.4              # the hurt voice complains, it doesn't b
 const LEVELS := {
 	"beam_loop": 0.4, "voomp": 0.8, "swipe": 0.9,
 	"gun": 0.3, "sniper": 0.8, "torpedo": 0.55, "mine_drop": 0.5, "deflect": 0.5,
+	"scatter": 0.8,
 	"blast": 0.9, "boom": 1.0, "hit": 0.35,
 	"grumble": 0.6, "special": 0.5, "whoosh": 0.25,
 }
@@ -54,6 +55,7 @@ const FAMILY := {
 	"beam_loop": "beam", "voomp": "beam", "swipe": "beam",
 	"gun": "weapon", "sniper": "weapon", "torpedo": "weapon",
 	"mine_drop": "weapon", "deflect": "weapon", "whoosh": "weapon",
+	"scatter": "weapon",
 	"blast": "boom", "boom": "boom", "hit": "boom",
 	"grumble": "voice", "special": "voice",
 }
@@ -188,7 +190,7 @@ func _db(sound: String, gain: float) -> float:
 static func synth_names() -> Array:
 	return ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 			"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
-			"special", "whoosh"]
+			"special", "whoosh", "scatter"]
 
 
 static func synth(sound: String) -> PackedFloat32Array:
@@ -201,6 +203,7 @@ static func synth(sound: String) -> PackedFloat32Array:
 		"torpedo": return _torpedo()
 		"mine_drop": return _mine_drop()
 		"deflect": return _deflect()
+		"scatter": return _scatter()
 		"blast": return _blast()
 		"boom": return _boom()
 		"hit": return _hit()
@@ -472,6 +475,58 @@ static func _deflect() -> PackedFloat32Array:
 			v += rng.randf_range(-1.0, 1.0) * 0.4 * (1.0 - u / 0.05)
 		out[i] = v
 	return _norm(_sat(out, 1.4))
+
+
+## THE SCATTER BEAM — its OWN voice since 2026-07-31 round 4 (user: "I dont
+## like the sound. Try again with the sound effect"). It had none: the weapon
+## borrowed the radial blast pitched up plus one machine-gun round, so the thing
+## that throws twenty-five separate beams arrived as a single generic thump.
+##
+## The recipe is the weapon's own construction. Twenty micro-ZAPS, each a
+## falling sweep with its own pitch, length and level, scattered over the first
+## 70 ms so they fuse into ONE ragged rip rather than a clean bang — the same
+## trick the cone itself plays with geometry. Under them a short sub kick for
+## the shoulder, a hard crack on the very front for the barrel, and a filtered
+## noise wash falling away behind, which is the spray dispersing. Deliberately
+## NOT a boom: nothing else in the mix rips, and this weapon should be
+## identifiable from the next district without looking.
+static func _scatter() -> PackedFloat32Array:
+	var n := int(0.4 * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var ph := 0.0; var lp := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var v := 0.0
+		if u < 0.35:                                    # the shoulder kick
+			var uk := u / 0.35
+			var f := 130.0 * pow(45.0 / 130.0, uk)
+			ph = fmod(ph + TAU * f / MIX_RATE, TAU)
+			v += sin(ph) * pow(1.0 - uk, 2.0) * 1.1
+		var fc := 5200.0 * pow(420.0 / 5200.0, u)       # the spray dispersing
+		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
+		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
+		v += lp * exp(-4.5 * u) * 0.85
+		if i < int(0.0025 * MIX_RATE):                  # the crack off the barrel
+			v += rng.randf_range(-1.0, 1.0) * 1.5
+		out[i] = v
+	# THE TWENTY BOLTS — each its own start, pitch, length and level
+	for b in 20:
+		var at := int(rng.randf_range(0.0, 0.07) * MIX_RATE)
+		var m := int(rng.randf_range(0.035, 0.075) * MIX_RATE)
+		var f0 := rng.randf_range(1500.0, 2900.0)
+		var f1: float = f0 * rng.randf_range(0.22, 0.4)
+		var amp := rng.randf_range(0.35, 0.7)
+		var p := 0.0
+		for j in m:
+			if at + j >= n:
+				break
+			var uj := float(j) / float(m)
+			p = fmod(p + TAU * (f0 * pow(f1 / f0, uj)) / MIX_RATE, TAU)
+			out[at + j] += (sin(p) + 0.35 * sin(2.0 * p)) * amp * pow(1.0 - uj, 1.6)
+	return _norm(_decim(_sat(out, 2.1), 2))
 
 
 ## The radial blast: a full-band crack, a deep driven boom and an energy-wave

@@ -116,6 +116,11 @@ const BLUE_IDENTITY_COLORS: Array[Color] = [
 ## sitting on exactly the things you are there to harvest.
 const PICKUP_WARM := Color("ffe6bf")
 
+## The hull's base metal (2026-07-31). Neutral, slightly cool, mid-value: it has
+## to take a tint of ANY of the six identity hues without turning muddy, and it
+## has to stay lighter than the world so a saucer never sinks into it.
+const SAUCER_METAL := Color(0.60, 0.62, 0.67)
+
 ## ---- CACHES ----------------------------------------------------------------
 ## ⚑ KEYED ON THE SOURCE MATERIAL OBJECT, NEVER ON ITS RID (fixed 2026-07-29).
 ## These are statics on a script that outlives every scene change, and the old
@@ -179,6 +184,8 @@ static func color_for_combatant(body: Node) -> Color:
 ## OUTLINE half is unaffected: outlines are silhouette, not shading, and the blue
 ## spec §5 keeps them on saucers and abductables.
 static func toonify(root: Node, outline: bool) -> void:
+	if not Tuning.outline_enabled:
+		outline = false      # 2026-07-31: the black inverted-hull line is OFF everywhere
 	if palette == PALETTE_REAL:
 		return   # assets keep their shipped look — no banding, no outlines
 	if palette == PALETTE_BLUE:
@@ -204,6 +211,8 @@ static func toonify(root: Node, outline: bool) -> void:
 ## has, without touching how it is lit. Duplicated per source material and
 ## cached, because next_pass is a property of the material, not of the instance.
 static func _outline_only(root: Node) -> void:
+	if not Tuning.outline_enabled:
+		return   # don't duplicate a pile of materials just to hang null off them
 	for mi in _mesh_instances(root):
 		for i in maxi(mi.mesh.get_surface_count() if mi.mesh else 0, 0):
 			var src: Material = mi.get_surface_override_material(i)
@@ -350,36 +359,57 @@ static func _saucer_material(color: Color, kind: String) -> StandardMaterial3D:
 	var m := _lit_material()
 	match kind:
 		"glass":
-			m.albedo_color = Color(color.r, color.g, color.b, Tuning.blue_glass_alpha)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.roughness = 0.04
-			m.metallic = 0.25
+			# OPAQUE TINTED GLASS since 2026-07-31 (user: "make the dome not
+			# see-through — it should be opaque, but with the look of tinted
+			# coloured glass"). See-through was doing real damage: you read the
+			# hull's silhouette THROUGH the canopy, so the craft's most readable
+			# landmark was the one part with no shape of its own. Tinted glass is
+			# a value+finish job, not a transparency job — a DEEP version of the
+			# identity hue, near-mirror roughness and a hot rim, so the moon and
+			# the sky are what you see in it instead of the disc behind it.
+			m.albedo_color = color.lerp(Color(0, 0, 0), Tuning.saucer_glass_tint)
+			m.roughness = 0.05
+			m.metallic = 0.55             # glass with a coating — it REFLECTS, it doesn't transmit
 			m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 			m.rim_enabled = true          # the lit edge is most of what says "glass"
-			m.rim = 0.85
-			m.rim_tint = 0.35
+			m.rim = 0.9
+			m.rim_tint = 0.25
 			m.emission_enabled = true
 			m.emission = color
-			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.7
-			# NO outline pass on the glass: the inverted hull is an opaque shell
-			# drawn front-culled, and behind alpha it reads as a dark smear around
-			# the dome rather than as a line. The disc under it still outlines, so
-			# the craft's silhouette is unaffected.
+			# the darkest of the three: a tinted canopy that glows as hot as a lamp
+			# is a lamp. It carries just enough hue to stay named at range.
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.30
 		"light":
-			m.albedo_color = color.lerp(Color(1, 1, 1), 0.6)
+			# the white-wash was 0.6 and had to come down on 2026-07-31: with the
+			# body now mostly METAL, the lamps and the new rim strip are carrying
+			# most of the identity read, and a lamp lerped 60% to white is a white
+			# lamp. Emission (×3) still makes them the hottest thing on the craft —
+			# they just stay the right colour while doing it.
+			m.albedo_color = color.lerp(Color(1, 1, 1), 0.25)
 			m.emission_enabled = true
 			m.emission = color
 			m.emission_energy_multiplier = Tuning.blue_saucer_emission \
 					* Tuning.blue_light_emission_mult
 			m.next_pass = _shared_outline()
 		_:
-			m.albedo_color = color
+			# METAL FIRST, IDENTITY SECOND (2026-07-31 user: "make the body of the
+			# ufo more metallic in colour — mostly metal colour with some of the
+			# player's theme colour as a tint"). The hull was painted the identity
+			# hue outright, which made a saucer a coloured shape rather than a
+			# machine. It is brushed metal now, pulled `saucer_body_tint` of the
+			# way toward the owner's colour — and identity does NOT suffer for it,
+			# because the dome, the rim strip, the landing lights and everything
+			# the craft FIRES are still full-strength hue. The body says "machine";
+			# the lights say "whose".
+			m.albedo_color = SAUCER_METAL.lerp(color, Tuning.saucer_body_tint)
 			m.metallic = Tuning.blue_saucer_metallic
 			m.roughness = Tuning.blue_saucer_roughness
 			m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 			m.emission_enabled = true
 			m.emission = color
-			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.55
+			# emission stays on (it is what survives at range) but is pulled well
+			# down: a self-lit hull washes out the very shading that reads as metal
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.25
 			m.next_pass = _shared_outline()
 	_saucer_mats[key] = m
 	return m
@@ -488,7 +518,15 @@ static func _linear(c: Color) -> Vector3:
 	return Vector3(l.r, l.g, l.b)
 
 
+## The inverted-hull black line. RETURNS NULL SINCE 2026-07-31 (user: "remove the
+## solid black outline effect I have on my UFOs and other objects in the env — we
+## added that to add visual pop, but I want to revert to simple low poly 3D").
+## Left as one gate rather than deleted at ~8 call sites: `next_pass = null` is
+## exactly "no outline", the whole effect goes off with one dial, and the potato
+## doctrine gets the win for free (every outlined mesh was drawn TWICE).
 static func _shared_outline() -> ShaderMaterial:
+	if not Tuning.outline_enabled:
+		return null
 	if _outline_mat == null:
 		_outline_mat = ShaderMaterial.new()
 		_outline_mat.shader = OUTLINE_SHADER

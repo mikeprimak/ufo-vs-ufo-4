@@ -19,12 +19,19 @@ func _ready() -> void:
 	_decoy.setup(body)
 
 
-## Deploy (from the defensive slot): the copy peels away BEHIND you — spawning
-## it at your exact position parked a solid body inside your collider, and the
-## contact resolution read as a ram (2026-07-31 user report: "when I launch a
-## decoy, my ship tilts / wobbles"). 6u clears the widest hull pairing.
+## Deploy (from the defensive slot): the copy DROPS OUT FROM UNDER YOU and then
+## runs off to one side (2026-07-31 round 5 user spec — supersedes round 4's
+## appears-beside-you, which superseded round 3's behind-you). Behind was off
+## screen entirely; beside was visible but it was a SPAWN — two saucers that were
+## never one. Underneath is a launch: the copy is inside your hull, sinks out of
+## it, and only then separates, so for half a second there is genuinely one
+## saucer where there are two. decoy.gd owns the emerge; this just picks the side.
+## The side is rolled per deploy — a decoy that always came out the left would
+## just be read as an item tell.
 func activate() -> void:
-	var back := body.global_transform.basis.z
-	back.y = 0.0
-	back = back.normalized() if back.length() > 0.01 else Vector3.BACK
-	_decoy.activate(body.global_position + back * 6.0)
+	var side := body.global_transform.basis.x
+	side.y = 0.0
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	if randf() < 0.5:
+		side = -side
+	_decoy.activate(body.global_position, side)

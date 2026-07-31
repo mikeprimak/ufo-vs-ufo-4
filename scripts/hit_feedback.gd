@@ -19,8 +19,33 @@ extends Node
 ## the game passes through (Health.take_hit) — so no weapon needs to know FX
 ## exist, including ones added later.
 
+## ⚑ IT IS A SPIKE BURST, NOT A SHELL (2026-07-31 user ruling: "the shield item
+## that protects me and the effect when an enemy UFO is hit by my fire are too
+## similar — they both look like a shield. I'm thinking make the weapon impact
+## less of an oval and more spiky and irregular"). Exactly right, and the fix
+## belongs on this side rather than the shield's: a smooth ellipsoid wrapped
+## around a hull is the SHIELD's sentence — closed, even, continuous, and it
+## means "nothing gets through". Reusing that shape for damage said the opposite
+## of what happened. So the flash is now a ragged star of shards blown outward
+## from the hit — open, uneven, radiating. Same one extra draw call, same one
+## material, same colour rule (the ATTACKER's identity hue): only the silhouette
+## changed, and the silhouette was the whole confusion.
+##
+## The shards are built ONCE into a single ArrayMesh (one draw call, ~14 spikes)
+## with random directions and lengths, so the burst is irregular by construction.
+## Each hit also spins the whole node to a fresh random orientation, so the same
+## mesh never plays the same way twice — irregular in time as well as in shape,
+## for the price of setting a rotation.
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
-const BASE_RADIUS := 1.75   # hull radius the shell is drawn at profile size 1.0
+const BASE_RADIUS := 1.75   # hull radius the burst is drawn at profile size 1.0
+const SPIKES := 14
+const SPIKE_MIN := 0.62     # shard length, as a fraction of BASE_RADIUS...
+const SPIKE_MAX := 1.25     # ...and the long ones, which is where "ragged" comes from.
+                            # Sized so the burst's FOOTPRINT matches the shell it
+                            # replaced — the read had to change, not the loudness
+const SPIKE_WIDTH := 0.20   # half-width of a shard's base
+const FLATTEN := 0.45       # y squash on the shard directions — a saucer is a disc, and
+                            # the spray off one should be a disc too, not a hedgehog
 
 var _t := 0.0
 var _span := 0.0            # this flash's full duration (kills last longer)
@@ -37,12 +62,8 @@ func _ready() -> void:
 	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat.albedo_color = Color(1, 1, 1, 0.0)
-	var mesh := SphereMesh.new()
-	mesh.radius = BASE_RADIUS
-	mesh.height = BASE_RADIUS * 1.25   # flattened toward the saucer's proportions
-	mesh.radial_segments = 12
-	mesh.rings = 6
-	mesh.material = _mat
+	var mesh := _build_shards()
+	mesh.surface_set_material(0, _mat)
 	_shell = MeshInstance3D.new()
 	_shell.mesh = mesh
 	_shell.top_level = true
@@ -50,6 +71,43 @@ func _ready() -> void:
 	_shell.visible = false
 	add_child(_shell)
 	GameState.damage_dealt.connect(_on_damage)
+
+
+## The ragged star: SPIKES three-sided shards fanned out from the origin, each a
+## random direction (squashed toward the saucer's own plane) and a random length.
+## One PRIMITIVE_TRIANGLES surface — a single draw call for the whole burst, so
+## this costs the same as the sphere it replaces (PERFORMANCE.md).
+func _build_shards() -> ArrayMesh:
+	var verts := PackedVector3Array()
+	for i in SPIKES:
+		# spread the base angles evenly and jitter them: evenly-spaced shards
+		# read as a gear, purely random ones clump and leave bald patches
+		var yaw: float = TAU * (float(i) + randf_range(-0.35, 0.35)) / float(SPIKES)
+		var pitch := randf_range(-1.0, 1.0) * FLATTEN
+		var dir := Vector3(sin(yaw), pitch, cos(yaw)).normalized()
+		var tip: Vector3 = dir * BASE_RADIUS * randf_range(SPIKE_MIN, SPIKE_MAX)
+		var base: Vector3 = dir * BASE_RADIUS * 0.22
+		var side := dir.cross(Vector3.UP)
+		if side.length() < 0.01:
+			side = dir.cross(Vector3.RIGHT)
+		side = side.normalized()
+		var up := side.cross(dir).normalized()
+		var w: float = BASE_RADIUS * SPIKE_WIDTH * randf_range(0.6, 1.3)
+		# a squashed three-sided pyramid: three base corners, one tip
+		var b: Array[Vector3] = []
+		for k in 3:
+			var a := TAU * float(k) / 3.0 + randf_range(-0.2, 0.2)
+			b.append(base + (side * cos(a) + up * sin(a)) * w)
+		for k in 3:
+			verts.append(b[k])
+			verts.append(b[(k + 1) % 3])
+			verts.append(tip)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> void:
@@ -62,6 +120,8 @@ func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> v
 	_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 	_span = Tuning.hit_flash_kill_s if lethal else Tuning.hit_flash_s
 	_t = _span
+	# fresh orientation per hit — the same fourteen shards, never the same picture
+	_shell.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
 
 
 func _process(delta: float) -> void:
@@ -75,6 +135,10 @@ func _process(delta: float) -> void:
 	var visual: Node3D = body.get_node_or_null("Visual")
 	if visual != null:
 		size = visual.scale.x
-	_shell.scale = Vector3.ONE * size * Tuning.hit_flash_scale * (1.0 + 0.35 * (1.0 - k))
+	# shards THROW outward: a much bigger growth range than the old shell's 1.35,
+	# and eased so they snap out on the first frames and coast — the difference
+	# between shrapnel leaving and a bubble inflating
+	var grow: float = 0.5 + 0.7 * (1.0 - k * k)
+	_shell.scale = Vector3.ONE * size * Tuning.hit_flash_scale * grow
 	_mat.albedo_color.a = 0.9 * k
 	_shell.visible = _t > 0.0

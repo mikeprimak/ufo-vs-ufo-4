@@ -11,10 +11,12 @@ extends Node
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const RING_TIME := 0.5        # s the leading wave lives
 ## Starting opacity. Kept LOW on purpose (screenshot-tuned): a 16u-radius wave
-## covers most of the screen from a 9u chase camera, and additive blending
+## covered most of the screen from a 9u chase camera, and additive blending
 ## stacks where the two waves and the debris overlap — at 0.95 the blast
 ## whited out the entire fight, which is the one moment you most need to see.
-const RING_ALPHA := 0.40
+## Dropped again at the round-4 radius bump (16 → 24u): the same alpha over a
+## 50%-wider wave is 50% more screen, and the constraint was screen coverage.
+const RING_ALPHA := 0.30
 const INNER_TIME := 0.66      # s the trailing wave lives — slower, gives the blast depth
 const INNER_FRAC := 0.68      # trailing wave's share of the leading wave's reach
 const TUBE := 0.19            # torus tube radius at unit scale (outer 1.0 - inner 0.62, halved)
@@ -189,9 +191,21 @@ func _fire() -> void:
 		# but the shockwave's shove is mass, not a projectile — it still lands
 		if not (e.has_method("missile_blocked") and e.missile_blocked()) \
 				and e.has_method("take_hit"):
-			e.take_hit(Tuning.radial_damage, body)  # kill credit (3.4)
+			e.take_hit(Tuning.radial_damage * _falloff(d), body)  # kill credit (3.4)
 		if e.has_method("apply_shove"):
 			e.apply_shove(out * Tuning.radial_knockback)
+
+
+## Distance falloff (2026-07-31 round 4 user ruling: "does it do less damage the
+## further out the impact is? it should"). Full radial_damage at the hull,
+## falling linearly to radial_falloff_min at the rim — so the panic button is
+## worth aiming with your BODY: shoving into someone before you pop it is now a
+## real decision. The SHOVE is deliberately NOT scaled: the knockback is the
+## escape half of the weapon, and an escape that weakens with distance would
+## make the rim shove useless exactly when you need the space.
+func _falloff(d: float) -> float:
+	var x: float = clampf(d / maxf(Tuning.radial_radius, 0.001), 0.0, 1.0)
+	return lerpf(1.0, Tuning.radial_falloff_min, x)
 
 
 func _clear_los(target: Node3D) -> bool:

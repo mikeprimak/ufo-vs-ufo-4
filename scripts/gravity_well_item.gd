@@ -7,13 +7,13 @@ extends Node
 ## ruling — supersedes the owner exemption): gravity doesn't check who paid for
 ## it. Throw it and leave.
 ##
-##   · SAUCERS are pulled through the shove channel (apply_shove per tick), so
-##     the drag fights their stick without ever taking it away — the same
-##     no-control-loss contract every knockback in the game honours. Strong
-##     enough to drag a fight off you; a full-speed run can still climb out.
-##   · PROPS (the "abductable" group) have no physics to fight with — they are
-##     drawn straight in and hang clustered around the point until the well
-##     dies, then FALL back to the terrain (never a teleport).
+##   · SAUCERS are YANKED (2026-07-31 round 5, supersedes the shove-channel
+##     version): a positional drag above max speed, so nobody climbs out until
+##     the well dies. Yaw is never written — you keep your facing, and facing IS
+##     the aim. See _pull_saucers for why this one gets the exception.
+##   · PROPS (the "abductable" group) have no physics to fight with — they
+##     SPIRAL in, orbiting the point as they close, hang clustered around it
+##     until the well dies, then FALL back to the terrain (never a teleport).
 ##
 ## THE LOOK IS THE PHYSICS DEMO (2026-07-31 user spec: "a horizontal grid mesh,
 ## floating at ufo height, with a well in the center like is commonly depicted
@@ -31,13 +31,27 @@ const GRID_SAMPLES := 28       # segments per line — enough for the funnel to 
 const DIP_DEPTH := 6.0         # how far the centre of the sheet sags
 const CORE_RADIUS := 0.9       # the mass at the bottom of the funnel
 const SETTLE_DIST := 1.4       # props stop this far from the point — a ball, not a singularity
+const SAUCER_SETTLE := 4.0     # ...and saucers this far: close enough that the fight is forced,
+                               # far enough that six hulls at the centre aren't inside each other
 const FALL_GRAVITY := 26.0     # matches wreck_gravity: released props drop believably
+## 2026-07-31 round 4 (user: "deploy from the centre — the visual starts in the
+## centre of the bomb then grows outwards over say 0.2 sec; right now it just
+## 'appears', it's a bit out of world"). The sheet used to switch on at full
+## 25u the instant the ball parked, which is the one thing a mass warping
+## spacetime cannot do: it has to PROPAGATE. Scaling the whole grid node from a
+## seed at the centre gets that for free and keeps the one-draw-call ArrayMesh —
+## and because the funnel's depth is baked into the vertices, the dip deepens as
+## the sheet widens, which is exactly how the mass should look settling in.
+const BLOOM_S := 0.2           # s the sheet takes to unroll from the core outward
+const BLOOM_SEED := 0.05       # scale it starts at — a point, not a plate
 
 var _lob_t := 0.0              # > 0 = ball in flight
+var _bloom_t := 0.0            # > 0 = the sheet is still unrolling
 var _pull_t := 0.0             # > 0 = the well is open
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _tinted := false
+var _spin_dir := 1.0           # which way this well's whirlpool turns — rolled per deploy
 var _falling := {}             # prop -> fall speed; released props dropping back to earth
 
 var _root: Node3D
@@ -163,8 +177,10 @@ func activate() -> void:
 	_to = _from + fwd * Tuning.gravity_well_range
 	_to.y = _park_height(_to)
 	_release_props()          # a recycled well lets its old catch go first
+	_spin_dir = 1.0 if randf() < 0.5 else -1.0
 	_lob_t = Tuning.gravity_well_lob_s
 	_pull_t = 0.0
+	_bloom_t = 0.0            # a recycled well re-unrolls from scratch on its next park
 	_grid.visible = false     # only the ball flies; the sheet unrolls on park
 	_core.position = Vector3.ZERO
 	_root.global_position = _from
@@ -183,23 +199,44 @@ func _physics_process(delta: float) -> void:
 		at.y += sin(PI * eased) * 3.0
 		_root.global_position = at
 		if _lob_t <= 0.0:
-			# park: the sheet unrolls at UFO height, the mass drops into the dip
+			# park: the sheet unrolls from the ball outward, at UFO height
 			_root.global_position = _to
 			_grid.visible = true
-			_core.position = Vector3(0.0, -DIP_DEPTH, 0.0)
+			_bloom_t = BLOOM_S
+			_apply_bloom(BLOOM_SEED)
 			_pull_t = Tuning.gravity_well_s
 			Sfx.play("special", _to, 0.55)   # the well OPENS — pitched under the throw
 		return
 	if _pull_t <= 0.0:
 		return
+	if _bloom_t > 0.0:
+		_bloom_t = maxf(_bloom_t - delta, 0.0)
+		# ease-out: the warp races out of the core and settles at the rim
+		var x := 1.0 - _bloom_t / BLOOM_S
+		_apply_bloom(lerpf(BLOOM_SEED, 1.0, 1.0 - (1.0 - x) * (1.0 - x)))
 	_pull_t = maxf(_pull_t - delta, 0.0)
 	if _pull_t <= 0.0:
-		_root.visible = false
+		# ⚑ RELEASE BEFORE HIDING (fixed 2026-07-31 — user: "cars that get sucked
+		# into the gravity well are not falling back to earth when it wears off").
+		# _release_props() guards on `_root.visible` (it means "was a well ever
+		# open here"), and this used to clear that flag first — so the natural
+		# expiry path released NOTHING and the whole catch hung in mid-air until
+		# something else touched it. Only the recycle path (activate()) worked,
+		# because there the flag is still set from the previous well.
 		_release_props()
+		_root.visible = false
 		return
 	var centre := _root.global_position
 	_pull_saucers(centre, delta)
 	_pull_props(centre, delta)
+
+
+## The sheet at bloom fraction `s`: the grid scales out of the centre and the
+## mass rides the bottom of the funnel the whole way down, because the sag is
+## baked into the vertices and scales with them.
+func _apply_bloom(s: float) -> void:
+	_grid.scale = Vector3.ONE * s
+	_core.position = Vector3(0.0, -DIP_DEPTH * s, 0.0)
 
 
 func _process(_delta: float) -> void:
@@ -209,12 +246,29 @@ func _process(_delta: float) -> void:
 	if not _root.visible or _pull_t <= 0.0:
 		return
 	var breathe := 0.34 + 0.10 * sin(Time.get_ticks_msec() * 0.004)
-	_grid_mat.albedo_color.a = breathe * clampf(_pull_t / 0.5, 0.0, 1.0)
+	# the unroll fades up as it spreads — a warp arriving, not a decal switching on
+	var bloom := 1.0 - _bloom_t / BLOOM_S
+	_grid_mat.albedo_color.a = breathe * clampf(_pull_t / 0.5, 0.0, 1.0) \
+			* clampf(bloom, 0.0, 1.0)
 
 
-## Saucers: dragged through the shove channel — the same no-control-loss rule
-## as every knockback. NO owner exemption (2026-07-31 round 3): fly too close
-## to your own well and it takes you too. A wrecked hull is already cargo.
+## Saucers: YANKED, not nudged (2026-07-31 user ruling — "make the gravity well
+## much stronger; it should yank objects to its centre, including UFOs, and they
+## should not be able to resist, only to change their orientation, but not to
+## pull away until it is over"). This is the one deliberate exception to the
+## no-control-loss contract every other knockback in the game honours, and it is
+## exactly the exception the user named: YAW IS UNTOUCHED, so facing — which IS
+## the aim (AIMING_SPEC §3) — is still yours the whole time. You can turn, you can
+## shoot, you can pick your fight; you just can't leave. That makes the well the
+## only weapon in the set that creates a forced engagement, which is what a black
+## hole is for.
+##
+## Mechanically it is a positional drag at gravity_well_saucer_yank, comfortably
+## ABOVE max_move_speed, so full stick away from the centre still loses ground —
+## "cannot resist" has to be true, not merely hard. Routed through
+## move_and_collide rather than a raw position write so the drag can't post a
+## saucer through a mesa. NO owner exemption (round 3): fly too close to your own
+## well and it takes you too. A wrecked hull is already cargo.
 func _pull_saucers(centre: Vector3, delta: float) -> void:
 	for c in GameState.combatants():
 		var e := c as Node3D
@@ -225,30 +279,53 @@ func _pull_saucers(centre: Vector3, delta: float) -> void:
 		var to_c := centre - e.global_position
 		to_c.y = 0.0     # saucers hold their own hover — the drag is horizontal
 		var d := to_c.length()
-		if d > Tuning.gravity_well_radius or d < 1.0:
+		if d > Tuning.gravity_well_radius or d <= SAUCER_SETTLE:
 			continue
-		if e.has_method("apply_shove"):
-			e.apply_shove(to_c / d * Tuning.gravity_well_pull * delta)
+		var dir := to_c / d
+		var step: float = minf(Tuning.gravity_well_saucer_yank * delta, d - SAUCER_SETTLE)
+		var cb := e as CharacterBody3D
+		if cb != null:
+			cb.move_and_collide(dir * step)
+		else:
+			e.global_position += dir * step
 
 
-## Props: drawn straight in, full 3D — the floating ball of cows and pickups IS
-## the spectacle. Objects stop on a small shell around the point so they
-## cluster instead of stacking; mid-abduction objects (out of the group) are
-## the beam's business, not ours.
+## Props: they ORBIT IN, they don't fall in a straight line (2026-07-31 user
+## spec: "items stuck in a gravity well should gradually orbit the centre; they
+## should spiral inwards towards the centre, like a real object would"). Straight
+## radial drag was reading as a magnet — every cow on its own private rail,
+## arriving and stopping. A spiral is what makes the sheet's physics-demo joke
+## land: the mass warps space, and everything that falls in has angular momentum.
+##
+## Two components per tick, both cheap:
+##   · INWARD at gravity_well_prop_pull (deliberately SLOW now — the old 14 u/s
+##     covered the whole radius before a prop could complete a quarter turn, so
+##     there was nothing to see);
+##   · TANGENTIAL as a rotation of the offset about the well's vertical axis, at
+##     a fixed linear speed — so angular rate RISES as the radius shrinks, which
+##     is the whole visual signature of an orbit decaying. Clamped, or the last
+##     units before the ball strobe.
+## One direction per well, rolled on deploy: mixed directions read as debris,
+## one direction reads as a whirlpool. Objects settle on a small shell so they
+## cluster instead of stacking; mid-abduction objects (out of the group) are the
+## beam's business, not ours.
 func _pull_props(centre: Vector3, delta: float) -> void:
 	for a in get_tree().get_nodes_in_group("abductable"):
 		var a3 := a as Node3D
 		if a3 == null or not is_instance_valid(a3):
 			continue
-		var to_c := centre - a3.global_position
-		var d := to_c.length()
+		var off := a3.global_position - centre
+		var d := off.length()
 		if d > Tuning.gravity_well_radius:
 			continue
 		_falling.erase(a3)     # re-caught mid-fall — back into the ball
-		if d <= SETTLE_DIST:
-			continue
-		var step: float = minf(Tuning.gravity_well_prop_pull * delta, d - SETTLE_DIST)
-		a3.global_position += to_c / d * step
+		if d > SETTLE_DIST:
+			var step: float = minf(Tuning.gravity_well_prop_pull * delta, d - SETTLE_DIST)
+			off *= (d - step) / d
+		var spin: float = clampf(Tuning.gravity_well_orbit / maxf(off.length(), 0.5),
+				0.0, Tuning.gravity_well_orbit_max)
+		off = off.rotated(Vector3.UP, spin * delta * _spin_dir)
+		a3.global_position = centre + off
 
 
 ## The well died (or was recycled): everything hanging in the ball falls back

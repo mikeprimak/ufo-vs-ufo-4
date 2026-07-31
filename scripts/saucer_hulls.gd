@@ -77,7 +77,19 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, null, PART_GLASS)
 	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.22), Vector3.ZERO, _glass())
 	_part(v, "Nose", _box(Vector3(0.25, 0.15, 0.7)), Vector3(0, 0.1, -1.2), Vector3.ZERO, _accent())
-	_ring_lights(lights, 4, 1.15, 0.12, 0.12)
+	# THE RIM STRIP (2026-07-31 user ask: "put a ring/strip of lights around the
+	# outside of the edge of the ufo disc"). Static on the hull, NOT in Lights:
+	# the Lights node spins, and a rotationally symmetric strip spinning is a
+	# strip standing still — a wasted transform. One thin torus, one draw call.
+	# sits at the disc's WIDEST point (y = -0.25, radius 1.4) so it belts the edge
+	# instead of floating off it
+	_part(v, "RimStrip", _torus(1.38, 1.47, 24, 4), Vector3(0, -0.25, 0),
+			Vector3.ZERO, _accent())
+	# LANDING LIGHTS (same ask: "the lights appear as balls sitting on top of the
+	# hull — make them smaller, and put them on the bottom so they look like
+	# landing lights"). Under the skirt, half the old size, tucked inboard of the
+	# rim so the strip above owns the edge.
+	_ring_lights(lights, 4, 0.78, 0.06, -0.52)
 
 
 ## MOTHERSHIP — a stepped barge. Wide slab, second deck, blocky bridge, and a

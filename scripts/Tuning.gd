@@ -181,8 +181,9 @@ var item_missile_rounds := 3             # missile grant — scarce on purpose (
 # ---- Radial blast (4.2 — WEAPONS_SPEC §2.4: the panic button. Instant,
 # ---- no aim — damages + propels outward every saucer in the ring; the whole
 # ---- skill is WHEN. LOS-gated per target: a wall between you blocks it) ----
-var radial_radius := 16.0                # blast reach, units — inside a duel orbit (14u), so it answers a pressing attacker
-var radial_damage := 30.0                # per saucer caught — a missile-class hit
+var radial_radius := 24.0                # blast reach, units (2026-07-31 round 4: "50% bigger" — was 16)
+var radial_damage := 30.0                # per saucer caught AT THE CENTRE — a missile-class hit
+var radial_falloff_min := 0.4            # ...falling linearly to this fraction at the rim (round 4: "less damage the further out")
 var radial_knockback := 40.0             # outward shove, u/s — a STRONG push (user retune: was 26), the escape half of the weapon
 var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
 var item_radial_charges := 2             # per military-vehicle grant
@@ -282,8 +283,9 @@ var mine_pool := 3                       # live mines per owner — a 4th deploy
 # then explodes at mine_fuse_s with a VISIBLE blast ring out to mine_radius —
 # damaging every saucer inside it, the owner included.
 var mine_fuse_s := 3.0                   # s from drop to detonation — always, proximity plays no part
-var mine_radius := 20.0                  # blast reach (2026-07-31 retune: "bigger" — was 14)
-var mine_damage := 40.0
+var mine_radius := 40.0                  # blast reach (2026-07-31 round 5: "twice as big" — was 20, was 14)
+var mine_damage := 40.0                  # AT THE CENTRE — see mine_falloff_min
+var mine_falloff_min := 0.25             # ...and this fraction of it at the rim, linear between (round 5: "further from it should hurt less"). Knockback scales the same way
 var mine_knockback := 20.0
 # CLOAK: A CLOCK **OR** THE FIRST SHOT (2026-07-28 user call, second pass:
 # "cloak should not disappear when you take damage. It should last 20 sec, or
@@ -308,8 +310,16 @@ var gravity_well_range := 70.0           # u the lob travels before stopping (~2
 var gravity_well_lob_s := 0.9            # s the ball is in flight (a visible lob, not a teleport)
 var gravity_well_s := 5.0                # s the pull runs once parked (2026-07-31 round 3: "a bit longer" — was 3.5)
 var gravity_well_radius := 25.0          # u — anything inside is caught in the pull
-var gravity_well_pull := 26.0            # u/s² acceleration toward the point on saucers
-var gravity_well_prop_pull := 14.0       # u/s straight drag speed on humans/cows/vehicles (they have no physics to fight with)
+var gravity_well_pull := 26.0            # UNUSED since the yank landed — the old shove-channel acceleration
+# 2026-07-31 round 5 (user: "make the gravity well much stronger — it should yank
+# objects to its centre, including UFOs; they should not be able to resist, only
+# to change their orientation, but not to pull away until it is over").
+var gravity_well_saucer_yank := 30.0     # u/s positional drag on saucers. MUST STAY ABOVE max_move_speed (20) — that inequality IS "cannot resist"
+# ...and the props orbit in rather than sliding in (same round: "they should
+# gradually orbit the centre; they should spiral inwards, like a real object").
+var gravity_well_prop_pull := 5.0        # u/s INWARD on humans/cows/vehicles — slow on purpose (was 14: too fast to complete even a quarter turn)
+var gravity_well_orbit := 26.0           # tangential u/s — angular rate is this ÷ radius, so the spin winds UP as they close in
+var gravity_well_orbit_max := 3.5        # rad/s ceiling — without it the last two units are a strobe
 # PLASMA TRAIL (defensive): a crop-duster cloud out the back of the saucer as it
 # flies. ANY saucer inside the cloud takes tick damage — the OWNER INCLUDED
 # (2026-07-31 user ruling: "even the user should take damage if they fly
@@ -337,8 +347,8 @@ var item_scatter_rounds := 3             # blasts per military-vehicle grant
 # point you were aiming at, telegraphed, then it burns for strike_s while
 # CREEPING along your aim line — everyone must run from it, you included.
 var strike_radius := 10.0                # u — the beam column's damage radius (2026-07-31 retune: "wider" — was 6)
-var strike_aim_dist := 25.0              # u AHEAD OF THE HULL the strike lands (2026-07-31 round 3: a fixed
-                                         # close-in drop, not the far aim point — you walk it onto people)
+var strike_aim_dist := 50.0              # u AHEAD OF THE HULL the strike lands (round 3 made it a fixed
+                                         # close-in drop you walk onto people; round 4 DOUBLED the reach — was 25)
 var strike_windup_s := 0.8               # s the target ring glows on the ground before the beam lands (the warning)
 var strike_s := 5.0                      # s the beam burns once it lands
 var strike_creep := 8.0                  # u/s it crawls along the firer's aim line (round 3: "a bit faster" — was 6)
@@ -570,7 +580,13 @@ var blue_saucer_emission := 0.45         # emission UNDER the lighting — enoug
 # glass / green lights"). Hue never varies; these are finish and value only.
 var blue_saucer_metallic := 0.85         # hull: metal enough for the moon to strike a highlight off a facet
 var blue_saucer_roughness := 0.22        # ...and tight enough that the highlight is a glint, not a sheen. Up = duller paint, down = chrome
-var blue_glass_alpha := 0.5              # canopy/dome: how much hull you see THROUGH it. 1.0 = solid again
+var blue_glass_alpha := 0.5              # UNUSED since the dome went opaque (2026-07-31) — kept as the one dial that would bring see-through glass back
+# 2026-07-31 user look pass ("more metallic in colour — mostly metal with some of
+# the player's theme colour as a tint" / "opaque, but with the look of tinted
+# coloured glass"). Both are BLENDS toward the identity hue, so the one-colour
+# ruling is intact: nothing else about who owns the craft changed.
+var saucer_body_tint := 0.30             # 0 = bare metal (identity unreadable on the body), 1 = the old fully-painted hull
+var saucer_glass_tint := 0.62            # how far the dome is pulled toward BLACK — up = darker limo tint, down = a bright coloured cap
 var blue_light_emission_mult := 3.0      # nose + rim lamps, as a multiple of blue_saucer_emission — these are the only parts meant to read as a light SOURCE
 var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world (also under lighting now)
 var blue_glow_strength := 0.0            # the §5 bloom — OFF (2026-07-31 playtest: the F4 A/B convicted glow of the Kansas lag on target hardware; performance beats graphics, user ruling). Was 0.55; >0 restores the full-screen pass
@@ -582,6 +598,12 @@ var blue_glow_hdr_threshold := 0.9       # only the emissive classes (saucers, p
 # ---- The target machine is the dev's iGPU laptop; F3 = metrics, PERFORMANCE.md) ----
 var render_scale := 0.70                 # 3D buffer scale, bilinear upscale — the HUD stays crisp (2D is unscaled). F5 cycles it live for A/B; 1.0 = native
 var blue_pickup_outline := false         # the inverted-hull second pass on every abductable mesh — OFF: ~90 pickups drew TWICE for an outline that warm-white-on-dark-blue doesn't need. Night keeps its outlines (that world performs)
+# 2026-07-31 USER RULING: "remove the solid black outline effect I have on my UFOs
+# and other objects in the env — we added that to add visual pop, but I want to
+# revert to simple low poly 3D." One gate over every outline in the game
+# (art_pipeline._shared_outline); true restores the whole §3.2 effect unchanged.
+# Also the single biggest potato win available: an outlined mesh is DRAWN TWICE.
+var outline_enabled := false
 var decor_cull_distance := 240.0         # small yard charm (wells, coops) stops rendering past this — 3u props are invisible at that range anyway, so the cull can't be seen happening
 
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
@@ -589,9 +611,11 @@ var dev_no_bounds := true                # true = turn-back / relocate zones OFF
 # 2026-07-31 user ask: "remove enemies, and make the pickups infinite" — then
 # corrected same day: enemies OFF was meant for the weapons bench ONLY, so
 # dev_no_rivals defaults FALSE and weapons4_test simply ships without rivals.
-# The infinite-items sandbox stays on everywhere until further notice.
+# BOTH ARE OFF AGAIN (2026-07-31 later: "it's set on unlimited ammo right now —
+# remove that, that was a dev setting"). The sandbox did its job for the weapons
+# rounds; the real abduction economy (spend before you can refill) is the game.
 var dev_no_rivals := false               # true = rival saucers remove themselves at spawn — nothing shoots back anywhere
-var dev_infinite_items := true           # true = ammo never depletes, deploys don't empty the slot, grants
+var dev_infinite_items := false          # true = ammo never depletes, deploys don't empty the slot, grants
                                          # REPLACE (fly over any jeep/van to swap — the full-slot lock is off),
                                          # and eaten pickups regrow in ~1s at their spot (diegesis waived)
 

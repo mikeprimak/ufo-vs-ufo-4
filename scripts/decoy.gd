@@ -16,11 +16,41 @@ const RAY_DOWN := 120.0
 const AVOID_AHEAD := 10.0
 const GOAL_RING := 35.0       # patrol goals roll inside this ring around the drop
 const ARRIVE := 3.0
+## 2026-07-31 round 4 (user: "make it fade in over 0.3 sec"). The copy used to
+## exist outright on the deploy frame, which sold it as a spawn — and a spawn is
+## the one thing the fiction can't afford, because the whole item is "is that
+## him or a projection?" and a hard pop answers the question for free.
+## HOW, in the Compatibility renderer: GeometryInstance3D.transparency is a
+## no-op there (the same trap the 2026-07-27 cloak rebuild fell into), and the
+## real hull materials are SHARED out of ArtPipeline's caches — fading one would
+## fade every saucer wearing that colour. So the fade runs on a per-decoy GHOST
+## material pushed through material_override, and the real paint is restored
+## through the pipeline when it lands. Reads as a projection resolving.
+const FADE_S := 0.3
+## 2026-07-31 round 5 (user: "can the decoy emerge from beneath my UFO, not
+## beside it — it should come down from beneath, then fly to the side and away").
+## Beside was already the fix for behind (off screen); underneath is better than
+## both, and for a reason the side never had: a saucer that DROPS OUT OF YOU is
+## the launch a mothership-shaped craft is supposed to have, and for the half
+## second it takes, the two hulls are stacked — the enemy sees one saucer become
+## two and genuinely cannot tell which one kept flying. That is the whole item.
+##
+## Three phases, and only the first is new: EMERGE (sink out from under the hull,
+## collision off so it can't ram the owner it is standing inside — the same
+## 2026-07-31 report the side-offset was papering over), then a straight RUN OUT
+## to one side, then the ordinary patrol. Terrain-follow is suppressed while it
+## emerges, or the hover lift would fight the drop on the very first frame.
+const EMERGE_S := 0.45        # s spent sinking out from under the owner
+const EMERGE_SPEED := 6.0     # u/s of that sink — slow enough to watch, quick enough not to be a stall
+const RUN_OUT := 26.0         # u to the side the first goal sits — "and away"
 
 var active := false
 var owner_body: CharacterBody3D = null
 
 var _hp := 0.0
+var _emerge_t := 0.0
+var _fade_t := 0.0
+var _ghost_mat: StandardMaterial3D = null
 var _life := 0.0
 var _home := Vector3.ZERO
 var _goal := Vector3.ZERO
@@ -60,21 +90,79 @@ func setup(body: CharacterBody3D) -> void:
 	owner_body = body
 
 
-func activate(at: Vector3) -> void:
+## `at` is the OWNER'S position — the copy starts inside the hull and sinks out
+## of it. `side` is the horizontal direction it runs once it's clear.
+func activate(at: Vector3, side: Vector3) -> void:
 	if _visual == null:
 		_build_visual()
-	global_position = at
-	_home = at
+	global_position = at + Vector3.DOWN * 0.6   # just under the hull, already touching daylight
+	if owner_body != null and is_instance_valid(owner_body):
+		rotation.y = owner_body.rotation.y      # same facing = genuinely indistinguishable on separation
+	# it patrols where it RAN TO, not where it was born — a decoy that loiters
+	# under its owner is a second saucer in the same place, which fools nobody
+	_home = at + side * RUN_OUT
+	_goal = _home
 	_hp = Tuning.decoy_health
 	_life = Tuning.decoy_lifetime
+	_emerge_t = EMERGE_S
 	_flat = Vector3.ZERO
 	_knockback = Vector3.ZERO
-	_roll_goal()
 	active = true
 	visible = true
-	_shape.set_deferred("disabled", false)
+	_begin_fade()
+	# collision stays OFF until it is clear of the owner — it spawns INSIDE that
+	# collider, and the ram rules would read that as a full-speed hit
+	_shape.set_deferred("disabled", true)
 	add_to_group("targets")
 	set_physics_process(true)
+
+
+## The 0.3s materialise. The ghost is the owner's identity colour washed toward
+## white — bright enough to be a shape arriving rather than a stain, and named,
+## because everything a saucer emits wears its colour (2026-07-27 ruling).
+func _begin_fade() -> void:
+	if _visual == null:
+		return
+	if _ghost_mat == null:
+		_ghost_mat = StandardMaterial3D.new()
+		_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var c := ArtPipeline.body_color(owner_body)
+		var g := c.lerp(Color(1, 1, 1), 0.3)
+		_ghost_mat.albedo_color = Color(g.r, g.g, g.b, 0.0)
+	_fade_t = FADE_S
+	_set_override(_visual, _ghost_mat)
+
+
+func _process(delta: float) -> void:
+	if _fade_t <= 0.0:
+		return
+	_fade_t = maxf(_fade_t - delta, 0.0)
+	if _fade_t <= 0.0:
+		_end_fade()
+		return
+	_ghost_mat.albedo_color.a = 1.0 - _fade_t / FADE_S
+
+
+## Hand the hull back to the pipeline — the ghost was only ever an override on
+## top of the real paint, so clearing it and repainting restores whichever
+## palette this arena declared.
+func _end_fade() -> void:
+	_fade_t = 0.0
+	if _visual != null:
+		_repaint()
+
+
+func _set_override(node: Node, mat: Material) -> void:
+	if node is GeometryInstance3D:
+		node.material_override = mat
+	for child in node.get_children():
+		_set_override(child, mat)
+
+
+func _repaint() -> void:
+	_clear_overrides(_visual)
+	ArtPipeline.paint_saucer(owner_body, _visual, ArtPipeline.body_color(owner_body))
 
 
 ## Shot down — the real-saucer wreck burst IS the payoff: the attacker just
@@ -91,8 +179,11 @@ func expire() -> void:
 
 
 func _deactivate() -> void:
+	if _fade_t > 0.0:
+		_end_fade()   # shot down mid-materialise: hand the hull back before hiding it
 	active = false
 	visible = false
+	_emerge_t = 0.0     # a recycled decoy must not resume someone else's emerge
 	_shape.set_deferred("disabled", true)
 	remove_from_group("targets")
 	set_physics_process(false)
@@ -116,6 +207,18 @@ func _physics_process(delta: float) -> void:
 		expire()
 		return
 	_knockback *= exp(-Tuning.knockback_decay * delta)
+
+	# EMERGE: straight down out from under the owner, no steering, no hover lift
+	# — the one moment the decoy is allowed to ignore terrain-follow. It keeps the
+	# owner's facing throughout, which is what makes the two hulls indistinguishable
+	# the instant they separate.
+	if _emerge_t > 0.0:
+		_emerge_t = maxf(_emerge_t - delta, 0.0)
+		velocity = Vector3.DOWN * EMERGE_SPEED
+		move_and_slide()
+		if _emerge_t <= 0.0:
+			_shape.set_deferred("disabled", false)   # clear of the owner — solid now
+		return
 
 	# patrol: amble between random goals around the drop point
 	var to_goal := _goal - global_position
@@ -197,8 +300,7 @@ func _sanitize_copy(copy: Node3D) -> void:
 	if bubble != null:
 		copy.remove_child(bubble)
 		bubble.free()
-	_clear_overrides(copy)
-	ArtPipeline.paint_saucer(owner_body, copy, ArtPipeline.body_color(owner_body))
+	_repaint()   # copy IS _visual — assigned before this runs
 
 
 func _clear_overrides(node: Node) -> void:

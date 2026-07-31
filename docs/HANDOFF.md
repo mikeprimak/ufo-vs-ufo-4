@@ -6,7 +6,77 @@
 >
 > Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
 
-## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 5 — parallel window) — **ARENA SELECT + TWO REAL-PALETTE ARENAS: GREEN RIVER (day farm) & GROOM LAKE (Nevada night)** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-07-31, twenty-fifth sitting) — **ROUND 5: THE SAUCER'S OWN LOOK + FIVE ITEM FIXES** — ⏳ UNPLAYED
+
+**Ten user notes in one message.** Half of it is the craft itself (which had never had a look pass of its own — every previous art round was about the WORLD it sits in); the rest is item feel, plus one real bug.
+
+### What changed
+- **UNLIMITED AMMO OFF.** `Tuning.dev_infinite_items` **true → false** ("that was a dev setting"). The abduction economy is live again everywhere: spend an item before its slot can refill, and the beam won't lift a vehicle into a full slot.
+- **THE SAUCER IS A MACHINE NOW** (`art_pipeline.gd` + `saucer_hulls.gd` + Tuning), four notes at once:
+  - **Dome is OPAQUE tinted glass** — deep hue (`saucer_glass_tint` 0.62 toward black), roughness 0.05, metallic 0.55, hot rim. See-through was costing the craft its most readable landmark: you read the hull's own outline *through* the canopy, so the dome had no shape of its own. It reflects the sky now instead of transmitting the disc behind it. `blue_glass_alpha` is dead (kept as the one dial that would undo this).
+  - **Hull is METAL FIRST** — `SAUCER_METAL` lerped `saucer_body_tint` **0.30** toward the owner's colour, hull emission ×0.55 → **×0.25** (a self-lit body washes out the very shading that reads as metal).
+  - **Lights moved UNDERNEATH and shrank** — 0.12 → **0.06**, y +0.12 → **−0.52**, inboard at radius 0.78: landing lights.
+  - **New rim light strip** belting the disc's widest point (torus 1.38/1.47 at y −0.25). **Static on the hull, not in the spinning `Lights` node** — a symmetric strip spinning is a strip standing still.
+  - Identity survives the neutral body because the strip, lamps, dome and everything the craft FIRES carry full hue — and for the same reason the LIGHT class's white-wash came **0.6 → 0.25** (with the body neutral the lamps carry the identity read, and a lamp 60% lerped to white is a white lamp).
+- **ALL BLACK OUTLINES GONE.** `Tuning.outline_enabled` **false** gates `ArtPipeline._shared_outline()` to null — exactly "no outline" at every call site, one dial to bring the whole §3.2 effect back. Biggest potato win left in the renderer: an outlined mesh is **drawn twice**.
+- **MOTHERSHIP STRIKE HUNTS** (`mothership_strike.gd`): the creep re-aims at the nearest non-owner saucer every tick instead of walking a line fixed at fire time. One sidestep used to buy you five seconds of beam over empty ground. Still beaten with your feet — `strike_creep` 8 is under half a saucer's top speed — and the owner is excluded from the *chase* only (they still burn if they stand in it).
+- **GRAVITY WELL, THREE FIXES** (`gravity_well_item.gd`):
+  - **🐞 The release bug Mike reported** (*"cars… are not falling back to earth when it wears off"*) was an ORDERING bug: `_release_props()` guards on `_root.visible` meaning "was a well ever open here", and the expiry path cleared that flag **first**. So every well that ended naturally released nothing; only the recycle path worked. One line moved.
+  - **Saucers are YANKED, not shoved** — positional drag at `gravity_well_saucer_yank` **30**, deliberately above `max_move_speed` 20 so "cannot resist" is an inequality, through `move_and_collide` so it can't post anyone through a mesa. **Yaw is never written** — that's the exception Mike named: you keep your facing (= your aim), you just can't leave. It makes the well the only weapon that creates a forced engagement.
+  - **Props SPIRAL in** — inward 14 → **5** (the old rate crossed the whole radius before a prop finished a quarter turn) plus a tangential rotation at fixed linear speed, so the angular rate winds up as it closes. One direction per well: mixed reads as debris, one reads as a whirlpool.
+- **MINE PUNCH-UP** (`mine_item.gd` + Tuning): radius **20 → 40**; **distance falloff** to `mine_falloff_min` **0.25** at the rim (knockback too); a **fireball** inside the ring (a ring alone drew the blast's edge and left its middle empty); heavier arcing debris; and **the fuse TICKS** — one click per pulse, rising in pitch and level with the burn, so you can read the clock on a bomb you can't see. Bang is layered boom-octave-down + blast-crack.
+- **BOOST SPARKLE 0.22 → 0.09.** At the old size the chips read as debris off a *damaged* craft — wrong verb for a buff.
+- **HIT FLASH IS A SPIKE BURST** (`hit_feedback.gd`): 14 shards in one ArrayMesh (still one draw call), random directions/lengths, squashed toward the saucer's plane, fresh random orientation per hit. The shield's vocabulary is a closed even shell meaning "nothing gets through" — reusing it for damage said the opposite of what happened. Footprint deliberately matches the old shell: the read changed, not the loudness.
+- **DECOY EMERGES FROM BENEATH** (`decoy.gd` / `decoy_item.gd`): 0.45s sinking out of the hull with collision OFF and the owner's exact facing, then 26u out to a rolled side. Beside was visible but it was a *spawn* — two saucers that were never one. This is a launch. It also retires the `SIDE_OFFSET` hack, which existed only to dodge the spawn-inside-your-own-collider ram.
+
+### Verified
+`weapons4_test`, `kansas_test`, `nevada_test`, `farmland_test`, `ground_test`, `rival_test`, `roster_test`, `slots_test`, `arena_test`, `crucible_test`, `abduct_test`, `shell_probe` — headless, exit 0, zero SCRIPT ERROR / ERROR lines. (The exit-time ObjectDB leak warning is pre-existing and actually *smaller* than on stashed HEAD — 1 vs 3 on `nevada_test`.)
+
+**Three new harnesses, kept — the pixels and the assertions both earn their keep:**
+- `tests/_shot_saucer.tscn` — windowed craft close-ups (five angles incl. from below). `-- <outdir> [scene]`. This is what convicted the first rim strip of washing out to white.
+- `tests/_shot_fx.tscn` — windowed: shield bubble and hit flash back to back (the A/B Mike's note is about), plus the mine's fuse / fireball / ring. `-- <outdir>`.
+- `tests/_probe_items.tscn` — **headless behaviour assertions**, prints PASS/FAIL. Props orbit ≥0.25 rad, lift off the ground, and **fall back**; a rival shoved outward at full `max_move_speed` every single frame still gets dragged 24u → 9u; the decoy dips below its owner, stays under the hull while emerging, then runs out. `-- res://tests/farmland_test.tscn` for the yank probe (weapons4_test ships without rivals).
+
+### How to playtest
+- **Look first, before anything else:** fly around and just look at your saucer. Metal body with a tint of your colour, dark tinted dome, glowing ring around the rim, small lights underneath. No black outlines anywhere — on you, on the cows, on the world.
+- **Mine** (van row): drop one and fly away slowly — the ticking should tell you when to stop running. Then stand at the edge of the blast and check it hurts noticeably less than standing on it.
+- **Gravity well**: throw it into a crowd — the cows should *orbit* in, not slide in, and **fall when it dies**. Then fly into your own well and try to leave. You shouldn't be able to; you should still be able to aim and shoot the whole time.
+- **Mothership strike**: call it and then watch it walk after whoever's nearest.
+- **Decoy**: deploy while looking straight ahead — it should drop out from under you and peel off to one side.
+- **Hit flash vs shield**: shoot someone, then pop your own shield. They should no longer look like the same effect.
+
+---
+
+## (2026-07-31, twenty-fourth sitting) — **WEAPONS ROUND 4: SCATTER LOOK+VOICE, BOOST TELL, DECOY MATERIALISE, WELL BLOOM, RADIAL FALLOFF** — ⏳ UNPLAYED
+
+**Seven user notes from one message, all feel/legibility rather than mechanics.** Nothing here changes what a weapon DOES except the radial blast (bigger, and now falls off with distance) and the mothership strike's reach.
+
+### What changed
+- **SCATTER RETICLE = THREE ARCS** (`aim_hud.gd`): top / bottom-right / bottom-left, 46° each, at the same FOV-derived true-cone radius. The two side gaps are the point — a full circle at screen centre was a hoop you looked *through* at the fight, sitting on top of the very thing you need to see (a saucer crossing your cone laterally).
+- **SCATTER BOLTS REBUILT** (`scatter_beam.gd`): life **0.14 → 0.42 s** with per-bolt jitter (×0.8–1.25), **tail-first retract** (head pinned at the impact, tail runs forward as u² — the user's "degrade from posterior to front"), per-bolt width jitter thinning as it dies, **additive** blending, a **muzzle flash**, and impact sparks **1 node → 4** round-robin. The "1980s video game" read was 25 identical sticks on one shared clock — no travel, no variation. No new draw calls.
+- **SCATTER HAS ITS OWN VOICE** (`sfx.gd` `_scatter`, in the bank + the render bench): 20 micro-zaps (own pitch/length/level each) scattered across 70 ms into one ragged RIP, sub kick, barrel crack, dispersal wash. It had been borrowing the radial blast pitched ×1.8 plus a machine-gun round, which is why 25 beams sounded like one thump. **`scatter_solo.wav` rendered to `Desktop\ufo_sfx_round4\` — verdict needed.**
+- **MOTHERSHIP STRIKE REACHES TWICE AS FAR**: `strike_aim_dist` **25 → 50u**.
+- **GRAVITY WELL UNROLLS FROM THE CORE** (`gravity_well_item.gd`): the sheet scales 0.05 → 1.0 over **0.2 s** on an ease-out with its alpha riding along; the funnel deepens as it widens (the sag is baked into the vertices) and the mass stays at the bottom of the dip throughout. It used to switch on at full 25u, which is the one thing a warp cannot do.
+- **DECOY DEPLOYS BESIDE YOU AND MATERIALISES** (`decoy_item.gd` / `decoy.gd`): 6u to a side rolled per deploy (behind was the one place the chase camera can't see — the item you paid for happened off screen), fading in over **0.3 s**. The fade is a per-decoy GHOST material through `material_override`: `GeometryInstance3D.transparency` is a **no-op in Compatibility** (the trap the cloak rebuild already hit) and the real hull materials are SHARED out of ArtPipeline's caches, so fading one would fade every saucer of that colour. Real paint restored through the pipeline when it lands.
+- **BOOST STOPS LOOKING LIKE A SHIELD** (`speed_boost_item.gd`): the halo torus is DELETED. Star mode is now **5 pooled afterimage discs** left in world space (dropped on time AND on 1.6u of travel, so parking doesn't smear them) plus **20 sparkle chips** shed into the air. Motion instead of enclosure — a shape wrapped around your hull is the shield's whole vocabulary, and it also said the wrong thing (enclosure reads as protection; star mode protects nothing).
+- **RADIAL BLAST: 50% BIGGER, AND IT FALLS OFF** (`radial_blast.gd` + Tuning): radius **16 → 24u**; damage 30 at the hull falling linearly to `radial_falloff_min` **0.4** (= 12) at the rim. **The shove deliberately stays flat** — knockback is the escape half of the weapon and would fail exactly when you need the space. Ring alpha 0.40 → 0.30 to hold screen coverage at the new radius.
+
+### Verified
+`weapons4_test`, `slots_test`, `shell_probe` (13/13), `arena_test`, `kansas_test` headless exit 0, no SCRIPT ERROR / ERROR lines · `_render_sfx` renders 15 sounds clean. **Every new path was also FORCE-RUN**, not just compiled: a throwaway driver over `weapons4_test` granted and fired scatter / boost / decoy / gravity well / radial / strike in sequence and let their clocks run — a boot alone proves nothing here, because all six only ever build their FX on the deploy frame (an enum or property typo in `_build_fx` would have sat silent until Mike pressed LB). Clean, harness deleted. (The exit-time ObjectDB leak warning reproduces on unmodified arena scenes — pre-existing, see the open thread above.)
+
+### How to playtest
+- **Scatter** (`weapons4_test`, S jeep row): fire into a wall — do the bolts read as *thrown* now, and does the rip sound like 25 beams? Watch a blast in the open for the tail-chase. Reticle: are three arcs enough to judge the cone?
+- **Boost** (van row): deploy and fly — is it unmistakably not-a-shield? Then sit still: sparkle only, no disc smear.
+- **Decoy**: deploy while looking straight ahead — you should see it arrive in frame, not find it later.
+- **Gravity well**: watch the park frame specifically. **Mothership strike**: the ground ring should now sit a comfortable drive ahead.
+- **Radial**: pop it at the rim of a rival's orbit vs. shoved right into them — the difference should be felt (12 vs 30).
+
+### Suggested commit message
+`Weapons round 4: three-arc scatter reticle, retracting scatter bolts + dedicated rip SFX, boost afterimage trail, decoy materialises beside you, gravity well blooms from centre, radial falloff + 50% radius, strike reach doubled`
+
+---
+
+## PREVIOUS (2026-07-31, twenty-third sitting, part 5 — parallel window) — **ARENA SELECT + TWO REAL-PALETTE ARENAS: GREEN RIVER (day farm) & GROOM LAKE (Nevada night)** — ⏳ UNPLAYED
 
 **User spec, built whole in a second window while the weapons window ran.** Top rule per the ask: low-spec playability governs every choice; no existing art spec followed — realistic colours, imported models shown AS SHIPPED.
 

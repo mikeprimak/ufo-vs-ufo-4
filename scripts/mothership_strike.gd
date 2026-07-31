@@ -184,7 +184,21 @@ func _physics_process(delta: float) -> void:
 	if _burn_t <= 0.0:
 		_shutdown()
 		return
-	# the creep: crawl the impact point along the called-in line, riding terrain
+	# THE CREEP HUNTS (2026-07-31 user ruling: "the mothership strike should follow
+	# the nearest ufo"). It used to crawl a fixed line called in at fire time,
+	# which meant one sidestep and the beam was walking at empty ground for five
+	# seconds — area denial nobody had to respect. Now the column re-aims at the
+	# nearest saucer every tick and creeps toward it, so it is a slow hunter you
+	# have to keep running from. It is still beaten with your feet: strike_creep
+	# is a fraction of a saucer's top speed, so the beam can never catch anyone who
+	# keeps moving — it punishes standing still and duelling in one spot.
+	# Falls back to the called-in line when there is nobody left to chase.
+	var prey := _nearest_saucer()
+	if prey != null:
+		var to_prey := prey.global_position - _at
+		to_prey.y = 0.0
+		if to_prey.length() > 0.5:
+			_creep_dir = to_prey.normalized()
 	_at += _creep_dir * Tuning.strike_creep * delta
 	_at.y = _ground_y(_at)
 	_place_column()
@@ -289,6 +303,28 @@ func _place_column() -> void:
 	_core.scale = Vector3(Tuning.strike_radius, BEAM_TOP, Tuning.strike_radius)
 	_ring.global_position = _at + Vector3.UP * 0.4
 	_hum_anchor.global_position = _at
+
+
+## Whoever the column walks toward: the closest live saucer that ISN'T the
+## caller. The owner is excluded from the CHASE only — they are still burned if
+## they stand in it (no owner exemption, see _burn_targets). A beam that chased
+## the person who called it would be a self-destruct button, not a weapon.
+func _nearest_saucer() -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for c in GameState.combatants():
+		var e := c as Node3D
+		if e == null or not is_instance_valid(e) or e == body:
+			continue
+		if e.has_method("is_wrecked") and e.is_wrecked():
+			continue
+		var flat := e.global_position - _at
+		flat.y = 0.0
+		var d := flat.length()
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
 
 
 func _burn_targets() -> void:
