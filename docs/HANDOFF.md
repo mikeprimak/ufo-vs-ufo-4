@@ -2,7 +2,49 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-29, twenty-second sitting) — **SIX-ITEM USER BATCH: DRONES, SNIPER ×2, START SCREEN, SAUCER MATERIALS, TORPEDO** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-07-31, twenty-third sitting) — **ROADMAP 6.4 FIRST HALF: EVENT SFX, ROUND 2** — ⏳ ROUND-2 SAMPLERS ON DESKTOP
+
+**Back on the main pathway.** 6.2 (Synty POLYGON import) is BLOCKED — Mike doesn't have the packs on disk; he chose to skip to **6.4 audio**. The travel hum was the only sound in the game (every weapon deliberately silent since the racer — "all audio waits for the audio phase"). This is the audio phase.
+
+### ⚑ ROUND 2 — his round-1 verdicts, same day ("ok good fiurst run"), both built:
+- **"Crunchier. juicier. right now theyre fairly one dimensional."** Every one-shot re-layered on one grammar: click/crack transient on the front + sub layer under the body + `_sat` tanh drive (the crunch) + `_decim` sample-hold grit — the two juice knobs, per recipe. Booms grew growl tails and more crackle; the gun a knuckle and a thump; the sniper a chest punch; the voomp a wet pop, a sub thump and an end-flick "gulp!".
+- **"The abducting sound is a likke brrrp. it should be a sustained sound that runs while u are abducting."** The per-grab one-shot is GONE. A **looping beam hum** (`beam_loop`, 0.5s, exactly periodic + crossfaded air) runs while anything is in transit — `tractor_beam._update_hum` fades it in/out; every saucer's beam hums, positionally, so a lit beam across the map SOUNDS lit too. **The pentatonic run moved onto the completion voomps** (`_on_abducted` — where "the voomp lands" always pointed), so §11's musical hoovering survives: hum underneath, climbing voomps on top. The separate "gulp" is deleted; completion IS the voomp.
+
+### WHAT LANDED: fourteen synthesised event sounds, wired everywhere
+`scripts/sfx.gd` (new autoload `Sfx`, registered after GameState): every sound baked ONCE at boot (~130 ms, measured) into 16-bit PCM `AudioStreamWAV`s — **no audio files anywhere**, so licence is a non-issue and playback costs the mixer only. 12 pooled `AudioStreamPlayer3D` + 4 flat players, oldest-stolen.
+
+- **THE ABDUCTION GRAMMAR (round 2)**: the sustained `beam_loop` hum while anything is in transit + a completion **voomp** per landed capture; completions inside `sfx_run_window` 1.8s climb a minor-pentatonic ladder (0/3/5/7/10/12/15/17 semitones), reset on lapse, per owner. Hear `voomp_run_demo.wav` — it plays the whole grammar (hum under, run on top) in one listen.
+- **The SWIPE cue** (WEAPONS_SPEC §4.4 "distinct sound cue" — the last unbuilt readability requirement of the signature move): a rising whoosh with a bright two-note "got it". Nothing else in the mix rises like it.
+- **Weapons**: gun zap per round (±6% pitch jitter, 10/s), sniper crack-and-fall, a torpedo thump **per tube on its own beat** (the delayed second launch is audible as a second launch), mine drop thunk, drone lasers = the gun zap up a third and quiet.
+- **Booms**: ONE explosion voice — `Health.explode()` plays it straight (covers every wreck at the end of the tumble, `defer_burst` timing for free); missiles (1.3×, impact ≠ fizzle), mines (1.1×) and drone pops (1.8×, small) reuse it pitched. Radial blast has its own pressure-wave boom with a ring-mod "energy" mid.
+- **Hit feedback stayed on the ONE signal** (CLAUDE.md rule): `Sfx` subscribes to `GameState.damage_dealt` — an 80ms-rate-limited tick at the victim, and the player's hurt voice when YOU take ≥ `sfx_grumble_min_damage` (4 — wall grazes at 1-3 stay silent).
+- **Two banked sounds spent exactly as reserved**: the round-6 droid **GRUMBLE** ("this sounds like taking damage") is the hurt voice; the **GLASS WHIRR** ("reserved for SPECIAL STATES — shield up, cloak, or boost") activates exactly those three, pitch-named: shield 1.0 · cloak 0.85 (vanishing) · boost 1.15 (surging).
+- **Doppler** (the roadmap item): a seamless-looping whoosh on every missile (`Sfx.attach_loop`, physics-step tracking) + the chase camera as the listener half. That's the only doppler pair; it's free otherwise.
+
+### THE BENCH RULE HOLDS — judge from the Desktop, not from prose
+`tests/_render_sfx.tscn` renders through the **same static synth funcs** the game bakes (fixed noise seeds — byte-equal). On the Desktop at **`Desktop\ufo-hums\sfx\`**:
+- `sfx_sampler.wav` — all 14, numbered order, each twice, peak-matched (character on trial): **1 beam_loop (2.2s of the sustained abduction hum) · 2 voomp** · 3 swipe · 4 gun · 5 sniper · 6 torpedo · 7 mine_drop · 8 deflect · 9 blast · 10 boom · 11 hit · 12 grumble · 13 special · 14 whoosh
+- `sfx_mix_balance.wav` — same order once at in-game relative levels (balance on trial)
+- `voomp_run_demo.wav` — the abduction grammar: hum underneath, a six-capture run climbing the ladder, then the reset
+
+**Dials** (Tuning, + NUMBERS.md table): `sfx_master` 0.7 (0 = kill switch) · `sfx_beam_gain` / `sfx_weapon_gain` / `sfx_boom_gain` / `sfx_voice_gain` · `sfx_run_window` · `sfx_unit_size` 12 / `sfx_max_distance` 160 · `sfx_grumble_min_damage` 4. Per-sound balance = `sfx.gd LEVELS`.
+
+### Verified
+Throwaway harness (deleted) **39/39** — all 14 baked with sane durations · whoosh loop seam ≤ the largest in-signal step · the run ladder climbing, per-owner, resetting on lapse · `sfx_master` 0 silencing · `attach_loop` parented with doppler on · a 1-damage wall graze NOT grumbling and a 10-damage hit grumbling · full bank re-synth timed at 130 ms. · **All 4 probes PASS** (shell 11/11, kansas, population, crucible) · **all 17 playable test scenes + the menu headless exit 0, zero ERROR/SCRIPT ERROR** · the render tool wrote all three WAVs clean.
+
+### How to playtest this batch
+- **Listen to the three WAVs first** (`Desktop\ufo-hums\sfx\`) and verdict by number — retunes happen in `sfx.gd`'s recipes and re-render byte-identically.
+- **Then fly.** Hoover a row of humans: does the climbing voomp run feel musical? Fight: can you tell shot/hit/deflect/boom apart with your eyes shut? Get swiped: does the cue read instantly?
+- **Watch the mix against the travel hum** — events should sit clearly above the bed without startling. `sfx_master` is the one knob; family gains next.
+- **A torpedo passing close should doppler.** Subtle by design.
+- **Deliberately NOT built yet** (awaiting your verdicts first): ambience, music, sniper charge tick, drone swarm chatter.
+
+### Suggested commit message
+`6.4 first half round 2: layered/driven event SFX (crunch+grit grammar), sustained abduction beam hum with completion-voomp pitch runs, swipe cue, hurt grumble, special-state whirr, missile doppler`
+
+---
+
+## PREVIOUS (2026-07-29, twenty-second sitting) — **SIX-ITEM USER BATCH: DRONES, SNIPER ×2, START SCREEN, SAUCER MATERIALS, TORPEDO** — ⏳ UNPLAYED
 
 **Six asks, all built and verified — plus four bugs the investigation turned up that Mike did not report, one of which has been shipping wrong.** Note the previous three batches are ALSO still unplayed; their checklists stand.
 

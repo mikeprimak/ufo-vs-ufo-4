@@ -169,6 +169,7 @@ func _fire() -> void:
 	_inner_t = INNER_TIME
 	_burst.global_position = body.global_position
 	_burst.restart()
+	Sfx.play("blast", body.global_position)
 
 	var center := body.global_position
 	for c in GameState.combatants():

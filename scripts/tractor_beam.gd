@@ -24,6 +24,8 @@ var _pulse := 0.0             # flash on capture, on each completed voomp, and o
 
 var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
+var _hum: AudioStreamPlayer3D = null  # the sustained abduction sound (see _update_hum)
+var _hum_gain := 0.0                  # 0..1 eased — no clicks at either end
 
 @onready var player: CharacterBody3D = get_parent()
 # null on rivals — they consume vehicles without gaining items until the
@@ -60,6 +62,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_hum(delta)  # above the wreck gate so a death fades the hum instead of freezing it
 	if player.is_wrecked():  # beam is dead too; risers already in flight finish on their own
 		_cone.visible = false
 		return
@@ -93,6 +96,9 @@ func _grab(obj: Node3D) -> void:
 func _on_abducted(obj: Node3D) -> void:
 	_transit.erase(obj)
 	_pulse = 1.0
+	# the voomp lands WITH the loot (2026-07-31 rework: the grab itself is the
+	# sustained hum now) — hoovering a row climbs the pentatonic run (§11)
+	Sfx.voomp(player, player.global_position)
 	match obj.yield_kind():
 		"offensive":
 			if _slots:
@@ -202,8 +208,10 @@ func _scan_for_thief(p: Vector3) -> void:
 ## Hand the whole in-transit catch to the thief. Their transit restarts (the
 ## re-inflate + re-suck is the transfer tell), our beam flashes as it dies,
 ## and the thief plays the automatic dive-under (§4.3 — the primary visual
-## tell; sound cue lands with all audio at Phase 6, same as the voomp).
+## tell) under the §4.4 "distinct sound cue" — nothing else in the mix rises
+## like the swipe sweep, so a steal is audible before it is legible.
 func _robbed_by(thief_beam: Node3D, thief: Node3D) -> void:
+	Sfx.play("swipe", player.global_position)
 	for obj in _transit:
 		if not is_instance_valid(obj):
 			continue
@@ -252,6 +260,27 @@ func _snap_to_ground(pos: Vector3) -> Vector3:
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return Vector3(pos.x, hit.position.y + 0.02, pos.z) if hit else pos
+
+
+## THE SUSTAINED ABDUCTION SOUND (2026-07-31 user ruling: "the abducting sound
+## is a little brrrp. it should be a sustained sound that runs while u are
+## abducting" — supersedes the per-grab one-shot). The beam-loop hum runs while
+## anything is in transit — fast fade in, quicker fade out, player built lazily
+## on the first grab. Every saucer's beam hums; it's positional, so a lit beam
+## across the map SOUNDS like a lit beam too.
+func _update_hum(delta: float) -> void:
+	var want := 1.0 if not _transit.is_empty() and not player.is_wrecked() else 0.0
+	_hum_gain = lerpf(_hum_gain, want, 1.0 - exp(-(12.0 if want > 0.5 else 8.0) * delta))
+	if _hum_gain < 0.02:
+		if _hum != null and _hum.playing:
+			_hum.stop()
+		return
+	if _hum == null:
+		_hum = Sfx.attach_loop(self, "beam_loop")
+	if not _hum.playing:
+		_hum.play()
+	# base level re-read live so the family dials keep working mid-hum
+	_hum.volume_db = Sfx.db_for("beam_loop") + linear_to_db(_hum_gain)
 
 
 ## Camera hook: something in transit = the camera's brief beam zoom-out.

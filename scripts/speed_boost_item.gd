@@ -53,6 +53,8 @@ func activate() -> void:
 	_t = Tuning.item_boost_s
 	if _aura == null:
 		_build_aura()
+	# the glass whirr (reserved for special states), pitched UP — surging
+	Sfx.play("special", (get_parent() as Node3D).global_position, 1.15)
 
 
 func is_boosting() -> bool:

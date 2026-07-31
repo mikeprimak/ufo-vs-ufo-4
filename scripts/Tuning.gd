@@ -45,6 +45,18 @@ var engine_accent_jitter := 0.3          # ± fraction randomising every interva
 # ---- nothing (revs rejected twice); the recipe above is untouched.
 var engine_bob_quiet := 0.20             # level at the TOP of the bob (the knob's resting 20%)
 var engine_bob_loud := 0.40              # level at the BOTTOM of the bob (the knob's 40%)
+# ---- 6.4 EVENT SFX (scripts/sfx.gd — synthesised at boot, no audio files).
+# ---- Per-sound balance lives in sfx.gd LEVELS; these are the by-ear dials:
+# ---- one master and one gain per family, so "weapons too loud" is one number.
+var sfx_master := 0.7                    # everything; 0 = silence all event SFX
+var sfx_beam_gain := 1.0                 # voomp / gulp / swipe
+var sfx_weapon_gain := 1.0               # gun / sniper / torpedo / mine drop / deflect / whoosh
+var sfx_boom_gain := 1.0                 # explosions, radial blast, impact ticks
+var sfx_voice_gain := 1.0                # the hurt grumble + special-state glass whirr
+var sfx_run_window := 1.8                # s — captures inside this window climb the voomp pitch run
+var sfx_unit_size := 12.0                # 3D attenuation knee (bigger = carries further)
+var sfx_max_distance := 160.0            # beyond this a positional sound is culled
+var sfx_grumble_min_damage := 4.0        # wall grazes (1-3) don't trigger the hurt voice
 var cam_breath_fov_deg := 0.6            # idle camera FOV breathing, barely-there
 var cam_breath_hz := 0.06                # one breath ~17 s; fades out in action
 

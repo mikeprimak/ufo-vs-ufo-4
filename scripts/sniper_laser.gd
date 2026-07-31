@@ -242,6 +242,7 @@ func _fire() -> void:
 	_slots.consume_offensive()
 	_telegraph.visible = false
 	var from := _muzzle()
+	Sfx.play("sniper", from)
 	var dir := _fwd()
 	var end := from + dir * Tuning.sniper_range
 

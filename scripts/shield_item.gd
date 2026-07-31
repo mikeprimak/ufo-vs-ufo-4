@@ -144,6 +144,9 @@ func activate() -> void:
 	active = true
 	_flash = 1.0
 	_apply_identity()
+	# the glass whirr — reserved by user ruling for special states (shield/cloak/
+	# boost), spent on exactly those three; the pitch names which one
+	Sfx.play("special", player.global_position)
 
 
 ## The bubble wears the owner's colour like everything else it emits (CLAUDE.md's
@@ -171,6 +174,7 @@ func deflect_dir(hit_pos: Vector3, shooter_pos: Vector3) -> Vector3:
 	if not active:
 		return Vector3.ZERO
 	_flash = 1.0
+	Sfx.play("deflect", hit_pos, randf_range(0.95, 1.05))
 
 	# the revenge roll: straight back at the shooter, smeared in a narrow cone
 	var to_shooter := shooter_pos - hit_pos

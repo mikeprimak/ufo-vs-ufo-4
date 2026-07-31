@@ -97,6 +97,7 @@ func _launch(index: int, target: Node3D) -> void:
 	var lateral := 0.0 if n < 2 else (float(index) / float(n - 1) - 0.5) * Tuning.missile_spread
 	var muzzle := body.global_position + dir * MUZZLE_OFFSET + right * lateral
 	_next_missile().activate(muzzle, dir, target, body, index > 0)
+	Sfx.play("torpedo", muzzle, 1.0 if index == 0 else 0.92)
 
 
 func _next_missile() -> Node3D:

@@ -152,6 +152,24 @@
 | **THE BOB SWELL** (2026-07-28 user ruling) | the whole mix is scaled by a level riding `player_ufo.bob_norm()`: `engine_bob_quiet` **0.20** at the TOP of the bob → `engine_bob_loud` **0.40** at the BOTTOM. Interpolated per sample across the buffer | the user performed this rather than describing it: *"I held my hand on the speaker volume knob at 20%. As the ufo bobbed DOWN I raised it to 40%, as it ascended I lowered it back — as though the ufo sinking makes the engines thrum up a bit to lift it again."* **This is NOT pass 1's bob hum returning**: that moved PITCH cyclically, which is what made it an event you had to endure. This moves LEVEL only — literally what a volume knob does. Pitch still tracks nothing; revs stay rejected twice over. The recipe above is byte-untouched underneath. NB the bob flattens with speed, so travelling flat out settles at a steady 30% |
 | **THE ACCENT BUS** | `accent_started(kind, dur)` signal + `accent_env(kind)` live 0..1 | user contract: future antenna lights and hull micro-wobbles read the SAME envelope number as the audio. Wobbles ride the Visual node only — never yaw (facing is aim) |
 
+## 6.4 EVENT SFX — every other sound in the game (2026-07-31 first pass, ⏳ awaiting Mike's ear)
+**All synthesised at boot** (`scripts/sfx.gd`, autoload `Sfx` — ~130 ms once, before the menu shows; no audio files, licence-clean). Judged from `Desktop\ufo-hums\sfx\` samplers rendered by `tests/_render_sfx.tscn` through the SAME static synth funcs the game bakes — bench and game cannot disagree. Per-sound balance is `sfx.gd LEVELS`; the dials below are the by-ear handles.
+
+| Value | Start | Notes |
+|---|---|---|
+| `sfx_master` | **0.7** | everything; 0 = kill switch for all event SFX |
+| `sfx_beam_gain` | 1.0 | the sustained beam-loop hum (runs while abducting — 2026-07-31 ruling) / completion voomp / swipe |
+| `sfx_weapon_gain` | 1.0 | gun zap / sniper / torpedo / mine drop / deflect / missile whoosh |
+| `sfx_boom_gain` | 1.0 | wreck + missile + mine booms, radial blast, impact ticks |
+| `sfx_voice_gain` | 1.0 | the hurt GRUMBLE + special-state glass whirr |
+| `sfx_run_window` | **1.8 s** | THE VOOMP RUN (ECONOMY_V2 §11 "musical hoovering"): captures **completing** for the same beam inside this window climb a minor-pentatonic ladder (0/3/5/7/10/12/15/17 semitones), reset on lapse; per-owner. The grab itself is the sustained hum, not a one-shot (2026-07-31) |
+| `sfx_unit_size` / `sfx_max_distance` | 12 / 160 | 3D attenuation knee / cull range for positional sounds |
+| `sfx_grumble_min_damage` | **4** | wall grazes (1–3 dmg) never trigger the hurt voice |
+| Playback | 12 pooled `AudioStreamPlayer3D` + 4 flat, oldest stolen | impact ticks rate-limited 80 ms; grumble 1.4 s |
+| Banked sounds SPENT (as reserved) | GRUMBLE (round-6 "sounds like taking damage") = player hurt voice · GLASS WHIRR ("reserved for special states") = shield 1.0 / cloak 0.85 / boost 1.15 activation pitch | hit tick + grumble hang off the ONE `GameState.damage_dealt` signal, per CLAUDE.md |
+| Doppler | missile flight whoosh loop (`Sfx.attach_loop`, physics-step tracking) + chase camera listener | the only doppler pair; free otherwise |
+| Still open in 6.4 | ambience + music | next change set; sniper charge tick and drone-swarm chatter deliberately unbuilt until the first verdicts land |
+
 ## Shell / game flow (2026-07-27 user ask — menu → game → results)
 | Value | Start | Notes |
 |---|---|---|

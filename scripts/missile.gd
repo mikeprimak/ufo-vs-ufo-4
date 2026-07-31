@@ -42,6 +42,7 @@ var _speed_rate := 0.0        # /s the mult climbs; 0 = already at full speed
 
 var _looked := false
 var _glow: MeshInstance3D = null
+var _whoosh: AudioStreamPlayer3D = null  # flight loop; doppler rides the physics step
 
 @onready var trail: CPUParticles3D = $Trail
 
@@ -133,12 +134,17 @@ func activate(from: Vector3, dir: Vector3, target: Node3D, shooter: CollisionObj
 	look_at(from + _dir, up)
 	visible = true
 	trail.emitting = true
+	if _whoosh == null:  # lazily on first flight — the pool builds before Sfx matters
+		_whoosh = Sfx.attach_loop(self, "whoosh")
+	_whoosh.play()
 	set_physics_process(true)
 
 
 func deactivate() -> void:
 	visible = false
 	trail.emitting = false
+	if _whoosh != null:
+		_whoosh.stop()
 	set_physics_process(false)
 
 
@@ -178,6 +184,7 @@ func _physics_process(delta: float) -> void:
 	query.collide_with_areas = true
 	var result := get_world_3d().direct_space_state.intersect_ray(query)
 	if result:
+		Sfx.play("boom", result.position, 1.3, 0.55)  # smaller, brighter than a wreck
 		exploded.emit(result.position, result.collider)
 		deactivate()
 		return
@@ -188,6 +195,7 @@ func _physics_process(delta: float) -> void:
 
 	_life -= delta
 	if _life <= 0.0:  # fizzle in the air — the "it missed" beat
+		Sfx.play("boom", global_position, 1.5, 0.3)  # a fizzle, not a kill
 		exploded.emit(global_position, null)
 		deactivate()
 

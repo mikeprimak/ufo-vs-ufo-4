@@ -94,6 +94,7 @@ func activate() -> void:
 	_mines[i].global_position = body.global_position
 	_mines[i].visible = true
 	_armed[i] = Tuning.mine_arm_s
+	Sfx.play("mine_drop", _mines[i].global_position)
 
 
 func _process(delta: float) -> void:
@@ -132,6 +133,7 @@ func _detonate(i: int) -> void:
 	_armed[i] = INF
 	_burst.global_position = at
 	_burst.restart()
+	Sfx.play("boom", at, 1.1, 0.85)
 	for c in GameState.combatants():
 		var e := c as Node3D
 		# no owner exemption in the blast either — your own mine hurts you

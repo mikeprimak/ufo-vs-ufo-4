@@ -110,6 +110,7 @@ func activate(at: Vector3) -> void:
 func die() -> void:
 	_burst.global_position = global_position
 	_burst.restart()
+	Sfx.play("boom", global_position, 1.8, 0.35)  # small craft, small pop — same language
 	active = false
 	visible = false
 	_beam.visible = false
@@ -217,6 +218,7 @@ func _try_laser() -> void:
 		return  # something between us — no shot through cover (or through the owner)
 	var hit_pos: Vector3 = hit.position if not hit.is_empty() else target.global_position
 	_flash_beam(hit_pos)
+	Sfx.play("gun", global_position, 1.35, 0.4)  # a smaller gun, up a third and quiet
 	if not (target.has_method("bullet_deflect")
 			and target.bullet_deflect(hit_pos, global_position) != Vector3.ZERO) \
 			and target.has_method("take_hit"):

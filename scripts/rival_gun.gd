@@ -114,7 +114,9 @@ func _fire() -> void:
 	dir = dir.rotated(perp, randf() * deg_to_rad(error)).normalized()
 
 	var tracer := _next_tracer()
-	tracer.activate(body.global_position + dir * Tuning.gun_muzzle_offset, dir, body)
+	var muzzle := body.global_position + dir * Tuning.gun_muzzle_offset
+	tracer.activate(muzzle, dir, body)
+	Sfx.play("gun", muzzle, randf_range(0.94, 1.06))
 
 
 func _next_tracer() -> Node3D:

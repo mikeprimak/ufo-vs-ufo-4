@@ -162,6 +162,7 @@ func _fire() -> void:
 	# clear of the WIDEST saucer's collider (a Mothership's rim is 1.82u), because
 	# the bolt now grows forward from exactly here — see gun_tracer._make_bolt
 	var muzzle := player.global_position + dir * Tuning.gun_muzzle_offset
+	Sfx.play("gun", muzzle, randf_range(0.94, 1.06))  # jitter or 10 rounds/s reads as a buzzer
 	var tracer := _next_tracer()
 	tracer.activate(muzzle, dir, player)
 	_flash.global_position = muzzle

@@ -164,6 +164,7 @@ func explode() -> void:
 	_trail.emitting = false
 	_burst.global_position = entity.global_position
 	_burst.restart()
+	Sfx.play("boom", entity.global_position)  # THE bang — every Health death lands here
 
 
 ## The wreck trail follows the tumbling hull — called from the body's wipeout.

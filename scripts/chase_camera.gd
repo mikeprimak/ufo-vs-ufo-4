@@ -41,6 +41,8 @@ func _ready() -> void:
 	boost = player.get_node_or_null("SpeedBoostItem")
 	beam = player.get_node_or_null("TractorBeam")
 	sniper = player.get_node_or_null("SniperLaser")
+	# doppler listener half (6.4): the missile whoosh carries it; free otherwise
+	doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	fov = Tuning.cam_fov
 	global_position = _desired_position()
 	_orient()

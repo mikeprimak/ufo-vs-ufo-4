@@ -51,6 +51,8 @@ var _ghost: StandardMaterial3D = null  # one material shared by this saucer's me
 ## Deploy (from the defensive slot).
 func activate() -> void:
 	_left = Tuning.cloak_s
+	# the glass whirr (reserved for special states), pitched DOWN — vanishing
+	Sfx.play("special", body.global_position, 0.85)
 
 
 func is_cloaked() -> bool:
