@@ -74,6 +74,19 @@ const IDENTITY_COLORS: Array[Color] = [
 ## approved, and this ruling was about the other world.
 const PALETTE_NIGHT := 0
 const PALETTE_BLUE := 1
+## REAL (2026-07-31 user ask, the third experiment): the imported assets are
+## shown AS THEY SHIPPED — realistic colours, no repaint, no toon banding, no
+## outlines, no value ladder. "I want to see them with their existing look;
+## maybe only the lighting of the arena can impact them." So this mode does as
+## close to NOTHING as the identity system allows:
+##   · world + pickups keep their MTL materials untouched (paint_pickup is a
+##     no-op; the Ember/Beacon accents are emissive already and survive);
+##   · saucers still paint whole-body identity colour (metal/glass/lights, the
+##     BLUE recipe) — one colour per combatant is load-bearing (2026-07-27
+##     ruling) and the saucer is not an imported asset, so nothing is betrayed;
+##   · identity pool is the NIGHT set (azure player) — the BLUE pool exists to
+##     avoid blue-on-blue camouflage, which a realistic world doesn't have.
+const PALETTE_REAL := 2
 
 ## Set by the arena builder in _enter_tree, which runs before any saucer or
 ## abductable _ready (Godot propagates enter_tree across the whole added subtree
@@ -166,6 +179,8 @@ static func color_for_combatant(body: Node) -> Color:
 ## OUTLINE half is unaffected: outlines are silhouette, not shading, and the blue
 ## spec §5 keeps them on saucers and abductables.
 static func toonify(root: Node, outline: bool) -> void:
+	if palette == PALETTE_REAL:
+		return   # assets keep their shipped look — no banding, no outlines
 	if palette == PALETTE_BLUE:
 		if outline:
 			_outline_only(root)
@@ -237,10 +252,13 @@ static func apply_identity(root: Node, color: Color) -> void:
 ## distance or angle, and because the whole hull is the colour there is nothing
 ## to occlude when it banks or spins.
 static func paint_saucer(body: Node, visual: Node3D, color: Color) -> void:
-	if palette != PALETTE_BLUE:
+	if palette == PALETTE_NIGHT:
 		toonify(body, true)
 		apply_identity(visual, color)
 		return
+	# BLUE and REAL both paint the whole craft in the identity colour (metal
+	# hull / glass dome / hot lamps) — in REAL the world is realistic, so the
+	# vivid one-colour craft is what keeps combatants readable against it.
 	# SKIP_IN_HULL is not optional here: shield_item.gd parents its bubble under
 	# the saucer's Visual on purpose (so it bobs and wobbles with the hull), and
 	# painting a transparent energy shell with the opaque hull material would wrap
@@ -275,6 +293,8 @@ static func _part_class(mi: MeshInstance3D) -> String:
 ## NIGHT keeps the per-scene night colours; BLUE makes the WHOLE object uniform
 ## warm-white emissive — the whole cow, the whole tractor, the whole farmer.
 static func paint_pickup(root: Node) -> void:
+	if palette == PALETTE_REAL:
+		return   # the whole point of the mode: the model IS the look
 	if palette != PALETTE_BLUE:
 		toonify(root, true)
 		return
@@ -400,7 +420,7 @@ static func _lit_material() -> StandardMaterial3D:
 ## The heightfield's material. NIGHT bands it in-shader over the district vertex
 ## colours; BLUE just lights those same vertex colours normally (2026-07-28).
 static func terrain_material() -> Material:
-	if palette != PALETTE_BLUE:
+	if palette == PALETTE_NIGHT:
 		var m := ShaderMaterial.new()
 		m.shader = TERRAIN_SHADER
 		return m

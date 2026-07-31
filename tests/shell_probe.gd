@@ -57,6 +57,7 @@ func _ck(what: String, ok: bool, detail := "") -> void:
 
 func _run() -> void:
 	await _buttons()
+	await _select_flow()
 	await _loads()
 	print("[shell_probe] %s — %d/%d" % ["PASS" if _fail == 0 else "FAIL",
 			_pass, _pass + _fail])
@@ -87,6 +88,29 @@ func _buttons() -> void:
 	_ck("dpad_still_navigates",
 			cur2 != null and String(cur2.name) == "MainMenu",
 			"scene=%s" % (cur2.name if cur2 else "<null>"))
+
+
+## The arena select screen (2026-07-31) sits between the menu and the match:
+## START must land on it, and a select press on IT must load a real arena.
+## The first entry is Sector 51, so this also leaves selected_arena on the
+## default for the _loads rounds below.
+func _select_flow() -> void:
+	await _menu()
+	_pad(JOY_BUTTON_A)
+	await _frames(10)
+	var cur: Node = get_tree().current_scene
+	_ck("start_opens_arena_select",
+			cur != null and String(cur.name) == "ArenaSelect",
+			"scene=%s" % (cur.name if cur else "<null>"))
+	if cur == null or String(cur.name) != "ArenaSelect":
+		return
+	_pad(JOY_BUTTON_A)          # first entry (SECTOR 51) has focus from frame one
+	await _frames(SETTLE)
+	cur = get_tree().current_scene
+	_ck("select_press_loads_arena",
+			cur != null and String(cur.name) != "ArenaSelect"
+			and String(cur.name) != "MainMenu",
+			"scene=%s" % (cur.name if cur else "<null>"))
 
 
 ## Load the arena repeatedly. Everything here has to be identical every round —

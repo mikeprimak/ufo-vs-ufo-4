@@ -28,8 +28,7 @@ const ACCENT := Color(0.30, 0.78, 1.0)      # the player's azure identity colour
 const HULL := Color(0.102, 0.102, 0.141)    # §4.6 saucer value
 
 var _stars: Array[Vector3] = []   # x, y as 0-1 of the viewport, z = radius
-var _box: VBoxContainer           # the two buttons — swapped for LOADING on start
-var _loading: Label
+var _box: VBoxContainer           # the two buttons
 var _starting := false            # one start per menu, whatever pressed it
 
 
@@ -85,20 +84,6 @@ func _build() -> void:
 	_box.add_child(quit)
 	start.grab_focus()
 
-	_loading = Label.new()
-	_loading.text = "ENTERING  THE  ARENA…"
-	_loading.add_theme_font_size_override("font_size", 26)
-	_loading.add_theme_color_override("font_color", ACCENT)
-	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_loading.set_anchors_preset(Control.PRESET_CENTER)
-	_loading.offset_left = -300.0
-	_loading.offset_right = 300.0
-	_loading.offset_top = -10.0
-	_loading.offset_bottom = 30.0
-	_loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_loading.visible = false
-	add_child(_loading)
-
 	var nav := MenuNav.new()
 	nav.name = "MenuNav"
 	add_child(nav)
@@ -147,25 +132,17 @@ func _plate(bg: Color, edge_a: float) -> StyleBoxFlat:
 	return s
 
 
-## START GAME, with a frame in between (2026-07-29). Building Sector 51 blocks
-## the main thread for a third of a second here and longer on the low-spec
-## target, and the menu used to change scene in the same breath as the press —
-## so the last thing on screen was a menu that had stopped responding, and the
-## reasonable thing to do about that is press the button again. The label goes up
-## and gets a rendered frame of its own BEFORE the load starts, so the freeze
-## reads as "loading" instead of as "nothing happened".
-##
-## `_starting` is the other half: whatever you pressed it with — mouse, ENTER,
-## any pad button — this menu starts exactly one game.
+## START GAME goes to the ARENA SELECT screen now (2026-07-31 user ask), which
+## is a UI scene and loads instantly — the loading beat moved there, onto the
+## press that actually builds an arena. The deferred call keeps the 2026-07-29
+## rule (never change scene from inside input dispatch: a mouse click emits
+## `pressed` mid-event), and `_starting` still means one departure per menu no
+## matter what pressed it.
 func _start_game() -> void:
 	if _starting:
 		return
 	_starting = true
-	_box.visible = false
-	_loading.visible = true
-	await get_tree().process_frame   # let the label actually reach the screen
-	await get_tree().process_frame
-	GameState.start_game()
+	GameState.go_to_arena_select.call_deferred()
 
 
 func _quit() -> void:

@@ -36,6 +36,13 @@ signal kill_scored(killer: Node, victim: Node)
 ## arena all agree on them.
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const GAME_SCENE := "res://tests/arena_test.tscn"
+const ARENA_SELECT_SCENE := "res://scenes/ui/arena_select.tscn"
+
+## Which arena the next start loads (2026-07-31: "once I tap start game, a
+## select arena screen comes up"). Set by the arena select screen; lives here
+## because this is an autoload, so PLAY AGAIN naturally restarts the SAME arena
+## and the choice survives a trip back to the menu.
+var selected_arena := GAME_SCENE
 
 var match_time_left := 0.0
 var match_running := false
@@ -68,7 +75,14 @@ func start_match() -> void:
 
 func start_game() -> void:
 	_leave_match()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file(selected_arena)
+
+
+## The stop between the menu and the arena. A UI scene, so no loading beat is
+## needed on the way IN — the beat lives on the select screen's own choice.
+func go_to_arena_select() -> void:
+	_leave_match()
+	get_tree().change_scene_to_file(ARENA_SELECT_SCENE)
 
 
 func play_again() -> void:

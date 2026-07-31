@@ -6,7 +6,32 @@
 >
 > Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
 
-## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 4 — parallel window) — **WEAPONS BATCH: 5 NEW ITEMS + MINE/CLOAK/SNIPER REWORKS** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 5 — parallel window) — **ARENA SELECT + TWO REAL-PALETTE ARENAS: GREEN RIVER (day farm) & GROOM LAKE (Nevada night)** — ⏳ UNPLAYED
+
+**User spec, built whole in a second window while the weapons window ran.** Top rule per the ask: low-spec playability governs every choice; no existing art spec followed — realistic colours, imported models shown AS SHIPPED.
+
+### What changed
+- **ARENA SELECT** (`scenes/ui/arena_select.tscn` + `scripts/arena_select.gd`): START GAME → choose SECTOR 51 / KANSAS / GREEN RIVER / GROOM LAKE (+ BACK, ESC/B works). Same primitive night-sky look as the menu; MenuNav wired (any non-D-pad button selects); one choice per screen, deferred presses, the LOADING beat lives on the select press now. `GameState.selected_arena` (autoload var) → PLAY AGAIN restarts the same arena. `shell_probe` grew `start_opens_arena_select` + `select_press_loads_arena` — **13/13 PASS**.
+- **PALETTE_REAL** in ArtPipeline: pickups/world keep imported MTL materials (no-ops), saucers whole-body identity (metal/glass/lights recipe, NIGHT colour pool — azure player), terrain = lit vertex colours. NIGHT and BLUE byte-untouched.
+- **GREEN RIVER** (`scripts/farmland_arena.gd`, play at `tests/farmland_test.tscn`): daytime valley — ProceduralSky sun, light aerial fog. VERTICALITY: two 13-16u hills (hilltop farm = king-of-the-hill), river carved 7u down (a trench lane, gorges through the rim), **two bridges: deck IS a collider on purpose — fly UNDER along the river, ride OVER when crossing**, orchard of tree obstacles NE, mountainside west with boulder foothills. 8 farmsteads (colliders primitive, Quaternius shells as-shipped), wheat/corn/pine/fence decor batched: 509 instances in 13 draws. 80 slots/5 districts.
+- **GROOM LAKE** (`scripts/nevada_arena.gd`, play at `tests/nevada_test.tscn`): Nevada night — retuned night_sky (small hard moon, more stars), generous ambient. Fenced floodlit BASE (hangars, barracks with glowing window strips, control tower, guard towers, parked tank/car models; fence = decor under hover, **every light is an emissive mesh + additive cone — zero light nodes**), 20u CANYON west, playa + lit runway east (sniper country), container BONEYARD south (14u stacks = real cover), rocky RIDGE north. 436 decor instances in 32 draws. 80 slots/5 districts.
+- **Assets**: Ultimate Nature Pack (Quaternius, CC0 — licence shipped) → 27 models in `assets/models/nature/` (trees, rocks, cacti, wheat, corn, bushes). `tests/_shot_arenas.tscn` kept as the render tool for both (NOT yet run — Mike was using the machine; renders of the new arenas are an easy first check next sitting).
+- **Tuning.gd untouched** (parallel-window discipline): arena numbers are builder consts, same as the other arenas.
+
+### Verified
+`farmland_test` + `nevada_test` headless exit 0, zero errors (Green River 738ms build, 81 obstacles; Groom Lake 553ms, 36) · `shell_probe` **13/13** · kansas/population/crucible probes PASS · `arena_test`, `kansas_test`, both menu scenes exit 0 clean.
+
+### How to playtest
+- Menu → START → pick each arena once; pad-only pass; BACK and ESC.
+- **Green River:** run the river under a bridge while a rival crosses over it; fight around the hilltop farm (does terrain-as-cover read?); weave the orchard; check the models look right in daylight (they've only ever been seen repainted).
+- **Groom Lake:** does the base read as THE hot zone (lit target, best loot)? Drop into the canyon mid-fight — does vanishing work? Sniper on the playa. F3 in both — these are the first REAL-palette worlds, watch draw calls vs Kansas.
+
+### Suggested commit message
+`Arena select screen + two REAL-palette arenas: Green River (day farm valley, river/bridges/hills) and Groom Lake (Nevada night, floodlit base + canyon); PALETTE_REAL mode; Quaternius nature pack`
+
+---
+
+## PREVIOUS (2026-07-31, twenty-third sitting, part 4 — parallel window) — **WEAPONS BATCH: 5 NEW ITEMS + MINE/CLOAK/SNIPER REWORKS** — ⏳ UNPLAYED
 
 **All user-specced, one message.** (Built in a second Claude window alongside part 3's perf work — the shared files touched were the three arenas' district pool tables, `combat_hud.gd` and `Tuning.gd`; both change sets merged cleanly.)
 

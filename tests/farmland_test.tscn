@@ -1,0 +1,58 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://tests/farmland_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/arena/farmland.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_ufo.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="4_cam"]
+[ext_resource type="PackedScene" path="res://scenes/rivals/rival_ufo.tscn" id="5_rival"]
+[ext_resource type="PackedScene" path="res://scenes/ground/shotgunner.tscn" id="8_shotgunner"]
+[ext_resource type="Script" path="res://scripts/arena_bounds.gd" id="9_bounds"]
+
+[node name="FarmlandTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="GreenRiver" parent="." instance=ExtResource("2_arena")]
+
+[node name="PlayerUFO" parent="." instance=ExtResource("3_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12, 185)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+script = ExtResource("4_cam")
+target_path = NodePath("../PlayerUFO")
+
+[node name="Rivals" type="Node3D" parent="."]
+
+[node name="Rival1" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 170, 15, 0)
+saucer_id = "mothership"
+
+[node name="Rival2" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 15, -40)
+saucer_id = "scout"
+
+[node name="Rival3" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 15, -170)
+saucer_id = "interceptor"
+
+[node name="Rival4" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 124, 15, 124)
+saucer_id = "harvester"
+
+[node name="Rival5" parent="Rivals" instance=ExtResource("5_rival")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110, 15, 130)
+saucer_id = "classic"
+
+[node name="Shotgunners" type="Node3D" parent="."]
+
+[node name="S1" parent="Shotgunners" instance=ExtResource("8_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 60)
+
+[node name="S2" parent="Shotgunners" instance=ExtResource("8_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90, 0, -60)
+
+[node name="S3" parent="Shotgunners" instance=ExtResource("8_shotgunner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -80, 0, -110)
+
+[node name="ArenaBounds" type="Node" parent="."]
+script = ExtResource("9_bounds")
+player_path = NodePath("../PlayerUFO")
