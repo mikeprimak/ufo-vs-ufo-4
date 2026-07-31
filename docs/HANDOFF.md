@@ -2,7 +2,33 @@
 
 > Read me first each session. Update at the end of every change set.
 
-## ⚑ CURRENT (2026-07-31, twenty-third sitting) — **ROADMAP 6.4 FIRST HALF: EVENT SFX, ROUND 2** — ⏳ ROUND-2 SAMPLERS ON DESKTOP
+## ⚑ CURRENT (2026-07-31, twenty-third sitting, part 2) — **ROADMAP 6.2: REAL MODELS, VIA QUATERNIUS CC0** — ⏳ UNPLAYED
+
+**The Synty import, without Synty.** Mike dropped a zip library into `3d-low-poly-assets/` (now `.gdignore`d so the editor never crawls it) and named six packs: Farm Buildings, Tank Pack, Realistic Car Pack, Posed Background Characters, Buildings pack, Farm Animals. **All CC0 1.0 public domain** (verified per-pack; the Buildings zip ships no licence file — flagged in `assets/models/buildings/LICENSE_NOTE.txt`). 45 OBJ models copied to `assets/models/{farm,buildings,tanks,cars,people,animals}` with licences beside them.
+
+### The two mechanisms (`scripts/model_lib.gd`)
+- **Pickups swap their primitives for models at `_ready`, BEFORE the palette paints** (`ModelLib.dress_pickup`, called from `human.gd` / `abductable_vehicle.gd`): humans = 12 posed characters (standing/walking/running/looking-up/covering-eyes — random per instance) · military = the four tanks, **keyed to the item yielded** (a missile carrier always looks like one) · civilian = 7 cars, varied · livestock = cow/horse/pig/sheep/llama at per-species heights. The Ember/Beacon/RunningLight emissive accents survive the swap. **Both palettes verified by render:** blue = uniform warm white (unchanged rule), night = toonified MTL colours + outlines — the cop car and posed farmers at night genuinely look like a game now.
+- **Kansas scenery: colliders NEVER change** — the probe-verified obstacle masses stay primitive; imported models are stretch-fitted decor shells built a shade larger (no z-fighting), luminance-laddered onto the blue value ramp (`_ladder_dress`). Barns (Barn/BigBarn alternating), silos + grain-elevator bins (ladders and all), farmhouses (5 House variants), the slim farm Windmill at centre, Quaternius fence sections on every fence line, wells + chicken coops as new yard charm.
+
+### Two things a render caught (the pixels keep earning their keep)
+- **`TowerWindmill` is a building-wide Dutch mill** — gorgeous, and a lie over the 1.1u pole collider at the map's busiest point. Swapped for the slim farm `Windmill`; the Dutch mill stays imported for a future arena.
+- **MTL Kd is LINEAR-space**: laddering raw values sent every mid-brown to W_DARK — the chicken coop rendered as a black blob at the fence line. `_ladder_dress` converts `linear_to_srgb()` first.
+
+### Verified
+All 4 probes PASS (Kansas layout/loot/gates unchanged — colliders untouched) · all 20 playable scenes + menu headless exit 0, zero ERROR lines · a paint audit walked all 174 abductable meshes in Kansas: 0 unpainted · 9 windowed renders across both palettes (kept tool: `tests/_shot_kansas.tscn`).
+
+### How to playtest
+- **Kansas first — it's transformed.** Barns/silos/houses/fences in the blue ladder; tanks, cars, people, animals as warm-white silhouettes. Is category-by-silhouette (ECONOMY §5) *better* now? Can you still tell loot from scenery instantly?
+- **Sector 51 for the night look:** toon-banded cars and posed people with ember glows. Check nothing reads as clutter.
+- **Fly INTO things**: collision must feel identical to before (colliders are byte-identical) — call out anywhere a visual overhangs its collider badly (the water towers deliberately kept their primitive look this pass; the model's legs wouldn't have matched the fly-under colliders).
+- **Perf (F3) matters**: real meshes cost more than boxes. Kansas is the heavy one.
+
+### Suggested commit message
+`6.2 via Quaternius CC0: real models for Kansas farms + all pickups (posed people, item-keyed tanks, cars, animals), luminance-laddered blue dressing, licences shipped`
+
+---
+
+## PREVIOUS (2026-07-31, twenty-third sitting, part 1) — **ROADMAP 6.4 FIRST HALF: EVENT SFX, ROUND 2** — ⏳ ROUND-2 SAMPLERS ON DESKTOP
 
 **Back on the main pathway.** 6.2 (Synty POLYGON import) is BLOCKED — Mike doesn't have the packs on disk; he chose to skip to **6.4 audio**. The travel hum was the only sound in the game (every weapon deliberately silent since the racer — "all audio waits for the audio phase"). This is the audio phase.
 

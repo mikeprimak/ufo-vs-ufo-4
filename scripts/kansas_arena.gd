@@ -39,6 +39,7 @@ extends Node3D
 const SEED := 3                   # fixed: deterministic, rebuilt identically every load
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const ModelLib := preload("res://scripts/model_lib.gd")
 
 const MILITARY_SCENE := preload("res://scenes/ground/military_vehicle.tscn")
 const CIVILIAN_SCENE := preload("res://scenes/ground/civilian_vehicle.tscn")
@@ -430,17 +431,13 @@ func _farmstead(at: Vector2, facing: float) -> void:
 
 	# THE BARN — the biggest footprint in the arena and the best hard cover.
 	# 18u tall against hover 9: a saucer cannot see over it or through it.
+	# 6.2: the visual is a Quaternius barn stretch-fitted OVER the collider box
+	# (which stays byte-identical — the probe-verified mass IS the gameplay);
+	# the shell is built slightly larger so coincident faces can't z-fight.
 	_box_obstacle(_v3(at), Vector3(30.0, 18.0, 17.0), yaw, _mat_mass, 1.0)
-	# gambrel roof + the big door, both decor sitting on top of the solid mass
-	var roof := PrismMesh.new()
-	roof.size = Vector3(31.0, 7.0, 17.5)
-	_decor(roof, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE),
-			Vector3(at.x, ground_height(at.x, at.y) + 20.4, at.y)), _mat_roof)
-	var door := BoxMesh.new()
-	door.size = Vector3(9.0, 11.0, 0.6)
-	_decor(door, Transform3D(Basis(Vector3.UP, yaw),
-			Vector3(at.x, ground_height(at.x, at.y) + 5.5, at.y)
-			+ Vector3(-sin(yaw), 0.0, -cos(yaw)) * -8.8), _mat_dark)
+	var barn := "BigBarn" if int(absf(at.x + at.y * 3.0)) % 2 == 0 else "Barn"
+	_model_decor("res://assets/models/farm/%s.obj" % barn,
+			Vector3(30.6, 24.0, 17.6), at, yaw)
 	_doors.append(at + t.rotated(PI * 0.5) * 12.0)
 
 	# PAIRED SILOS beside the barn — the classic profile, and full cover that
@@ -448,13 +445,7 @@ func _farmstead(at: Vector2, facing: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		var sp := at + t * (22.0 * side)
 		_cyl_obstacle(_v3(sp), 4.6, 30.0, _mat_mass, 1.0, 12)
-		var cap := CylinderMesh.new()          # the domed cap, decor
-		cap.top_radius = 1.2
-		cap.bottom_radius = 4.9
-		cap.height = 3.4
-		cap.radial_segments = 12
-		_decor(cap, Transform3D(Basis(), Vector3(sp.x,
-				ground_height(sp.x, sp.y) + 30.6, sp.y)), _mat_roof)
+		_model_decor("res://assets/models/farm/Silo.obj", Vector3(9.8, 33.0, 9.8), sp, 0.0)
 
 	# THE FARMHOUSE, set back across the yard — a second, smaller mass so the
 	# yard between it and the barn is a real pocket rather than an alley.
@@ -463,16 +454,21 @@ func _farmstead(at: Vector2, facing: float) -> void:
 	# over, which is worse than no cover because it looks like it should work.
 	var hp := at + t.rotated(PI * 0.5) * 34.0
 	_box_obstacle(_v3(hp), Vector3(15.0, 16.0, 13.0), yaw, _mat_mass, 1.0)
-	var hroof := PrismMesh.new()
-	hroof.size = Vector3(16.0, 5.0, 13.5)
-	_decor(hroof, Transform3D(Basis(Vector3.UP, yaw),
-			Vector3(hp.x, ground_height(hp.x, hp.y) + 17.4, hp.y)), _mat_roof)
+	var house: String = ["House", "House2", "House3", "House4", "House5"][
+			int(absf(hp.x * 5.0 + hp.y)) % 5]
+	_model_decor("res://assets/models/buildings/%s.obj" % house,
+			Vector3(15.6, 19.0, 13.6), hp, yaw)
 	_doors.append(hp + t.rotated(PI * 0.5) * 9.0)
 
-	# yard dressing, all under hover height and all collider-free
+	# yard dressing, all under hover height and all collider-free — the well and
+	# the chicken coop are new 6.2 charm in the same contract
 	_fence_line(at + t * 30.0, hp + t * 30.0, 6)
 	for i in 3:
 		_hay_bale(at + t * (10.0 * float(i) - 10.0) + t.rotated(PI * 0.5) * 15.0, yaw)
+	_model_decor("res://assets/models/farm/Well.obj", Vector3.ONE * 3.0,
+			at + t * 12.0 + t.rotated(PI * 0.5) * 20.0, yaw, true)
+	_model_decor("res://assets/models/farm/ChickenCoop.obj", Vector3.ONE * 2.6,
+			at - t * 12.0 + t.rotated(PI * 0.5) * 18.0, yaw, true)
 	_pastures.append(at - t.rotated(PI * 0.5) * 22.0)
 
 
@@ -482,6 +478,7 @@ func _grain_elevator(at: Vector2, yaw: float) -> void:
 	for i in 4:
 		var p := at + Vector2(cos(yaw), sin(yaw)) * (float(i) * 9.4 - 14.1)
 		_cyl_obstacle(_v3(p), 4.8, 34.0, _mat_mass, 1.0, 10)
+		_model_decor("res://assets/models/farm/Silo.obj", Vector3(10.2, 34.5, 10.2), p, 0.0)
 	var head := BoxMesh.new()
 	head.size = Vector3(40.0, 9.0, 11.0)
 	_decor(head, Transform3D(Basis(Vector3.UP, -yaw),
@@ -526,15 +523,11 @@ func _water_tower(at: Vector2) -> void:
 func _windmill(at: Vector2) -> void:
 	var base := ground_height(at.x, at.y)
 	_cyl_obstacle(_v3(at), 1.1, 22.0, _mat_trim, 1.0, 6)
-	for i in 8:                                     # the fan, decor
-		var a := TAU * float(i) / 8.0
-		var blade := BoxMesh.new()
-		blade.size = Vector3(0.4, 3.6, 0.12)
-		_decor(blade, Transform3D(Basis(Vector3.FORWARD, a).rotated(Vector3.FORWARD, 0.0),
-				Vector3(at.x + sin(a) * 2.2, base + 22.0 + cos(a) * 2.2, at.y)), _mat_trim)
-	var vane := BoxMesh.new()
-	vane.size = Vector3(0.2, 2.2, 3.4)
-	_decor(vane, Transform3D(Basis(), Vector3(at.x, base + 21.0, at.y + 3.4)), _mat_trim)
+	# 6.2: the slim farm Windmill model around the same probe-verified collider;
+	# the primitive pole reads as the pump shaft. NOT TowerWindmill — that one is
+	# a building-wide Dutch mill over a 1.1u pole, i.e. geometry that lies.
+	_model_decor("res://assets/models/farm/Windmill.obj",
+			Vector3.ONE * 26.0, at, 0.0, true)
 	var tank := CylinderMesh.new()
 	tank.top_radius = 3.4
 	tank.bottom_radius = 3.4
@@ -571,20 +564,18 @@ func _build_outskirts() -> void:
 ## Post-and-rail fencing. DECOR ONLY, always — a fence is shorter than hover
 ## height, so a collider on it would be invisible cover that silently lifts
 ## saucers off the ground. Its whole job is to draw the eye down the lanes.
-func _fence_line(from: Vector2, to: Vector2, posts: int) -> void:
-	for i in posts:
-		var t := float(i) / float(maxi(posts - 1, 1))
-		var p := from.lerp(to, t)
-		var post := BoxMesh.new()
-		post.size = Vector3(0.35, 2.2, 0.35)
-		_decor(post, Transform3D(Basis(), Vector3(p.x,
-				ground_height(p.x, p.y) + 1.1, p.y)), _mat_fence)
-	var mid := from.lerp(to, 0.5)
-	var rail := BoxMesh.new()
-	rail.size = Vector3(from.distance_to(to), 0.22, 0.16)
+## 6.2: built from the Quaternius Fence section, ~6u per segment, ground-snapped
+## per segment so a line over a rise doesn't float. `_posts` kept for callers.
+func _fence_line(from: Vector2, to: Vector2, _posts: int) -> void:
+	var dist := from.distance_to(to)
+	var segs := maxi(int(dist / 6.0), 1)
 	var yaw := atan2(-(to - from).y, (to - from).x)
-	_decor(rail, Transform3D(Basis(Vector3.UP, yaw),
-			Vector3(mid.x, ground_height(mid.x, mid.y) + 1.7, mid.y)), _mat_fence)
+	for i in segs:
+		var p := from.lerp(to, (float(i) + 0.5) / float(segs))
+		var w := _model_decor("res://assets/models/farm/Fence.obj",
+				Vector3(dist / float(segs) + 0.05, 2.2, 0.4), p, yaw)
+		for mi in w.get_children():
+			(mi as MeshInstance3D).material_override = _mat_fence
 
 
 func _fence_arc(radius: float, from_angle: float, span: float, posts: int) -> void:
@@ -874,6 +865,50 @@ func _decor(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	mi.mesh = mesh
 	mi.material_override = mat
 	add_child(mi)
+
+
+## 6.2 (2026-07-31): an imported model as decor, DRESSED ONTO THE LADDER —
+## each surface's source-MTL luminance picks one of the arena's blue values,
+## so a many-coloured Quaternius barn arrives already speaking §2's one-hue
+## value language. Colliders are NEVER these models: the probe-verified
+## obstacle masses stay primitive underneath, and every model shell is built
+## a shade larger so coincident faces can't z-fight.
+func _model_decor(path: String, size: Vector3, at: Vector2, yaw: float,
+		uniform := false) -> Node3D:
+	var wrapper := ModelLib.fitted(path, size, uniform)
+	for mi in wrapper.get_children():
+		_ladder_dress(mi as MeshInstance3D)
+	wrapper.position = Vector3(at.x, ground_height(at.x, at.y), at.y)
+	wrapper.rotation.y = yaw
+	add_child(wrapper)
+	return wrapper
+
+
+## Luminance → the blue value ladder. Thresholds chosen so a typical pack
+## palette (near-black roofs, mid walls, white trim) lands as dark / mass /
+## road / trim in that order.
+func _ladder_dress(mi: MeshInstance3D) -> void:
+	if mi == null or mi.mesh == null:
+		return
+	for s in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(s) as StandardMaterial3D
+		var lum := 0.5
+		if src != null:
+			# MTL Kd values are LINEAR-space (Blender): the coop's "brown" is
+			# 0.117 raw but ~0.36 as seen. Ladder on the PERCEIVED value or every
+			# mid-brown lands on W_DARK and reads as a black blob (render-caught).
+			var c := src.albedo_color.linear_to_srgb()
+			lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+		var mat: Material
+		if lum < 0.18:
+			mat = _mat_dark
+		elif lum < 0.42:
+			mat = _mat_mass
+		elif lum < 0.68:
+			mat = _mat_road
+		else:
+			mat = _mat_trim
+		mi.set_surface_override_material(s, mat)
 
 
 func _cyl_obstacle(pos: Vector3, radius: float, hgt: float, mat: Material,

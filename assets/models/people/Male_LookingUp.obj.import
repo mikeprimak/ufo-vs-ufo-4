@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bksxv3l3cgfwf"
+path="res://.godot/imported/Male_LookingUp.obj-ed83b6eab7d95b1811af33f6e97e8e75.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Male_LookingUp.obj-ed83b6eab7d95b1811af33f6e97e8e75.mesh"]
+
+source_file="res://assets/models/people/Male_LookingUp.obj"
+dest_files=["res://.godot/imported/Male_LookingUp.obj-ed83b6eab7d95b1811af33f6e97e8e75.mesh", "res://.godot/imported/Male_LookingUp.obj-ed83b6eab7d95b1811af33f6e97e8e75.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

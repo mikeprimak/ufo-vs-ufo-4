@@ -10,3 +10,7 @@ Thumbs.db
 *.tmp
 _lift/
 ufo-arena-docs.zip
+# local-only asset staging: raw pack zips/unpacks (CC0 sources; only the
+# selected models under assets/models/ ship) and unchecked reference clips
+3d-low-poly-assets/
+pasted_files/

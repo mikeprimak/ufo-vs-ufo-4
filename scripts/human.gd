@@ -11,6 +11,7 @@ extends Node3D
 signal abducted
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const ModelLib := preload("res://scripts/model_lib.gd")
 const SUCK_POINT_DROP := 0.8   # pull target sits this far under the hull
 const DROP_TIME := 0.7         # s of tumble from the wreck to the ground (cosmetic)
 
@@ -39,6 +40,10 @@ func _ready() -> void:
 	add_to_group("abductable")  # the beam's opt-in flag — scenery never joins
 	add_to_group("humans")      # human-specific subset (rival hunt AI, drop bookkeeping)
 	add_to_group("human")       # materialized (present in the world) — for the pool spawner's field count
+	# 6.2 (2026-07-31): the primitive body is swapped for a posed Quaternius
+	# character BEFORE painting, so the palette paints the real silhouette.
+	# The Ember accent survives the swap (night visibility).
+	ModelLib.dress_pickup(self)
 	# 6.1: banded lighting + the inverted-hull outline — abductables are one of
 	# the two things that outline (§3.2: outlined = interactable). Routed through
 	# the palette (2026-07-28) so a blue-world arena gets the uniform warm-white

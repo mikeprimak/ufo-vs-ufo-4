@@ -1,0 +1,131 @@
+extends Object
+## Imported low-poly model library — roadmap 6.2, executed 2026-07-31 with the
+## user-supplied Quaternius packs (CC0 1.0 public domain; licence files ship
+## beside the models in assets/models/*; the Buildings pack's zip carried no
+## licence file — see its LICENSE_NOTE.txt).
+##
+## OBJ meshes import as ArrayMesh with their flat MTL colours. SILHOUETTES ARE
+## THE PRODUCT (roadmap 6.2: "silhouettes only, materials rebuilt"): every
+## consumer repaints through the palette rules — blue-world pickups get the
+## uniform warm-white override, night pickups get toonify (which BANDS the MTL
+## colours, so they only matter as toon input), and Kansas scenery maps each
+## surface's luminance onto the arena's blue value ladder.
+##
+## Everything here is static + cached: one Mesh resource per file, shared by
+## every instance (PERFORMANCE.md — instances are cheap, resources are not).
+
+const KEEP_ACCENTS := ["Ember", "Beacon", "RunningLight"]  # emissive tells survive the swap
+
+const PEOPLE := [
+	"Male_Standing", "Female_Standing", "Male_Walking", "Female_Walking",
+	"Male_Running", "Female_Running", "Male_LookingUp", "Female_LookingUp",
+	"Male_PickingUp", "Female_PickingUp",
+	"Male_Standing_CoveringEyes", "Female_Standing_CoveringEyes",
+]
+const TANKS := ["Tank", "Tank2", "Tank3", "Tank4"]
+const CARS := ["NormalCar1", "NormalCar2", "SUV", "Taxi", "Cop", "SportsCar", "SportsCar2"]
+## Animals fit by HEIGHT (a pig is not a scaled-down horse).
+const ANIMALS := {"Cow": 1.7, "Horse": 2.0, "Pig": 0.9, "Sheep": 1.1, "Llama": 1.9}
+
+const HUMAN_HEIGHT := 1.5      # the primitive person was ~1.45u; keep the read
+const TANK_LENGTH := 4.6       # a touch bigger than the old truck — imposing
+const CAR_LENGTH := 4.2
+
+static var _cache := {}
+
+
+static func mesh(path: String) -> Mesh:
+	if not _cache.has(path):
+		_cache[path] = load(path)
+	return _cache[path]
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+## A wrapper Node3D whose child MeshInstance3D is scaled so the mesh's AABB
+## matches `size` (per-axis stretch), or scaled uniformly to `size.y` height
+## when `uniform`, with the base resting at the wrapper's y=0, centred in x/z.
+## Callers position/rotate the WRAPPER — the fit offset lives on the child.
+static func fitted(path: String, size: Vector3, uniform := false) -> Node3D:
+	var m := mesh(path)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var aabb := m.get_aabb()
+	var s: Vector3
+	if uniform:
+		var k := size.y / maxf(aabb.size.y, 0.001)
+		s = Vector3(k, k, k)
+	else:
+		s = Vector3(size.x / maxf(aabb.size.x, 0.001),
+				size.y / maxf(aabb.size.y, 0.001),
+				size.z / maxf(aabb.size.z, 0.001))
+	mi.scale = s
+	var c := aabb.get_center()
+	mi.position = Vector3(-c.x * s.x, -aabb.position.y * s.y, -c.z * s.z)
+	var root := Node3D.new()
+	root.add_child(mi)
+	return root
+
+
+## Uniform fit by the mesh's LONGEST horizontal axis (vehicle/animal length),
+## rotated so that length runs along local Z — where every ground scene points.
+static func fitted_length(path: String, length: float) -> Node3D:
+	var m := mesh(path)
+	var aabb := m.get_aabb()
+	var horiz := maxf(aabb.size.x, aabb.size.z)
+	var root := fitted(path, Vector3.ONE * (length * aabb.size.y / maxf(horiz, 0.001)), true)
+	if aabb.size.x > aabb.size.z:
+		root.rotation.y = PI * 0.5
+	return root
+
+
+## Swap a ground scene's primitive Body for an imported model, keeping the
+## emissive accent nodes (Ember/Beacon/RunningLight — the night-palette tells).
+## Called from the scene's _ready BEFORE ArtPipeline.paint_pickup, so the new
+## meshes are what the palette paints. Variety is per-instance random — these
+## are background props, not identities.
+static func dress_pickup(root: Node3D) -> void:
+	var body: Node3D = root.get_node_or_null("Body")
+	if body == null:
+		return
+	var kind := "human"
+	if "category" in root:
+		kind = root.category
+	var wrapper: Node3D
+	match kind:
+		"military":
+			# stable per item so a missile carrier always looks like a missile
+			# carrier: the item decides the tank, not the dice
+			var id: String = root.item_id if "item_id" in root else ""
+			wrapper = fitted_length(_tank_path(id), TANK_LENGTH)
+		"civilian":
+			wrapper = fitted_length("res://assets/models/cars/%s.obj"
+					% CARS[randi() % CARS.size()], CAR_LENGTH)
+		"livestock":
+			var name_keys: Array = ANIMALS.keys()
+			var pick: String = name_keys[randi() % name_keys.size()]
+			wrapper = fitted("res://assets/models/animals/%s.obj" % pick,
+					Vector3.ONE * float(ANIMALS[pick]), true)
+		_:
+			wrapper = fitted("res://assets/models/people/%s.obj"
+					% PEOPLE[randi() % PEOPLE.size()],
+					Vector3.ONE * HUMAN_HEIGHT, true)
+	for child in body.get_children():
+		if child is MeshInstance3D and not KEEP_ACCENTS.has(String(child.name)):
+			body.remove_child(child)
+			child.free()
+	body.add_child(wrapper)
+
+
+static func _tank_path(item_id: String) -> String:
+	var i := 0
+	match item_id:
+		"missile": i = 0
+		"machine_gun": i = 1
+		"radial": i = 2
+		"drone_swarm": i = 3
+		"sniper": i = 0   # shares the heavy hull — the sniper is rare enough
+	return "res://assets/models/tanks/%s.obj" % TANKS[i]
