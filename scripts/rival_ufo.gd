@@ -85,6 +85,7 @@ var _emp_dark := false
 @onready var _cloak: Node = get_node_or_null("CloakItem")
 @onready var _scatter: Node = get_node_or_null("ScatterBeam")
 @onready var _strike: Node = get_node_or_null("MothershipStrike")
+@onready var _damage: Node = get_node_or_null("DamageStates")
 
 
 ## DEV: an enemy-free sandbox (2026-07-31 user ask). Freed in _enter_tree so
@@ -772,10 +773,12 @@ func _settle_tumble(delta: float) -> void:
 	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
 	# the EMP keel rides on top, on its own eased clock (player_ufo._update_visual)
 	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
+	# critical-health list (HUD_SPEC §2) — same compose as the player's
+	var dl: Vector3 = _damage.list_rot() if _damage != null else Vector3.ZERO
 	_visual.rotation = Vector3(
-			_tumble_rot.x + keel * cos(_emp_axis),
+			_tumble_rot.x + keel * cos(_emp_axis) + dl.x,
 			0.0,
-			_tumble_rot.z + keel * sin(_emp_axis))
+			_tumble_rot.z + keel * sin(_emp_axis) + dl.z)
 
 
 func _reset_tumble() -> void:

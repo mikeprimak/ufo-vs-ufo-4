@@ -14,7 +14,35 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-third sitting) — **2-MINUTE ROUNDS · THE COUNTDOWN CARD · THE PODIUM RESULTS SCREEN** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirty-fourth sitting) — **THE SHIP IS THE HUD: HARDPOINT VISUALS + FOUR DAMAGE STATES (HUD_SPEC §2/§3) · GREEBLES → MOUNTS** — ⏳ UNPLAYED
+
+**User ask: "read hud spec. your job is to build the hardpoint visuals and altered ufo states that show health"** — plus three mid-build notes authorizing the greeble cull: *"i am open to you removing the existing hull ornaments … it may be necessary to make room for the weapons/defensive items … with weapons/items on the hull, there is less need for decorative hull ornaments."* Full reasoning in DECISIONS (top entry).
+
+### What changed
+- **THE MAST AND SCANNER DISH ARE DELETED; the back quarters now carry two PERMANENT pylon racks** (`MountOff` back-right = RB, `MountDef` back-left = LB — the item's position on the hull maps to its button, HUD_SPEC §3.1). Permanence is what keeps the forward tell alive with empty slots: front-smooth / back-cluttered never depends on what you carry. The antenna **beacon survives** as a small lamp on the defensive pylon (functional — the engine accent bus keeps its one visual subscriber). CLAUDE.md's forward-tell rule amended in place; `flair_dish_spin_deg` deleted.
+- **HARDPOINT VISUALS** (new `scripts/saucer_hardpoints.gd`, a component on both saucer bodies): the carried loadout appears as a distinct silhouette on the matching rack — one shape per WEAPONS_SPEC id (sniper = long barrel, missile = twin tubes, radial = orb, mothership = vertical spire, decoy = mini-saucer, cloak = translucent glass fin, EMP = tesla coil, etc.; 15 + a fallback crate), built from the hull's own material classes so every palette paints them with no new rules. Appears on grant, clears when the slot empties, **rivals get it for free** (same component, same slots contract — HUD_SPEC §3.3's stage 2 costs nothing extra). The driver POLLS ids per frame (rivals' slots have no signal; hull rebuilds wipe geometry — one mechanism covers all of it).
+- **FOUR DAMAGE STATES** (new `scripts/saucer_damage.gd` on both bodies, thresholds `damage_light/heavy/critical_frac` 0.75/0.50/0.25): PRISTINE → LIGHT (two landing lights dead + scorch) → HEAVY (half the rim belt DEAD, survivors blipping irregularly, beacon dead, racks knocked askew 13°, dome cracks, thin smoke wisp) → CRITICAL (dome dark — the EMP's dead-grey, same material object on purpose — belt strobing, heavy smoke, all landing lights dead, and a **listing lean** the bodies add to their visual tilt, pitch/roll only). Silhouette + brightness escalation is the distance read; scorch/cracks (under `DamageFX`, in `ArtPipeline.SKIP_IN_HULL`) are the close-up read. Everything restores through the same ladder on heal and respawn. CRITICAL doubles as the low-health juice cue (JUICE_SPEC §4.6).
+- **`saucer_flair.gd` reworked**: owns lamp/beacon visibility outright (boost blink > damage blink — a mode you chose beats a state you're in), reads `saucer_damage.state()`, and **keeps its hands off while cloaked** (pre-existing latent bug — per-frame lamp writes would hang lit lamps on the player's ghost).
+- **Latent crash fixed, found by the new probe**: `SaucerHulls.build` discarded everything under Visual except Lights, so a LIVE profile rebuild freed the shield's bubble while `shield_item._process` still wrote to it. Build now preserves `KEEP_IN_REBUILD` (ShieldBubble, GhostShell).
+
+### Verified
+- **New kept probe `tests/_probe_ship.tscn` — 38/38 PASS** (mount existence, item build/rebuild-after-hull-swap/clear-on-spend, the full state ladder incl. dome override + smoke + list, restore on heal, restore on respawn). Probe lesson recorded in-file: headless runs `_process` uncapped (~2× real), so timed waits count PHYSICS frames (real 60/s).
+- `shell_probe` **14/14 PASS** · headless exit 0, zero ERROR lines across all twelve arena/weapon/bench scenes.
+- **Looked at, not assumed — new kept tool `tests/_shot_ship.tscn`** (windowed; hides the HUD layer) rendered all 9 loadout pairs + the 4-state ladder near/far in NIGHT (arena_test) and BLUE (kansas_test). Pixels confirmed: every mounted silhouette reads at chase range in both palettes, the critical far-shot reads "about to die" across the arena (dark dome + smoke column), pristine-vs-critical unmistakable at distance. First render round caught the HUD + countdown card burying the craft → the tool hides `AimSystem/UI`.
+
+### How to playtest
+- **Fly and grab**: abduct a jeep, then a van — the weapon appears on the BACK-RIGHT rack, the defensive item on the BACK-LEFT, in your colour. Spend them and the racks bare. Is the mapping (RB=right, LB=left) legible from the chase camera? Can you tell a rival's loadout by looking at it (that's stage 2, free but unproven at range)?
+- **Get shot down slowly**: watch yourself pass 75% (two landing lights + a scorch), 50% (half the belt dies, blinking, racks knocked askew, smoke wisp, beacon dead), 25% (dome goes dark, strobing, heavy smoke, the hull LISTS). Then farm humans back up — everything relights in reverse. Does approximate health read at a glance without the bar?
+- **Look at a hurt rival across the arena** — the ambient "that one's hurt" read is the point of state escalation being silhouette + brightness.
+- **The greeble cull itself**: the mast and dish are gone; do you miss them, and does the back-cluttered read (bare racks) still tell you which way a distant saucer points?
+- Dials: `damage_*` block in Tuning + NUMBERS "Damage states" table; mount geometry in `saucer_hulls.gd` (`MOUNT_Q`, pylon/item builders).
+
+### Suggested commit message
+`Ship-as-HUD: hardpoint visuals on new permanent back-quarter mounts (greebles culled, forward tell preserved) + four diegetic damage states; flair owns lamp behaviour; hull rebuild preserves shield/ghost strangers; _probe_ship 38/38 + _shot_ship render tool`
+
+---
+
+## PREVIOUS (2026-08-01, thirty-third sitting) — **2-MINUTE ROUNDS · THE COUNTDOWN CARD · THE PODIUM RESULTS SCREEN** — ⏳ UNPLAYED
 
 **Four user notes on the beats built an hour earlier.** Same sitting, so the banner below is the first half of the same work; this is Mike's pass over it.
 

@@ -21,6 +21,13 @@
 
 const HULL_COLOR := Color(0.102, 0.102, 0.141)   # #1A1A24, the §4.6 saucer hull
 
+## Strangers living under Visual that a hull rebuild must NOT eat (found by
+## _probe_ship, 2026-08-01): the shield parents its bubble here on purpose and
+## keeps a reference — a live profile swap used to free it out from under
+## shield_item._process. Same set ArtPipeline.SKIP_IN_HULL protects from paint,
+## minus DamageFX, which its own driver rebuilds and WANTS wiped with the hull.
+const KEEP_IN_REBUILD := ["ShieldBubble", "GhostShell"]
+
 const SaucerFlair := preload("res://scripts/saucer_flair.gd")
 
 static var _hull_mat: StandardMaterial3D = null
@@ -55,7 +62,7 @@ static func build(visual: Node3D, id: String) -> void:
 		lights.name = "Lights"
 		visual.add_child(lights)
 	for n in visual.get_children():
-		if n != lights:
+		if n != lights and not KEEP_IN_REBUILD.has(String(n.name)):
 			_discard(n)
 	for n in lights.get_children():
 		_discard(n)
@@ -140,8 +147,20 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	# into lenses rather than balls: a big sphere hanging under the belly is a
 	# bauble, a wide flat one is a lamp housing pointing at the ground.
 	_ring_lights(lights, 4, 0.78, Tuning.landing_light_radius, -0.50, 0.42)
-	# The two bits of flair (antenna + scanner dish) and their driver.
-	_flair(v)
+	# ⚑ THE GREEBLES ARE GONE, THE MOUNTS ARE THE TELL (2026-08-01 user ruling:
+	# "i am open to you removing the existing hull ornaments ... it may be
+	# necessary to make room for the weapons/defensive items ... with weapons/items
+	# on the hull, there is less need for decorative hull ornaments"). The antenna
+	# mast and the scanner dish are DELETED, and the two back quarters they held
+	# now hold the HARDPOINT MOUNTS (HUD_SPEC §3): offensive rack back-RIGHT (RB),
+	# defensive rack back-LEFT (LB) — the item's position on the hull maps to the
+	# button that fires it. The forward tell (rule 1) survives the cull because the
+	# racks are PERMANENT hull geometry: front-smooth / back-cluttered still reads
+	# with two empty slots, and a loaded slot only ADDS to the back clutter. The
+	# antenna beacon survives as a small lamp behind the defensive pylon — it is
+	# functional, not decorative (the travel sound's accent bus keeps its one
+	# visual subscriber, saucer_flair.gd).
+	_mounts(v)
 
 
 ## MOTHERSHIP — a stepped barge. Wide slab, second deck, blocky bridge, and a
@@ -217,60 +236,154 @@ static func _ring_lights(lights: Node3D, count: int, radius: float, size: float,
 			mi.scale = Vector3(1.0, flatten, 1.0)
 
 
-## ---- Flair (2026-07-31 user ask) -------------------------------------------
-## "Two bits of flair": an ANTENNA on the back-left corner with a tiny beacon on
-## top (wired to the engine's accent bus — the travel sound has always emitted
-## `accent_started`/`accent_env` for exactly this, ufo_engine.gd §the accent bus),
-## and — the "somewhere else, open to suggestions" half — a SCANNER DISH on the
-## back-right that sweeps slowly on its own.
-##
-## Why a dish: a saucer is rotationally symmetric, so past the nose there is
-## nothing to read its orientation from. A tall thin mast on one back quarter and
-## a low wide dish on the other give the hull a legible LEFT and RIGHT — free
-## information every time somebody circle-strafes you — and the sweep is idle
-## motion that costs one rotate_y a frame.
-## BOTH LIVE AT THE BACK, and that is the forward tell talking (rule 1): the dish
-## is accent-class, so it glows in the identity hue, and the first cut had it on
-## the front-right where from above it sat right beside the nose and competed
-## with the one part whose whole job is saying which way you point. Behind the
-## dome, it can't.
-## Both are static geometry on the hull; `saucer_flair.gd` on the parent drives
-## the spin, the beacon and the boost blink.
-static func _flair(v: Node3D) -> void:
+## ---- Hardpoint mounts (2026-08-01, HUD_SPEC §3) ------------------------------
+## The two back-quarter pylons that carry the visible loadout. Geometry only:
+## `saucer_hardpoints.gd` (a component on the saucer body) watches the ItemSlots
+## and builds/clears the item shapes on these decks; this file just owns the
+## racks, the shapes, and the materials — same split as the rest of the hull.
+## The old flair (mast + dish) lived on these corners and was deleted to make
+## room (2026-08-01 user ruling — see _classic). The pylons inherit its job as
+## the back-cluttered half of the forward tell, which is why they are PERMANENT:
+## an empty rack is still clutter, so the tell never depends on what you carry.
+const MOUNT_Q := 0.72          # back-quarter diagonal (r ≈ 1.02 on the topside slope)
+const MOUNT_Y := 0.05
+const MOUNT_OFF := "MountOff"  # back-RIGHT — RB, the offensive slot
+const MOUNT_DEF := "MountDef"  # back-LEFT — LB, the defensive slot
+
+static func _mounts(v: Node3D) -> void:
+	_mount(v, MOUNT_OFF, Vector3(MOUNT_Q, MOUNT_Y, MOUNT_Q))
+	_mount(v, MOUNT_DEF, Vector3(-MOUNT_Q, MOUNT_Y, MOUNT_Q))
 	var f := Node3D.new()
 	f.name = "Flair"
 	f.set_script(SaucerFlair)
-	# ⚑ ADDED TO THE TREE LAST. add_child on a parent that is already in the tree
-	# runs the child's _ready THERE AND THEN, so building the greebles afterwards
-	# means the driver caches null for every one of them — which shipped once as a
-	# beacon that never lit and a dish that never turned.
-	# where the topside slope sits at radius 0.9 (the cone runs r 1.4 @ y −0.25 to
-	# r 0.58 @ y +0.25), so both greebles are ROOTED in the hull, not floating
-	var base_y := 0.05
-	var q := 0.64                      # 0.9 × sin 45° — the diagonal corners
-	# antenna, back-left (nose is −Z, so back is +Z)
-	_part(f, "Mast", _cylinder(0.02, 0.045, 0.5, 6), Vector3(-q, base_y + 0.22, q))
-	_part(f, "Tip", _sphere(0.06, 6), Vector3(-q, base_y + 0.50, q), Vector3.ZERO, _accent())
-	# scanner dish, back-right — pivot node so it sweeps around its own mount
-	# while sitting tilted, without the tilt being spun away
-	# ⚑ THE DISH IS ITS OWN CLASS: MOSTLY METAL, A LITTLE LIT (2026-07-31 user ask:
-	# "make the tiny rotating satellite dish less bright lit and more metallic —
-	# still a little lit, but mostly metal"). It shipped as a full ACCENT, which
-	# put it at the rim lamps' 1.6 emission and made a piece of equipment as hot as
-	# a marker light. It cannot go to plain hull either — that was the round-6
-	# screenshot fix: a shallow bowl aimed at the sky takes the moon at a grazing
-	# angle and rendered a dark hexagonal wart on the topside. `_dish()` is the
-	# in-between (metallic, dish_emission 0.35 against the lamps' 1.6), and because
-	# it is still an emissive StandardMaterial3D, night's apply_identity keeps
-	# tinting it the owner's hue while blue/real class it as hull metal.
-	_part(f, "ScanPost", _cylinder(0.035, 0.05, 0.16, 6), Vector3(q, base_y + 0.08, q))
-	var pivot := Node3D.new()
-	pivot.name = "DishPivot"
-	pivot.position = Vector3(q, base_y + 0.17, q)
-	f.add_child(pivot)
-	_part(pivot, "Dish", _cylinder(0.17, 0.05, 0.05, 8), Vector3(0, 0.02, 0),
-			Vector3(26, 0, 0), _dish())
+	# the beacon, aft of the defensive pylon. Parts are built BEFORE add_child:
+	# add_child on an in-tree parent runs the driver's _ready there and then, so
+	# building afterwards would hand it nulls (shipped once as a dead beacon).
+	_part(f, "Beacon", _sphere(0.05, 6),
+			Vector3(-MOUNT_Q, MOUNT_Y + 0.14, MOUNT_Q + 0.30), Vector3.ZERO, _accent())
 	v.add_child(f)
+
+
+static func _mount(v: Node3D, mount_name: String, pos: Vector3) -> void:
+	var m := Node3D.new()
+	m.name = mount_name
+	m.position = pos
+	v.add_child(m)
+	# one dark rack per quarter — rooted in the topside slope (surface y ≈ −0.02
+	# at r 1.02, box bottom −0.03), flat item deck on top at local y 0.08
+	_part(m, "Pylon", _box(Vector3(0.34, 0.16, 0.48)), Vector3.ZERO)
+
+
+## The mounted item itself — one distinct silhouette per WEAPONS_SPEC id, built
+## from the hull's own material classes so the painters need no new rules: hull
+## metal for housings, ACCENT for the glowing signature shape (identity-coloured
+## in every palette — a hardpoint is something the saucer emits information
+## through), GLASS for the cloak's translucent fin. Silhouette-first (HUD_SPEC
+## §3.1): each id is a different SHAPE, not a different colour, and every
+## directional item points -Z because the facing is the aim.
+## Caller (saucer_hardpoints.gd) parents it under a mount and repaints the hull.
+static func build_hardpoint_item(mount: Node3D, id: String) -> Node3D:
+	var item := Node3D.new()
+	item.name = "Item"
+	item.position = Vector3(0, 0.08, 0)   # the pylon's deck
+	mount.add_child(item)
+	match id:
+		"machine_gun":     # stubby gun pod — box housing, fat barrel forward
+			_part(item, "Housing", _box(Vector3(0.18, 0.13, 0.30)), Vector3(0, 0.08, 0.05))
+			_part(item, "Barrels", _cylinder(0.05, 0.05, 0.36, 8), Vector3(0, 0.08, -0.24),
+					Vector3(90, 0, 0), _accent())
+		"missile":         # twin-tube rocket pod
+			_part(item, "Frame", _box(Vector3(0.24, 0.12, 0.32)), Vector3(0, 0.06, 0))
+			_part(item, "TubeL", _cylinder(0.05, 0.05, 0.34, 8), Vector3(-0.065, 0.11, -0.04),
+					Vector3(90, 0, 0), _accent())
+			_part(item, "TubeR", _cylinder(0.05, 0.05, 0.34, 8), Vector3(0.065, 0.11, -0.04),
+					Vector3(90, 0, 0), _accent())
+		"radial":          # charge orb on a post
+			_part(item, "Post", _cylinder(0.04, 0.05, 0.12, 6), Vector3(0, 0.06, 0))
+			_part(item, "Orb", _sphere(0.13, 8), Vector3(0, 0.23, 0), Vector3.ZERO, _accent())
+		"drone_swarm":     # rack of three drone bays
+			_part(item, "Rail", _box(Vector3(0.32, 0.05, 0.16)), Vector3(0, 0.025, 0))
+			for i in 3:
+				_part(item, "Bay%d" % i, _box(Vector3(0.085, 0.085, 0.11)),
+						Vector3(-0.105 + 0.105 * i, 0.09, 0), Vector3.ZERO, _accent())
+		"sniper":          # the long thin barrel — silhouette king
+			_part(item, "Cradle", _box(Vector3(0.11, 0.11, 0.26)), Vector3(0, 0.06, 0.06))
+			_part(item, "Barrel", _cylinder(0.032, 0.032, 0.66, 8), Vector3(0, 0.10, -0.24),
+					Vector3(90, 0, 0))
+			_part(item, "Tip", _cylinder(0.042, 0.042, 0.08, 8), Vector3(0, 0.10, -0.54),
+					Vector3(90, 0, 0), _accent())
+		"scatter":         # wide flat fan, broad edge forward — the spread, drawn
+			_part(item, "Base", _box(Vector3(0.16, 0.09, 0.18)), Vector3(0, 0.05, 0.10))
+			_part(item, "Fan", _prism(Vector3(0.36, 0.24, 0.10)), Vector3(0, 0.10, -0.08),
+					Vector3(90, 0, 0), _accent())
+		"mothership":      # uplink spire — the one vertical spike on the hull
+			_part(item, "Drum", _cylinder(0.10, 0.12, 0.10, 8), Vector3(0, 0.05, 0))
+			_part(item, "Spire", _cone(0.075, 0.42, 8), Vector3(0, 0.31, 0), Vector3.ZERO, _accent())
+		"shield":          # squashed emitter bulb — a little dome on the deck
+			_part(item, "Pad", _cylinder(0.15, 0.17, 0.06, 10), Vector3(0, 0.03, 0))
+			var b := _part(item, "Bulb", _sphere(0.155, 10), Vector3(0, 0.07, 0),
+					Vector3.ZERO, _accent())
+			b.scale = Vector3(1, 0.55, 1)
+		"boost":           # thruster nozzle flaring BACKWARD (+Z)
+			_part(item, "Nozzle", _cylinder(0.12, 0.09, 0.30, 8), Vector3(0, 0.09, 0.04),
+					Vector3(90, 0, 0))
+			_part(item, "Exhaust", _cylinder(0.075, 0.075, 0.06, 8), Vector3(0, 0.09, 0.21),
+					Vector3(90, 0, 0), _accent())
+		"mine":            # depth-charge drum with a hot band
+			_part(item, "Drum", _cylinder(0.12, 0.12, 0.16, 8), Vector3(0, 0.09, 0))
+			_part(item, "Band", _cylinder(0.135, 0.135, 0.05, 8), Vector3(0, 0.09, 0),
+					Vector3.ZERO, _accent())
+		"cloak":           # projector fin — the one translucent hardpoint
+			_part(item, "Base", _box(Vector3(0.14, 0.05, 0.30)), Vector3(0, 0.025, 0))
+			_part(item, "Fin", _box(Vector3(0.035, 0.26, 0.34)), Vector3(0, 0.17, 0),
+					Vector3.ZERO, _glass())
+		"decoy":           # a little saucer, riding the big one
+			_part(item, "MiniDisc", _cylinder(0.055, 0.15, 0.07, 10), Vector3(0, 0.10, 0))
+			_part(item, "MiniDome", _sphere(0.065, 8), Vector3(0, 0.15, 0), Vector3.ZERO, _accent())
+		"gravity_well":    # flat ring on a post
+			_part(item, "Post", _cylinder(0.04, 0.05, 0.12, 6), Vector3(0, 0.06, 0))
+			_part(item, "Ring", _torus(0.10, 0.16, 10, 5), Vector3(0, 0.17, 0), Vector3.ZERO, _accent())
+		"plasma_trail":    # the emitter rail, running fore-aft
+			_part(item, "Sled", _box(Vector3(0.10, 0.05, 0.42)), Vector3(0, 0.025, 0))
+			_part(item, "Rail", _box(Vector3(0.07, 0.06, 0.48)), Vector3(0, 0.08, 0),
+					Vector3.ZERO, _accent())
+		"emp":             # tesla coil — stacked rings on a core
+			_part(item, "Core", _cylinder(0.035, 0.05, 0.26, 6), Vector3(0, 0.13, 0))
+			_part(item, "CoilA", _torus(0.05, 0.10, 8, 4), Vector3(0, 0.10, 0), Vector3.ZERO, _accent())
+			_part(item, "CoilB", _torus(0.05, 0.10, 8, 4), Vector3(0, 0.19, 0), Vector3.ZERO, _accent())
+		_:                 # future/unknown id: a generic glowing crate, never nothing
+			_part(item, "Crate", _box(Vector3(0.15, 0.15, 0.15)), Vector3(0, 0.09, 0),
+					Vector3.ZERO, _accent())
+	return item
+
+
+## ---- Damage dressing (2026-08-01, HUD_SPEC §2) -------------------------------
+## The close-up half of the damage states: scorch smears on the topside slope and
+## crack shards draped over the dome. Built once under a `DamageFX` node (listed
+## in ArtPipeline.SKIP_IN_HULL — these are soot, not saucer, and must never take
+## the identity paint), all hidden; `saucer_damage.gd` raises them with the state
+## ladder. The DISTANCE half of the states is lights and smoke, not this.
+static func build_damage_marks(fx: Node3D) -> void:
+	_scorch_mark(fx, "Scorch0", Vector3(0.40, 0.015, 0.30), -2.44)
+	_scorch_mark(fx, "Scorch1", Vector3(0.34, 0.015, 0.26), 1.05)
+	_scorch_mark(fx, "Scorch2", Vector3(0.46, 0.015, 0.30), 2.97)
+	_part(fx, "Crack0", _box(Vector3(0.02, 0.015, 0.42)), Vector3(0.18, 0.74, -0.20),
+			Vector3(18, 30, 0), _scorch())
+	_part(fx, "Crack1", _box(Vector3(0.02, 0.015, 0.34)), Vector3(-0.16, 0.70, 0.14),
+			Vector3(-14, -40, 8), _scorch())
+	_part(fx, "Crack2", _box(Vector3(0.30, 0.015, 0.02)), Vector3(0.02, 0.82, 0.05),
+			Vector3(0, 12, 20), _scorch())
+	for mi in fx.get_children():
+		(mi as MeshInstance3D).visible = false
+
+
+## One soot smear, yawed to its bearing and pitched to lie on the topside slope
+## (the cone climbs ~31° from r 1.4 to r 0.58, so +31° about local X beds a flat
+## box against it).
+static func _scorch_mark(fx: Node3D, mark_name: String, size: Vector3, bearing: float) -> void:
+	_part(fx, mark_name, _box(size),
+			Vector3(sin(bearing) * 0.95, 0.045, cos(bearing) * 0.95),
+			Vector3(31, rad_to_deg(bearing), 0), _scorch())
 
 
 ## ONE MESH holding every OTHER lamp of the silhouette ring (offset 0 = evens,
@@ -419,6 +532,14 @@ static func _lit_parts(visual: Node3D) -> Array[MeshInstance3D]:
 	return out
 
 
+## The dead grey, for strangers: saucer_damage.gd darkens the dome with it at
+## critical health. Same material object the EMP blackout uses on purpose — the
+## two systems can overlap on the dome without fighting, because writing the
+## same override twice is a no-op.
+static func dead_material() -> StandardMaterial3D:
+	return _dead()
+
+
 ## Dead grey. Lit (not unshaded) so the shape still reads under whatever the
 ## arena's moon or sun is doing — a powerless machine, not a silhouette.
 static func _dead() -> StandardMaterial3D:
@@ -506,10 +627,21 @@ static func _accent() -> StandardMaterial3D:
 	return _accent_mat
 
 
-## The scanner dish (2026-07-31): brushed metal that happens to have a standby
-## lamp in it. Emissive, so night's apply_identity still tints it the owner's hue
-## and toonify still leaves it alone — but at a fraction of the lamps' energy, and
-## with a real metallic/roughness pair underneath so the moon does the rest.
+## Soot. Non-emissive near-black — under DamageFX the saucer painters never see
+## it, and night's toonify converting it to a dark band is exactly right.
+static var _scorch_mat: StandardMaterial3D = null
+
+static func _scorch() -> StandardMaterial3D:
+	if _scorch_mat == null:
+		_scorch_mat = StandardMaterial3D.new()
+		_scorch_mat.albedo_color = Color(0.045, 0.045, 0.055)
+		_scorch_mat.roughness = 1.0
+	return _scorch_mat
+
+
+## The scanner dish material. ⚑ UNUSED SINCE 2026-08-01 (the dish went with the
+## greeble cull — see _classic) but kept with PART_DISH for the sidelined hull-
+## variety rework, which is allowed to bring equipment-class parts back.
 static func _dish() -> StandardMaterial3D:
 	if _dish_mat == null:
 		_dish_mat = StandardMaterial3D.new()

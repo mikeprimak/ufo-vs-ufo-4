@@ -69,6 +69,7 @@ var _emp_dark := false                   # lights/dome currently blacked out
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
 @onready var _boost: Node = get_node_or_null("SpeedBoostItem")
 @onready var _cloak: Node = get_node_or_null("CloakItem")
+@onready var _damage: Node = get_node_or_null("DamageStates")
 
 
 func _ready() -> void:
@@ -684,7 +685,10 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	# the EMP keel rides ON TOP of both, on its own eased clock — a dead saucer
 	# still rocks from whatever hits it, it just hangs over to one side while it does
 	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
+	# ...and so does the critical-health list (HUD_SPEC §2: "listing/wobbling
+	# flight" at the last state) — pitch/roll only, same rule as everything here
+	var dl: Vector3 = _damage.list_rot() if _damage != null else Vector3.ZERO
 	_visual.rotation = Vector3(
-			wob * cos(_wobble_axis) + _tumble_rot.x + keel * cos(_emp_axis),
+			wob * cos(_wobble_axis) + _tumble_rot.x + keel * cos(_emp_axis) + dl.x,
 			0.0,
-			wob * sin(_wobble_axis) + _tumble_rot.z + keel * sin(_emp_axis))
+			wob * sin(_wobble_axis) + _tumble_rot.z + keel * sin(_emp_axis) + dl.z)

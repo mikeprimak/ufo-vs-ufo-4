@@ -30,11 +30,25 @@ var rim_lamp_radius := 0.075             # one lamp's radius. Big enough to read
 var rim_lamp_flatten := 0.26             # y squash on each lamp (2026-07-31: "flush with the body, like pot lights in a residential ceiling") — 1.0 is the old ball hanging under the rim
 var rim_lamp_y := -0.26                  # height of the belt. Tucked up against the skirt's sloped underside so a flattened lamp sits IN the surface, not under it
 var landing_light_radius := 0.17         # the four underside lamps — "large landing lights". Squashed to 0.42 of that in height, so a wide lens rather than a ball
-var dish_emission := 0.35                # the scanner dish's own emission energy (2026-07-31: "less bright lit and more metallic; still a little lit, but mostly metal"). The rim lamps run 1.6
-var flair_beacon_period := 1.6           # s between antenna beacon flashes when the engine is quiet
+var dish_emission := 0.35                # the scanner dish material's emission energy. The dish itself went with the 2026-08-01 greeble cull; the material stays for the sidelined hull-variety rework
+var flair_beacon_period := 1.6           # s between beacon flashes when the engine is quiet (the beacon rides the defensive pylon since 2026-08-01)
 var flair_beacon_on_s := 0.14            # s each flash lasts — short, like an anti-collision light
 var flair_beacon_swell := 1.4            # extra scale on the beacon at a full engine accent (0 = size never changes, only the blink couples)
-var flair_dish_spin_deg := 24.0          # °/s the scanner dish sweeps — slow enough to read as scanning, not as spinning
+
+# ---- Damage states (2026-08-01, HUD_SPEC §2 — the ship IS the health bar) ----
+# Four discrete states off the health FRACTION; each threshold is "at or below".
+var damage_light_frac := 0.75            # ≤ this = LIGHT: two landing lights dead + first scorch
+var damage_heavy_frac := 0.50            # ≤ this = HEAVY: half the rim belt dead, beacon dead, racks askew, cracks, thin smoke
+var damage_critical_frac := 0.25         # ≤ this = CRITICAL: dome dark, belt strobing, heavy smoke, listing flight
+var damage_blink_period_s := 1.1         # HEAVY: mean s between the surviving belt's dropout blips
+var damage_blink_off_s := 0.12           # HEAVY: mean s each dark blip lasts
+var damage_flicker_hz := 11.0            # CRITICAL: base rate of the unstable belt strobe
+var damage_flicker_duty := 0.55          # CRITICAL: fraction of each strobe cycle the belt is lit
+var damage_mount_askew_deg := 13.0       # HEAVY+: how far the hardpoint racks are knocked off true
+var damage_list_deg := 8.0               # CRITICAL: peak lean of the listing flight (visual only, never yaw)
+var damage_list_lerp := 1.6              # /s ease into the list and back out on heal/respawn
+var damage_smoke_wisp := 7               # particles in the HEAVY wisp (build-time; potato cap)
+var damage_smoke_heavy := 16             # particles in the CRITICAL column
 var boost_lamp_blink_hz := 8.0           # alternation rate of the rim belt during star mode (one flip per half-cycle)
 # ---- THE TRAVEL SOUND (2026-07-28, converged BY EAR over eight rounds —
 # ---- supersedes the bob-synced hum; see ufo_engine.gd header). Constant

@@ -543,7 +543,9 @@ static func _shared_outline() -> ShaderMaterial:
 ## GhostShell joined it on 2026-07-31: the cloak's unified silhouette carries its
 ## own transparent material by design (cloak_item.gd), and painting it with the
 ## opaque hull material would restore the saucer mid-cloak.
-const SKIP_IN_HULL := ["ShieldBubble", "GhostShell"]
+## DamageFX joined on 2026-08-01: the damage states' scorch and cracks are soot,
+## not saucer — painting them the identity colour would erase the injury.
+const SKIP_IN_HULL := ["ShieldBubble", "GhostShell", "DamageFX"]
 
 
 ## Every MeshInstance3D under `root`, minus any subtree whose node name is in
