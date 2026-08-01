@@ -20,7 +20,7 @@ Mike asked for HUD_SPEC §2/§3 built (hardpoint visuals + four health damage st
 
 - **The whole change set lives on branch `ship-as-hud`** (commit `7491e5c` — hardpoint mounts + item silhouettes, the four damage states, the flair rework, `_probe_ship` 38/38 + `_shot_ship` render tool, full docs). Nothing is lost; the branch is the parts donor if any of it is ever wanted back.
 - **`main` is reset to `a475a53`** (the thirty-third sitting). The mast + scanner dish are BACK, the forward tell is the greebles again, `HUD_SPEC.md` stays in the tree (Mike's spec, untracked as before). Headless smoke exit 0 post-revert.
-- **Do not rebuild this unprompted.** The verdict was on the whole direction, without item-by-item notes — if diegetic health/loadout comes back, expect a fresh spec or fresh notes from Mike first (there is one bundled item that was NOT part of the look and may be worth cherry-picking on request: `SaucerHulls.build` preserving ShieldBubble/GhostShell, which fixes a live-profile-rebuild crash `_probe_ship` found — it sits on the branch with everything else).
+- **Do not rebuild this unprompted.** The verdict was on the whole direction, without item-by-item notes — if diegetic health/loadout comes back, expect a fresh spec or fresh notes from Mike first. The one non-look item WAS cherry-picked back on Mike's ask (`d7ea38d`): `SaucerHulls.build` preserving ShieldBubble/GhostShell, fixing the live-profile-rebuild crash `_probe_ship` found.
 - The thirty-third-sitting batch below is still the newest UNPLAYED work on main.
 
 ---

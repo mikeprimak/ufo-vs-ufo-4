@@ -21,6 +21,13 @@
 
 const HULL_COLOR := Color(0.102, 0.102, 0.141)   # #1A1A24, the §4.6 saucer hull
 
+## Strangers living under Visual that a hull rebuild must NOT eat (found by the
+## parked ship-as-hud branch's probe, 2026-08-01): the shield parents its bubble
+## here on purpose and keeps a reference — a live profile swap used to free it
+## out from under shield_item._process. Same set ArtPipeline.SKIP_IN_HULL
+## protects from paint.
+const KEEP_IN_REBUILD := ["ShieldBubble", "GhostShell"]
+
 const SaucerFlair := preload("res://scripts/saucer_flair.gd")
 
 static var _hull_mat: StandardMaterial3D = null
@@ -55,7 +62,7 @@ static func build(visual: Node3D, id: String) -> void:
 		lights.name = "Lights"
 		visual.add_child(lights)
 	for n in visual.get_children():
-		if n != lights:
+		if n != lights and not KEEP_IN_REBUILD.has(String(n.name)):
 			_discard(n)
 	for n in lights.get_children():
 		_discard(n)
