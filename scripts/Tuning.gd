@@ -27,7 +27,10 @@ var rim_spin_deg := 35.0                 # °/s lazy rim-light spin (idle person
 # ---- HULL DETAIL (2026-07-31 user model pass — see saucer_hulls.gd) ----
 var rim_lamp_count := 24                 # silhouette indicator lamps around the disc's lower outer edge. EVEN, and split A/B into two merged meshes: raise for a tighter belt, but it is geometry — 24 is already 2 draw calls, not 24
 var rim_lamp_radius := 0.075             # one lamp's radius. Big enough to read as a dot at range, small enough that the gaps still read
+var rim_lamp_flatten := 0.26             # y squash on each lamp (2026-07-31: "flush with the body, like pot lights in a residential ceiling") — 1.0 is the old ball hanging under the rim
+var rim_lamp_y := -0.26                  # height of the belt. Tucked up against the skirt's sloped underside so a flattened lamp sits IN the surface, not under it
 var landing_light_radius := 0.17         # the four underside lamps — "large landing lights". Squashed to 0.42 of that in height, so a wide lens rather than a ball
+var dish_emission := 0.35                # the scanner dish's own emission energy (2026-07-31: "less bright lit and more metallic; still a little lit, but mostly metal"). The rim lamps run 1.6
 var flair_beacon_period := 1.6           # s between antenna beacon flashes when the engine is quiet
 var flair_beacon_on_s := 0.14            # s each flash lasts — short, like an anti-collision light
 var flair_beacon_swell := 1.4            # extra scale on the beacon at a full engine accent (0 = size never changes, only the blink couples)
@@ -63,6 +66,7 @@ var sfx_weapon_gain := 1.0               # gun / sniper / torpedo / mine drop / 
 var sfx_boom_gain := 1.0                 # explosions, radial blast, impact ticks
 var sfx_voice_gain := 1.0                # the hurt grumble + special-state glass whirr
 var sfx_run_window := 1.8                # s — captures inside this window climb the voomp pitch run
+var sfx_beam_pitch_jitter := 0.13         # ± pitch rolled ONCE each time the abduction hum starts (2026-07-31 user ask: a repeated sound reads as monotonous if it is byte-identical every time). NEVER varies within one beam — the roll happens at play(), not per frame
 var sfx_unit_size := 12.0                # 3D attenuation knee (bigger = carries further)
 var sfx_max_distance := 160.0            # beyond this a positional sound is culled
 var sfx_grumble_min_damage := 4.0        # wall grazes (1-3) don't trigger the hurt voice
@@ -344,6 +348,13 @@ var plasma_tick_interval := 0.3          # ...at this cadence (≈17 dps — rea
 # shoot — for emp_stun_s; drones in radius fall out of the sky and die.
 var emp_radius := 18.0                   # a shade past the radial blast's 16 — it answers the same pressure
 var emp_stun_s := 1.5                    # s a struck saucer is dead in the air
+# What being shut down LOOKS like (2026-07-31 user spec): "their lights and dome
+# light should turn off, so they look grey, and the ufo should tilt to one side
+# and sink a few units of vertical height, until the EMP wears off, then it
+# should light back up, up to level and flat."
+var emp_tilt_deg := 24.0                 # ° the dead craft keels over onto one side (axis rolled per pulse)
+var emp_sink := 3.5                      # u of hover height it loses while dead (hover_height is 9)
+var emp_droop_lerp := 3.5                # /s ease into the lean+sink and back out of it — a power cut, not a snap
 # SCATTER BEAM (offensive): a shotgun of lasers — scatter_count individual
 # short-range bolts thrown across a cone in one blast; close range, multi-target.
 var scatter_count := 25                  # bolts per blast (user spec: "about 25 lasers")
@@ -476,11 +487,19 @@ var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 cavea
 # ---- VICTIM flashes in the attacker's colour, the ATTACKER gets a hitmarker
 # ---- on the crosshair, and a health tag appears over anyone you're hurting.
 var hit_flash_s := 0.16                  # s the victim's hull flash lives
-var hit_flash_scale := 1.45               # flash shell size relative to the hull
+var hit_flash_scale := 1.45               # flash size at hit_flash_full_damage — "a full ufo sized splatch"
 var hit_flash_kill_s := 0.5              # a KILLING blow flashes longer and harder
+# THE SPLATCH IS SIZED BY THE HIT (2026-07-31 user spec, and it replaces the red
+# screen border outright): "if a purple drone shoots me, it's a small purple
+# localized splatch; if purple daddy ufo hits me with a homing missile it's a
+# full ufo sized splatch". So the flash scales linearly from min → full over the
+# damage number. Anything at or above full damage draws the full splatch.
+var hit_flash_min_scale := 0.35          # size of a 0-damage graze — the floor, so chip hits still register
+var hit_flash_full_damage := 25.0        # damage that draws the FULL splatch (= missile_damage, deliberately)
 var hitmarker_s := 0.22                  # s the crosshair hit tick lives
 var hitmarker_kill_s := 0.7              # s the KILL callout lives
-var damage_screen_flash_s := 0.3         # s of red screen wash when YOU take a hit
+# (`damage_screen_flash_s` is DELETED, 2026-07-31: the red screen-edge wash it
+# timed is gone — the damage-scaled hull splatch above is the whole tell now.)
 var enemy_tag_s := 4.0                   # s an enemy's floating health bar stays up after you hurt it
 var enemy_tag_range := 220.0             # u — beyond this the tag is unreadable anyway, so it hides
 

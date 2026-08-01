@@ -82,7 +82,6 @@ var _ghost := 0.0
 var _ghost_hold := 0.0
 var _off_flash := 0.0
 var _def_flash := 0.0
-var _dmg_flash := 0.0    # red screen wash when YOU take a hit (2026-07-27)
 var _t := 0.0
 
 @onready var _slots: Node = get_node_or_null("../../../ItemSlots")
@@ -104,11 +103,10 @@ func _process(delta: float) -> void:
 		dirty = true
 	_off_flash = maxf(_off_flash - delta, 0.0)
 	_def_flash = maxf(_def_flash - delta, 0.0)
-	_dmg_flash = maxf(_dmg_flash - delta, 0.0)
 
 	# animated states have to keep repainting: the low-health pulse, the slot
-	# flash, the damage wash, and the clock's final-30s throb
-	if _off_flash > 0.0 or _def_flash > 0.0 or _dmg_flash > 0.0 \
+	# flash, and the clock's final-30s throb
+	if _off_flash > 0.0 or _def_flash > 0.0 \
 			or (_hp_max > 0.0 and _hp / _hp_max < 0.25) \
 			or (GameState.match_running and GameState.match_time_left < LOW_TIME):
 		dirty = true
@@ -127,7 +125,6 @@ func _poll() -> bool:
 		if _health.health != _hp:
 			if _health.health < _hp:
 				_ghost_hold = GHOST_HOLD  # took a hit — hold the trail
-				_dmg_flash = Tuning.damage_screen_flash_s  # ...and wash the screen
 			else:
 				_ghost = maxf(_ghost, _health.health)
 			_hp = _health.health
@@ -166,7 +163,6 @@ func _draw() -> void:
 	var bar := Rect2(cx - BAR_W * 0.5, TOP + (PANEL - BAR_H) * 0.5, BAR_W, BAR_H)
 	var left := Rect2(bar.position.x - GAP - PANEL, TOP, PANEL, PANEL)
 	var right := Rect2(bar.end.x + GAP, TOP, PANEL, PANEL)
-	_draw_damage_wash()
 	_draw_timer(cx)
 	_draw_kills()
 	_draw_slot(left, "LB", COL_EDGE_DEF, _def_id, DEF_NAMES.get(_def_id, ""), -1, _def_flash)
@@ -220,18 +216,14 @@ func _draw_kills() -> void:
 	_text(text, Vector2(right - w, TIMER_TOP + TIMER_PANEL.y - 6.0), KILLS_PX, COL_TEXT, true)
 
 
-## Taking damage washes the screen edges red (2026-07-27) — the health bar's
-## drain trail says how much, this says WHEN, without stealing the centre.
-func _draw_damage_wash() -> void:
-	if _dmg_flash <= 0.0:
-		return
-	var k := _dmg_flash / Tuning.damage_screen_flash_s
-	var col := Color(1.0, 0.15, 0.15, 0.30 * k)
-	var band: float = minf(size.x, size.y) * 0.09
-	draw_rect(Rect2(0.0, 0.0, size.x, band), col)
-	draw_rect(Rect2(0.0, size.y - band, size.x, band), col)
-	draw_rect(Rect2(0.0, 0.0, band, size.y), col)
-	draw_rect(Rect2(size.x - band, 0.0, band, size.y), col)
+## ⚑ THE RED SCREEN-EDGE WASH IS DELETED (2026-07-31 user ruling: "the red around
+## the borders of the screen should be removed — instead, use the existing colour
+## splatches over my ufo to indicate damage, scaled to the amount of damage
+## took"). It was added on 2026-07-27 to answer "WHEN did I get hit", and the
+## damage-scaled hull splatch (hit_feedback.gd) answers that plus who and how
+## hard, in the world instead of over it. The health bar's drain trail below is
+## still the "how much" readout. Nothing replaces the wash here — deliberately:
+## a full-screen pass is the one effect the potato doctrine bans outright.
 
 
 # ---------------------------------------------------------------- health bar

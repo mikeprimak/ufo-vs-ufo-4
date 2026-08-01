@@ -28,7 +28,13 @@ signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
 ## saucer that fired the last shot is no longer necessarily the one that scores.
 ## The KILL callout hangs off this so the HUD can never claim a kill the board
 ## didn't give you — and the ASSIST callout hangs off it too.
-signal kill_scored(killer: Node, victim: Node)
+## `finisher` (2026-07-31 user ask: "if you get a kill by contributing to the
+## damage, but not the final hit, it should say 'contribution kill'") says WHICH
+## of the two ways this credit was earned. The board doesn't care — a kill is a
+## kill, that is the whole point of shared credit — but the callout does, because
+## "you scored, and here's why" is exactly the thing shared credit has to explain
+## to the player who didn't see the hull blow up.
+signal kill_scored(killer: Node, victim: Node, finisher: bool)
 
 ## Game flow (2026-07-27 user ask — "open to a start menu with an option start
 ## game; when the game's over, play again or return to menu"). The two scenes
@@ -180,11 +186,11 @@ func _prune() -> void:
 ## everyone who did real damage on that life (Health._credited), because ordering
 ## one winner always robbed somebody who had genuinely earned it. Unregistered
 ## killers (shotgunners, the arena itself) are ignored — no credit, by design.
-func record_kill(killer: Node, victim: Node = null) -> void:
+func record_kill(killer: Node, victim: Node = null, finisher := true) -> void:
 	if match_over or not _scores.has(killer):
 		return
 	_scores[killer] += 1
-	kill_scored.emit(killer, victim)
+	kill_scored.emit(killer, victim, finisher)
 	changed.emit()
 
 

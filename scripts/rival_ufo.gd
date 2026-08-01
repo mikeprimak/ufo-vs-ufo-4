@@ -65,6 +65,10 @@ var _tumble_vel := Vector3.ZERO
 var _wreck_t := 0.0
 var _wreck_vel := Vector3.ZERO
 var _stun_t := 0.0                  # > 0 = EMP'd (2026-07-31): brain, stick and guns all dark
+# The power cut made visible — mirror of the player's; see player_ufo._update_emp.
+var _emp_lean := 0.0
+var _emp_axis := 0.0
+var _emp_dark := false
 
 @onready var _visual: Node3D = $Visual
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -115,6 +119,8 @@ func identity_color() -> Color:
 ## Clearing material_override is NOT a restore under the blue palette.
 func repaint_hull() -> void:
 	ArtPipeline.paint_saucer(self, _visual, _identity)
+	if _emp_dark:
+		SaucerHulls.blackout(_visual, true)   # a repaint mid-EMP keeps the lights off
 
 
 ## Saucer roster (Phase 5, mirror of the player's): stats only — the AI's
@@ -220,6 +226,7 @@ func _physics_process(delta: float) -> void:
 	# EMP stun (2026-07-31, mirror of the player's): the brain doesn't tick, the
 	# stick is dead, the gun holds — the saucer floats and drifts until it reboots.
 	_stun_t = maxf(_stun_t - delta, 0.0)
+	_update_emp(delta)
 	if not hold_position and _stun_t <= 0.0:
 		_think_cd -= delta
 		if _think_cd <= 0.0:
@@ -270,6 +277,7 @@ func _physics_process(delta: float) -> void:
 			var arc := sin(PI * (1.0 - _swipe_dive_t / _swipe_dive_len))
 			target_y -= Tuning.swipe_dive_depth * arc
 			follow = Tuning.swipe_dive_lerp
+		target_y -= Tuning.emp_sink * _emp_lean  # dead electronics can't hold altitude
 		lift = (target_y - global_position.y) * follow
 
 	velocity = Vector3(_flat.x, lift, _flat.z) + _knockback
@@ -426,12 +434,31 @@ func is_cloaked() -> bool:
 func apply_emp(duration: float) -> void:
 	if _health.wrecked:
 		return
+	if _stun_t <= 0.0:
+		_emp_axis = randf() * TAU
 	_stun_t = maxf(_stun_t, duration)
 	_kick_tumble(1.4)
 
 
 func is_stunned() -> bool:
 	return _stun_t > 0.0
+
+
+## The power cut, made visible — the player's `_update_emp` verbatim, and it has
+## to be, because "an EMP'd saucer" must look the same whoever is flying it.
+func _update_emp(delta: float) -> void:
+	var want := 1.0 if _stun_t > 0.0 else 0.0
+	_emp_lean = lerpf(_emp_lean, want, 1.0 - exp(-Tuning.emp_droop_lerp * delta))
+	_set_emp_dark(_stun_t > 0.0)
+
+
+func _set_emp_dark(on: bool) -> void:
+	if on == _emp_dark:
+		return
+	_emp_dark = on
+	SaucerHulls.blackout(_visual, on)
+	if not on:
+		repaint_hull()   # BLUE/REAL paint THROUGH material_override — see blackout()
 
 
 ## Deploy whatever the defensive slot holds (4.4) — the rival mirror of
@@ -683,6 +710,9 @@ func _on_died() -> void:
 	_ram_window = 0.0
 	_ram_left = 0.0
 	_swipe_dive_t = 0.0
+	_stun_t = 0.0          # a corpse is not EMP'd (see player_ufo._on_died)
+	_emp_lean = 0.0
+	_set_emp_dark(false)
 	_shape.set_deferred("disabled", true)
 	_wreck_t = Tuning.wreck_tumble_s
 	_wreck_vel = Vector3(_flat.x, 0.0, _flat.z) * 0.7 \
@@ -740,7 +770,12 @@ func _settle_tumble(delta: float) -> void:
 	var cap := deg_to_rad(Tuning.tumble_max_deg)
 	_tumble_rot.x = clampf(_tumble_rot.x, -cap, cap)
 	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
-	_visual.rotation = Vector3(_tumble_rot.x, 0.0, _tumble_rot.z)
+	# the EMP keel rides on top, on its own eased clock (player_ufo._update_visual)
+	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
+	_visual.rotation = Vector3(
+			_tumble_rot.x + keel * cos(_emp_axis),
+			0.0,
+			_tumble_rot.z + keel * sin(_emp_axis))
 
 
 func _reset_tumble() -> void:

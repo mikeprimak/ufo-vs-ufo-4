@@ -26,6 +26,7 @@ var _cone: MeshInstance3D
 var _cone_mat: StandardMaterial3D
 var _hum: AudioStreamPlayer3D = null  # the sustained abduction sound (see _update_hum)
 var _hum_gain := 0.0                  # 0..1 eased — no clicks at either end
+var _hum_pitch := 0.0                 # base pitch rolled for THIS beam; 0 = none rolled yet
 
 @onready var player: CharacterBody3D = get_parent()
 # null on rivals — they consume vehicles without gaining items until the
@@ -272,15 +273,32 @@ func _snap_to_ground(pos: Vector3) -> Vector3:
 ## anything is in transit — fast fade in, quicker fade out, player built lazily
 ## on the first grab. Every saucer's beam hums; it's positional, so a lit beam
 ## across the map SOUNDS like a lit beam too.
+##
+## ⚑ THE BASE PITCH IS ROLLED EACH TIME THE BEAM LIGHTS (2026-07-31 user ask:
+## "you can make a repetitive sound in a video game sound less monotonous by
+## varying the pitch on it randomly — each time it initiates, start with a varied
+## base pitch either higher or lower or right on where it is now. Do not vary
+## within the same pickup"). So the roll happens at play(), once, and nothing
+## touches pitch_scale again until the hum has fully faded and starts over: the
+## sound WOBBLING mid-abduction would read as a machine straining, which is a
+## different thing being said. A run of hoovered cows keeps ONE pitch, because
+## the hum never drops out between them — that is the same event continuing.
 func _update_hum(delta: float) -> void:
 	var want := 1.0 if not _transit.is_empty() and not player.is_wrecked() else 0.0
 	_hum_gain = lerpf(_hum_gain, want, 1.0 - exp(-(12.0 if want > 0.5 else 8.0) * delta))
 	if _hum_gain < 0.02:
 		if _hum != null and _hum.playing:
 			_hum.stop()
+		_hum_pitch = 0.0        # next beam rolls a fresh pitch
 		return
 	if _hum == null:
 		_hum = Sfx.attach_loop(self, "beam_loop")
+	if _hum_pitch <= 0.0:
+		# gated on OUR OWN flag rather than on `playing`, so the roll happens
+		# exactly once per beam no matter how the mixer reports itself
+		var j: float = Tuning.sfx_beam_pitch_jitter
+		_hum_pitch = randf_range(1.0 - j, 1.0 + j)
+		_hum.pitch_scale = _hum_pitch
 	if not _hum.playing:
 		_hum.play()
 	# base level re-read live so the family dials keep working mid-hum

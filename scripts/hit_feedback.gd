@@ -47,8 +47,25 @@ const SPIKE_WIDTH := 0.20   # half-width of a shard's base
 const FLATTEN := 0.45       # y squash on the shard directions — a saucer is a disc, and
                             # the spray off one should be a disc too, not a hedgehog
 
+## ⚑ AND IT IS SIZED BY THE HIT (2026-07-31 user ruling — this is now the ONLY
+## "you are being attacked" feedback the player gets, because the red screen
+## border is deleted with it): "use the existing colour splatches over my ufo to
+## indicate damage; scale the size of the coloured splatch to the amount of
+## damage took. So if a purple drone shoots me, it's a small purple localized
+## splatch, but if purple daddy ufo hits me with a homing missile it's a full
+## ufo sized splatch."
+##
+## Two reasons this is strictly better than the border wash it replaces. It is IN
+## THE WORLD — a full-screen vignette says "something happened somewhere", a
+## splatch on a hull says who hit whom and where they are — and it already
+## carried the attacker's colour, so scaling it by damage turns one effect into a
+## complete sentence: WHO hit you, HOW hard, and (because rivals wear it too) how
+## hard you are hitting THEM. Removing the border also honours the potato
+## doctrine: a full-screen pass over every pixel was the one thing PERFORMANCE.md
+## bans outright, and this costs the same one draw call it always did.
 var _t := 0.0
 var _span := 0.0            # this flash's full duration (kills last longer)
+var _size_k := 1.0          # this flash's damage-scaled size, hit_flash_min_scale..hit_flash_scale
 var _shell: MeshInstance3D
 var _mat: StandardMaterial3D
 
@@ -110,7 +127,7 @@ func _build_shards() -> ArrayMesh:
 	return mesh
 
 
-func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> void:
+func _on_damage(attacker: Node, victim: Node, amount: float, lethal: bool) -> void:
 	if victim != body:
 		return
 	var c := ArtPipeline.body_color(attacker) if attacker != null \
@@ -119,6 +136,12 @@ func _on_damage(attacker: Node, victim: Node, _amount: float, lethal: bool) -> v
 		c = c.lerp(Color(1, 1, 1), 0.5)     # the kill blows out toward white
 	_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 	_span = Tuning.hit_flash_kill_s if lethal else Tuning.hit_flash_s
+	# LINEAR in damage, and clamped at full: a 2-damage drone laser draws a third
+	# of the burst a 25-damage torpedo does, which is the ratio the user described.
+	# Everything at or above hit_flash_full_damage (mine 40, sniper 50) shares the
+	# top size — past "full ufo sized" there is nothing louder for it to say.
+	var k := clampf(amount / maxf(Tuning.hit_flash_full_damage, 0.001), 0.0, 1.0)
+	_size_k = lerpf(Tuning.hit_flash_min_scale, Tuning.hit_flash_scale, k)
 	_t = _span
 	# fresh orientation per hit — the same fourteen shards, never the same picture
 	_shell.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
@@ -139,6 +162,6 @@ func _process(delta: float) -> void:
 	# and eased so they snap out on the first frames and coast — the difference
 	# between shrapnel leaving and a bubble inflating
 	var grow: float = 0.5 + 0.7 * (1.0 - k * k)
-	_shell.scale = Vector3.ONE * size * Tuning.hit_flash_scale * grow
+	_shell.scale = Vector3.ONE * size * _size_k * grow
 	_mat.albedo_color.a = 0.9 * k
 	_shell.visible = _t > 0.0

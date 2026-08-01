@@ -117,7 +117,7 @@ func _die(killer: Node) -> void:
 	# third pass — see _credited). Suicides and pure terrain deaths still credit
 	# nobody, and GameState ignores unregistered killers.
 	for c in _credited(killer):
-		GameState.record_kill(c, entity)
+		GameState.record_kill(c, entity, c == killer)  # the flag is "did YOU finish it"
 	_book.clear()
 	died.emit()
 

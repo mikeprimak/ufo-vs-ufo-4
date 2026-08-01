@@ -24,8 +24,10 @@ const HULL_COLOR := Color(0.102, 0.102, 0.141)   # #1A1A24, the §4.6 saucer hul
 const SaucerFlair := preload("res://scripts/saucer_flair.gd")
 
 static var _hull_mat: StandardMaterial3D = null
-static var _accent_mat: StandardMaterial3D = null    # bright strips/noses/lights
+static var _accent_mat: StandardMaterial3D = null    # bright strips/lights
 static var _glass_mat: StandardMaterial3D = null     # dim canopies — same hue, quieter
+static var _dish_mat: StandardMaterial3D = null      # the scanner dish: metal with a standby lamp in it
+static var _dead_mat: StandardMaterial3D = null      # EMP blackout — everything lit goes grey
 static var _shell_mesh: ArrayMesh = null             # the cloak's one-layer ghost silhouette
 
 
@@ -95,8 +97,15 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	# lamp), and blue/real are untouched because they paint from the tag, which
 	# `_part` now derives from this material anyway.
 	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, _glass())
-	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.22), Vector3.ZERO, _glass())
-	_part(v, "Nose", _box(Vector3(0.25, 0.15, 0.7)), Vector3(0, 0.1, -1.2), Vector3.ZERO, _accent())
+	# ⚑ THE NOSE IS GONE (2026-07-31 user ask: "remove nose"). It was the FORWARD
+	# TELL (rule 1 above, and facing IS the aim), so the job it was doing has to
+	# land somewhere or the hull becomes rotationally symmetric and unreadable.
+	# It lands on two things that are already there: the CANOPY, pushed a little
+	# further forward so it breaks the dome's outline at the front as a brow
+	# rather than sitting concentric inside it — and the back-quarter greebles
+	# (mast left, dish right), which since round 6 have given the topside a
+	# legible BACK. Front = smooth + browed, back = cluttered.
+	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.30), Vector3.ZERO, _glass())
 	# ⚑ SILHOUETTE LAMPS, NOT A STRIP (2026-07-31 user ask, supersedes the round-5
 	# RimStrip torus: "instead of the solid ring of light around the outside of the
 	# ship make it closely spaced circular lights on the lower side of the ufo, at
@@ -112,10 +121,21 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	# other lamp for free, with no per-lamp material work at all (saucer_flair.gd).
 	# Static on the hull, NOT in Lights: that node spins, and a rotationally
 	# symmetric ring spinning is a ring standing still — a wasted transform.
+	#
+	# ⚑ AND THEY SIT FLUSH (2026-07-31 user ask: "make the silhouette lights much
+	# flatter, so they appear flush with the body of the craft, like pot lights in
+	# a residential ceiling"). Round 6 hung little BALLS proud of the lower edge,
+	# which reads as beads glued on. A pot light is a disc set INTO the surface, so
+	# each lamp is squashed to rim_lamp_flatten in height and the belt is lifted to
+	# rim_lamp_y — up against the skirt's sloped underside, where a flat disc is
+	# bedded in the surface instead of hanging off it. Same 24 lamps, same two
+	# draw calls, same A/B split for the boost chase.
 	var n: int = Tuning.rim_lamp_count
-	_part(v, "RimLampsA", _lamp_ring_mesh(n, 0, 1.30, -0.30, Tuning.rim_lamp_radius),
+	_part(v, "RimLampsA", _lamp_ring_mesh(n, 0, 1.30, Tuning.rim_lamp_y,
+			Tuning.rim_lamp_radius, Tuning.rim_lamp_flatten),
 			Vector3.ZERO, Vector3.ZERO, _accent())
-	_part(v, "RimLampsB", _lamp_ring_mesh(n, 1, 1.30, -0.30, Tuning.rim_lamp_radius),
+	_part(v, "RimLampsB", _lamp_ring_mesh(n, 1, 1.30, Tuning.rim_lamp_y,
+			Tuning.rim_lamp_radius, Tuning.rim_lamp_flatten),
 			Vector3.ZERO, Vector3.ZERO, _accent())
 	# LANDING LIGHTS — four, and BIG since 2026-07-31 ("make the four underside
 	# lights large in diameter, think of them like large landing lights"). Squashed
@@ -235,19 +255,23 @@ static func _flair(v: Node3D) -> void:
 	_part(f, "Tip", _sphere(0.06, 6), Vector3(-q, base_y + 0.50, q), Vector3.ZERO, _accent())
 	# scanner dish, back-right — pivot node so it sweeps around its own mount
 	# while sitting tilted, without the tilt being spun away
-	# the dish is an ACCENT, not hull metal, and that was a screenshot fix rather
-	# than a preference: a shallow bowl aimed at the sky takes the moon at a
-	# grazing angle, so as hull it rendered a dark hexagon — a wart on the topside,
-	# exactly the thing the flat-collar fix above was removing. Lit in the identity
-	# hue it reads as equipment. Small on purpose: it must never compete with the
-	# nose, which is the forward tell (rule 1).
+	# ⚑ THE DISH IS ITS OWN CLASS: MOSTLY METAL, A LITTLE LIT (2026-07-31 user ask:
+	# "make the tiny rotating satellite dish less bright lit and more metallic —
+	# still a little lit, but mostly metal"). It shipped as a full ACCENT, which
+	# put it at the rim lamps' 1.6 emission and made a piece of equipment as hot as
+	# a marker light. It cannot go to plain hull either — that was the round-6
+	# screenshot fix: a shallow bowl aimed at the sky takes the moon at a grazing
+	# angle and rendered a dark hexagonal wart on the topside. `_dish()` is the
+	# in-between (metallic, dish_emission 0.35 against the lamps' 1.6), and because
+	# it is still an emissive StandardMaterial3D, night's apply_identity keeps
+	# tinting it the owner's hue while blue/real class it as hull metal.
 	_part(f, "ScanPost", _cylinder(0.035, 0.05, 0.16, 6), Vector3(q, base_y + 0.08, q))
 	var pivot := Node3D.new()
 	pivot.name = "DishPivot"
 	pivot.position = Vector3(q, base_y + 0.17, q)
 	f.add_child(pivot)
 	_part(pivot, "Dish", _cylinder(0.17, 0.05, 0.05, 8), Vector3(0, 0.02, 0),
-			Vector3(26, 0, 0), _accent())
+			Vector3(26, 0, 0), _dish())
 	v.add_child(f)
 
 
@@ -260,9 +284,12 @@ static func _flair(v: Node3D) -> void:
 ## shape now), so all six share the same two meshes.
 static var _lamp_rings := {}
 
+## `flatten` squashes each lamp in Y (1.0 = a ball) — that is what makes it a pot
+## light rather than a bead. Baked into the merged geometry rather than set on the
+## node, because the whole belt is one mesh: there is no per-lamp node to scale.
 static func _lamp_ring_mesh(count: int, offset: int, radius: float, y: float,
-		size: float) -> ArrayMesh:
-	var key := "%d/%d/%.3f/%.3f/%.3f" % [count, offset, radius, y, size]
+		size: float, flatten := 1.0) -> ArrayMesh:
+	var key := "%d/%d/%.3f/%.3f/%.3f/%.3f" % [count, offset, radius, y, size, flatten]
 	if _lamp_rings.has(key):
 		return _lamp_rings[key]
 	var proto := SphereMesh.new()
@@ -270,13 +297,14 @@ static func _lamp_ring_mesh(count: int, offset: int, radius: float, y: float,
 	proto.height = size * 2.0
 	proto.radial_segments = 6     # a lamp this small is a dot at any real range
 	proto.rings = 3
+	var squash := Basis().scaled(Vector3(1.0, flatten, 1.0))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var i := offset
 	while i < count:
 		var a := TAU * float(i) / float(count)
 		st.append_from(proto, 0,
-				Transform3D(Basis(), Vector3(sin(a) * radius, y, cos(a) * radius)))
+				Transform3D(squash, Vector3(sin(a) * radius, y, cos(a) * radius)))
 		i += 2
 	var m: ArrayMesh = st.commit()
 	_lamp_rings[key] = m
@@ -328,13 +356,10 @@ static func ghost_shell_mesh() -> ArrayMesh:
 			# wound so the face normal points OUTWARD (the profile climbs in y)
 			_tri(st, a0, b0, a1)
 			_tri(st, b0, b1, a1)
-	# the nose LAST — see the header: order is what buries its root.
-	# Written out as triangles rather than appended from a BoxMesh because
-	# SurfaceTool locks its vertex FORMAT on the first vertex: appending a stock
-	# mesh (position + normal + uv + tangent) onto a hand-built surface silently
-	# threw the hand-built half away, and the first cut of this shipped a ghost
-	# that was nothing but a floating nose.
-	_box_faces(st, Vector3(0, 0.1, -1.2), Vector3(0.125, 0.075, 0.35))
+	# The nose used to be appended here, last, so its buried root was depth-
+	# rejected rather than blended. The hull has no nose since 2026-07-31, so the
+	# shell is a pure lathe again — which is the ideal case for this trick: a
+	# convex surface of revolution, exactly one front face per pixel.
 	_shell_mesh = st.commit()
 	return _shell_mesh
 
@@ -353,25 +378,58 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	st.set_normal(n); st.add_vertex(c)
 
 
-## An axis-aligned box, six outward-wound quads. `half` is half-extents.
-static func _box_faces(st: SurfaceTool, centre: Vector3, half: Vector3) -> void:
-	# each row is [face normal, u, v] with u × v = normal, so the corner order
-	# below comes out counter-clockwise seen from outside for every face
-	var faces := [
-		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
-		[Vector3.LEFT, Vector3.BACK, Vector3.UP],
-		[Vector3.UP, Vector3.BACK, Vector3.RIGHT],
-		[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
-		[Vector3.BACK, Vector3.RIGHT, Vector3.UP],
-		[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],
-	]
-	for f in faces:
-		var n: Vector3 = f[0] * f[0].abs().dot(half)
-		var u: Vector3 = f[1] * f[1].abs().dot(half)
-		var v: Vector3 = f[2] * f[2].abs().dot(half)
-		var o := centre + n
-		_tri(st, o - u - v, o + u - v, o + u + v)
-		_tri(st, o - u - v, o + u + v, o - u + v)
+## ---- EMP BLACKOUT -----------------------------------------------------------
+## ⚑ 2026-07-31 user spec: "when someone is hit by an EMP, their lights and dome
+## light should turn off, so they look grey... then it should light back up."
+##
+## The bodies own the tilt and the sink; this owns the going-dark half, because
+## this is the file that knows which parts are lights. Every LIGHT- and GLASS-
+## class part takes a shared dead-grey `material_override` — override beats both
+## the surface overrides night paints with and the overrides blue paints with, so
+## ONE mechanism blacks a saucer out in all three palettes.
+##
+## Turning it back on clears the overrides and the caller then repaints
+## (`body.repaint_hull()`): under BLUE the identity colour IS a material_override,
+## so "clear the override" and "restore the saucer" are opposites — the same trap
+## the cloak's restore hit on 2026-07-29. Clearing first and repainting second is
+## correct under all three.
+static func blackout(visual: Node3D, on: bool) -> void:
+	var dead: StandardMaterial3D = _dead() if on else null
+	for mi in _lit_parts(visual):
+		mi.material_override = dead
+
+
+## Everything on the hull that EMITS: the rim lamp belts, the four landing
+## lights, the dome, the canopy, the antenna beacon, and the dish's standby lamp.
+## Not the bare metal — a dead saucer is unlit, not invisible.
+## GhostShell/ShieldBubble are strangers under Visual with their own rules
+## (ArtPipeline.SKIP_IN_HULL).
+static func _lit_parts(visual: Node3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [visual]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if String(n.name) == "GhostShell" or String(n.name) == "ShieldBubble":
+			continue
+		var mi := n as MeshInstance3D
+		if mi != null:
+			var kind := mi.get_meta("part_class", PART_HULL) as String
+			if kind == PART_LIGHT or kind == PART_GLASS or kind == PART_DISH:
+				out.append(mi)
+		for c in n.get_children():
+			stack.append(c)
+	return out
+
+
+## Dead grey. Lit (not unshaded) so the shape still reads under whatever the
+## arena's moon or sun is doing — a powerless machine, not a silhouette.
+static func _dead() -> StandardMaterial3D:
+	if _dead_mat == null:
+		_dead_mat = StandardMaterial3D.new()
+		_dead_mat.albedo_color = Color(0.24, 0.24, 0.27)
+		_dead_mat.metallic = 0.25
+		_dead_mat.roughness = 0.75
+	return _dead_mat
 
 
 ## Two lights on the wingtips instead of a ring — the aircraft-shaped hulls
@@ -392,6 +450,11 @@ static func _wing_lights(lights: Node3D, x: float, y: float, size: float, z: flo
 const PART_HULL := "hull"
 const PART_GLASS := "glass"
 const PART_LIGHT := "light"
+## The scanner dish: metal to the painters (ArtPipeline._saucer_material has no
+## "dish" case, so it falls through to the hull/metal branch — which is the whole
+## point of the 2026-07-31 "more metallic" ask) but a LIGHT to the EMP blackout,
+## because the standby lamp in it is still something a power cut takes out.
+const PART_DISH := "dish"
 
 
 ## The `kind_override` argument is GONE (2026-07-31): its only ever caller was the
@@ -412,6 +475,8 @@ static func _part(parent: Node, name: String, mesh: Mesh, pos: Vector3,
 		kind = PART_GLASS
 	elif use == _accent_mat:
 		kind = PART_LIGHT
+	elif use == _dish_mat:
+		kind = PART_DISH
 	mi.set_meta("part_class", kind)
 	parent.add_child(mi)
 	return mi
@@ -441,6 +506,23 @@ static func _accent() -> StandardMaterial3D:
 		_accent_mat.emission = Color(0.35, 1.0, 0.85)
 		_accent_mat.emission_energy_multiplier = 1.6
 	return _accent_mat
+
+
+## The scanner dish (2026-07-31): brushed metal that happens to have a standby
+## lamp in it. Emissive, so night's apply_identity still tints it the owner's hue
+## and toonify still leaves it alone — but at a fraction of the lamps' energy, and
+## with a real metallic/roughness pair underneath so the moon does the rest.
+static func _dish() -> StandardMaterial3D:
+	if _dish_mat == null:
+		_dish_mat = StandardMaterial3D.new()
+		_dish_mat.albedo_color = Color(0.34, 0.35, 0.40)   # plain grey equipment
+		_dish_mat.metallic = 0.9
+		_dish_mat.roughness = 0.28
+		_dish_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+		_dish_mat.emission_enabled = true
+		_dish_mat.emission = Color(0.35, 1.0, 0.85)
+		_dish_mat.emission_energy_multiplier = Tuning.dish_emission
+	return _dish_mat
 
 
 static func _glass() -> StandardMaterial3D:

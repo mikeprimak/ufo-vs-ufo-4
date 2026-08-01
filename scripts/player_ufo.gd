@@ -54,6 +54,10 @@ var _tumble_vel := Vector3.ZERO          # its angular rate
 var _wreck_t := 0.0                      # > 0 = mid-wipeout, counting down to the explosion
 var _wreck_vel := Vector3.ZERO           # the dead hull's ballistic velocity
 var _stun_t := 0.0                       # > 0 = EMP'd (2026-07-31): floating, dead stick, no weapons
+# What an EMP LOOKS like (2026-07-31 user spec) — see _update_emp.
+var _emp_lean := 0.0                     # 0..1 eased droop: 1 = fully keeled over and sunk
+var _emp_axis := 0.0                     # which way it keels, radians — rolled once per pulse
+var _emp_dark := false                   # lights/dome currently blacked out
 
 @onready var _visual: Node3D = $Visual
 @onready var _lights: Node3D = $Visual/Lights
@@ -96,6 +100,10 @@ func identity_color() -> Color:
 ## the override" and "restore the saucer" are opposites (cloak_item.gd).
 func repaint_hull() -> void:
 	ArtPipeline.paint_saucer(self, _visual, _identity)
+	if _emp_dark:
+		# a repaint mid-EMP (ending a cloak does one) must not switch the lights
+		# back on — the blackout is state, and the paint underneath it just changed
+		SaucerHulls.blackout(_visual, true)
 
 
 ## Saucer roster (Phase 5, PROJECT_BRIEF §4 — stats only): resolve a profile
@@ -189,12 +197,39 @@ func is_cloaked() -> bool:
 func apply_emp(duration: float) -> void:
 	if _health.wrecked:
 		return
+	if _stun_t <= 0.0:
+		_emp_axis = randf() * TAU   # which way it keels — rolled per pulse, not per frame
 	_stun_t = maxf(_stun_t, duration)
 	_kick_tumble(1.4)  # the hit-the-breakers lurch — visible from across the arena
 
 
 func is_stunned() -> bool:
 	return _stun_t > 0.0
+
+
+## THE POWER CUT, made visible (2026-07-31 user spec: "their lights and dome
+## light should turn off, so they look grey, and the ufo should tilt to one side
+## and sink a few units of vertical height, until the EMP wears off, then it
+## should light back up, up to level and flat").
+##
+## One eased 0..1 number drives all three: the lean added to the visual tilt, the
+## hover target it drops, and nothing else — so recovery is the same curve run
+## backwards and "up to level and flat" needs no separate code path. The lights
+## are the one part that is a switch rather than a ramp, because a light coming
+## back on gradually reads as a dimmer, not as a reboot.
+func _update_emp(delta: float) -> void:
+	var want := 1.0 if _stun_t > 0.0 else 0.0
+	_emp_lean = lerpf(_emp_lean, want, 1.0 - exp(-Tuning.emp_droop_lerp * delta))
+	_set_emp_dark(_stun_t > 0.0)
+
+
+func _set_emp_dark(on: bool) -> void:
+	if on == _emp_dark:
+		return
+	_emp_dark = on
+	SaucerHulls.blackout(_visual, on)
+	if not on:
+		repaint_hull()   # BLUE/REAL paint THROUGH material_override — see blackout()
 
 
 ## Universal fallback teleport (LIFTED shape, §3e): control stays live, speed
@@ -240,6 +275,7 @@ func _physics_process(delta: float) -> void:
 	# The saucer keeps hovering (it floats, it doesn't fall) and knockback still
 	# lands; you are cargo until the electronics reboot.
 	_stun_t = maxf(_stun_t - delta, 0.0)
+	_update_emp(delta)   # the droop/blackout, read by the hover below and by _update_visual
 
 	# --- Rotate first (facing = aim), then move relative to the new facing:
 	# x = strafe, y = fwd/back — full-speed circle-strafe (AIMING_SPEC §3).
@@ -290,6 +326,7 @@ func _physics_process(delta: float) -> void:
 			var arc := sin(PI * (1.0 - _swipe_dive_t / _swipe_dive_len))
 			target_y -= Tuning.swipe_dive_depth * arc
 			follow = Tuning.swipe_dive_lerp
+		target_y -= Tuning.emp_sink * _emp_lean  # dead electronics can't hold altitude
 		lift = (target_y - global_position.y) * follow
 
 	velocity = Vector3(flat.x, lift, flat.z) + _knockback
@@ -491,6 +528,11 @@ func _on_died() -> void:
 	_knockback = Vector3.ZERO  # a wreck clears any shove (donor _die call)
 	_hard_contact = false
 	_swipe_dive_t = 0.0
+	# a corpse is not EMP'd. The stun clock doesn't tick while wrecked (the wreck
+	# path returns before it), so leaving it set would respawn a grey saucer.
+	_stun_t = 0.0
+	_emp_lean = 0.0
+	_set_emp_dark(false)
 	_shadow.visible = false
 	_col.set_deferred("disabled", true)
 	_wreck_t = Tuning.wreck_tumble_s
@@ -639,7 +681,10 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	var cap := deg_to_rad(Tuning.tumble_max_deg)
 	_tumble_rot.x = clampf(_tumble_rot.x, -cap, cap)
 	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
+	# the EMP keel rides ON TOP of both, on its own eased clock — a dead saucer
+	# still rocks from whatever hits it, it just hangs over to one side while it does
+	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
 	_visual.rotation = Vector3(
-			wob * cos(_wobble_axis) + _tumble_rot.x,
+			wob * cos(_wobble_axis) + _tumble_rot.x + keel * cos(_emp_axis),
 			0.0,
-			wob * sin(_wobble_axis) + _tumble_rot.z)
+			wob * sin(_wobble_axis) + _tumble_rot.z + keel * sin(_emp_axis))

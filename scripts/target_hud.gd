@@ -34,6 +34,7 @@ const COL_HP_LO := Color("ff3b3b")
 
 var _mark_t := 0.0
 var _kill_t := 0.0
+var _kill_text := "KILL"     # "CONTRIBUTION KILL" when you scored without finishing (2026-07-31)
 var _assist_t := 0.0         # you hurt them, someone else was credited (2026-07-28)
 var _tags := {}              # victim Node -> seconds of tag life left
 var _drawn := false          # something was on the canvas last frame — needs one clearing repaint
@@ -61,11 +62,18 @@ func _on_damage(attacker: Node, victim: Node, _amount: float, _lethal: bool) -> 
 ## and the callout can never disagree. If you were working on someone and
 ## somebody ELSE was credited, you get ASSIST instead: without it, damage-based
 ## credit would look like the game quietly eating your kills.
-func _on_kill(killer: Node, victim: Node) -> void:
+## 2026-07-31 user ask: "if you get a kill by contributing to the damage, but not
+## the final hit, it should say 'contribution kill'". Shared credit hands you a
+## kill for a wreck you may not even have been looking at, so the callout now
+## names which kind you got. Same score, same weight on the board — the word is
+## the explanation, not a lesser prize, which is why it is still KILL and still
+## in the KILL colour rather than being demoted toward the ASSIST treatment.
+func _on_kill(killer: Node, victim: Node, finisher: bool) -> void:
 	if victim == _player:
 		return
 	if killer == _player:
 		_kill_t = Tuning.hitmarker_kill_s
+		_kill_text = "KILL" if finisher else "CONTRIBUTION KILL"
 	elif _tags.has(victim):
 		_assist_t = Tuning.hitmarker_kill_s
 	_tags.erase(victim)   # nothing to report on a corpse (and it respawns soon)
@@ -117,7 +125,9 @@ func _draw_hitmarker() -> void:
 		for n in DIAGONALS:
 			draw_line(c + n * spread, c + n * (spread + 8.0), col, 2.5, true)
 	if _kill_t > 0.0:
-		_draw_callout(c, "KILL", _kill_t, 26, Color(1.0, 0.35, 0.3))
+		# the long form gets a smaller face so it still fits across the crosshair
+		var px := 26 if _kill_text == "KILL" else 20
+		_draw_callout(c, _kill_text, _kill_t, px, Color(1.0, 0.35, 0.3))
 	elif _assist_t > 0.0:
 		# quieter than KILL in every dimension — smaller, cooler, dimmer. It is
 		# an explanation ("your damage counted, someone else finished them"),
