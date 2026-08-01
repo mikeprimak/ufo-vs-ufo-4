@@ -198,6 +198,13 @@ func _luminance() -> float:
 	return acc / maxf(float(n), 1.0)
 
 
+## ⚑ SUBVIEWPORTS ARE NOT DESCENDED INTO (2026-08-01). The rule this counts for
+## is "two WorldEnvironments / two suns in ONE viewport is undefined" — the bug
+## it caught was the arena rolling a die between its night sky and a stale day
+## one. A SubViewport with `own_world_3d` is a different world by construction,
+## so its contents cannot participate in that. The results screen's 3D saucer
+## portrait carries its own key and fill light, and without this the probe would
+## report three suns in every arena and fail on a correct build.
 func _count(root: Node, cls: String) -> int:
 	var n := 0
 	var stack: Array[Node] = [root]
@@ -205,6 +212,8 @@ func _count(root: Node, cls: String) -> int:
 		var node: Node = stack.pop_back()
 		if node.is_class(cls):
 			n += 1
+		if node is SubViewport:
+			continue
 		for c in node.get_children():
 			stack.append(c)
 	return n

@@ -14,7 +14,36 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-second sitting) — **THE MATCH BEATS: START CARD + RESULTS ASSEMBLY + THE SHELL'S FOUR SOUNDS** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirty-third sitting) — **2-MINUTE ROUNDS · THE COUNTDOWN CARD · THE PODIUM RESULTS SCREEN** — ⏳ UNPLAYED
+
+**Four user notes on the beats built an hour earlier.** Same sitting, so the banner below is the first half of the same work; this is Mike's pass over it.
+
+### What changed
+- **THE ROUND IS 2 MINUTES** (*"make the round 2 mins instead of 3"*). `Tuning.match_time` 180 → **120**. The start card reads that number for its "2 MIN" line, so the round length is still one edit.
+- **THE START CARD COUNTS YOU IN** (*"make the start card say 'Most Kills Wins - 2 Min - 3,2,1 - Go!' make this font much larger. remove word 'deathmatch'"*). The single FIGHT beat is gone; it is a real **3 · 2 · 1 · GO!** at 132/150 px under a 46 px header, over 4.2 s. **What the count actually holds is the CLOCK, not the players**: new `Tuning.match_clock_hold_s` **3.55 s** (= where GO lands) keeps `match_time_left` at full, so the countdown is not counting you in to a round that has already been running. Movement and fire are deliberately NOT gated — that needs a start-lock on the player and every rival brain, and in practice buys nothing, since every saucer spawns with empty slots districts apart. **If the count should freeze the saucers too, that is a design call — say so and it is a small change.**
+- **THE COUNTDOWN SOUND IS ONE BUFFER FOR THE WHOLE COUNT, AND IT READS THE CARD'S CONSTANTS.** `_match_start` now places three pips and the hit at `MatchIntro.COUNT_AT` / `GO_AT` × `match_intro_s` — the sound cannot drift out of step with the numbers on screen, because there is one clock and the card owns it. Retiming the card retimes the sound with no second edit.
+- **THE RESULTS SCREEN IS A PODIUM** (*"in the left half show a large 3d rendering of my ufo, facing semi forward, so u can see it's 'face'. on the right half, show the rankings… larger and more polished"*). LEFT: a real 3D portrait in a `SubViewport` with its own world — a **duplicate of your live hull**, sanitised the way the decoy and drones do it (shield bubble and ghost shell dropped, every part re-shown, EMP overrides cleared, a wipeout's tumble reset), so it wears your palette, identity colour and profile size with no second art path. **A LOW three-quarter, not a high one**: the identity colour lives on the rim-lamp belt, the landing lenses and the dome, and a top-down angle shows none of them. RIGHT: the standings as drawn rows — rank, identity plate, name, kills — arriving top-first, YOUR row framed and lit. Buttons moved under the portrait.
+- **THE HEADLINE IS ABOUT YOU** (*"'You Came 2nd!' not 'rival 2 wins'"*). `YOU WIN!` / `YOU CAME 2ND!` / `YOU TIED 3RD!`, green for 1st, **amber for 2nd–3rd** (a podium is not a defeat), red below. Who won is one line down on the board in that saucer's own colour. `GameState.match_ended` still carries the winner's name and is untouched — the screen just stopped leading with it.
+
+### Verified
+- **Looked at, not assumed, five render rounds deep — the pixels caught everything.** `tests/_shot_beats.tscn` convicted, in order: the standings overflowing off the bottom of the screen; RETURN TO MENU half off-screen (a VBox that is too short does not clip, it overflows DOWNWARD); the buttons centred at the bottom running straight through the last two rows; the verdict colliding with the FINAL STANDINGS header; the portrait's backing pool drawn in the VERDICT's colour instead of the player's; and **the night hull vanishing entirely on a near-black wash** — lights cannot fix an unshaded material, so the fix went behind the craft (an identity-coloured pool lightened toward white) rather than on it.
+- **A regression the probe caught, not me**: `_probe_juice`'s "shake reaches the camera" started failing against a working shake, because the results screen now puts a SECOND `Camera3D` in the tree (the portrait's) and the probe took the first one it found. It identifies the chase camera by script now. **`shell_probe._count` likewise no longer descends into SubViewports** — its "exactly one sun in the arena" rule is about one viewport's world, and the portrait's key + fill would have read as three suns in every arena.
+- `shell_probe` **14/14 PASS** · `_probe_juice` **11/11 PASS** · headless exit 0, zero ERROR lines across all twelve arena/weapon/bench scenes.
+- SFX bank re-rendered — **slot 17 is now the whole countdown cue**, not a one-shot fanfare.
+
+### How to playtest
+- **Start a match and watch the count.** Does GO land with the sound's hit? Does the clock hold at 2:00 until GO (it should not start draining during the count)? Is the type big enough now?
+- **Play the 2-minute round** and say whether it is the right length — it is one number.
+- **Lose on purpose, then win.** The headline should say where YOU finished; check the amber-for-2nd-and-3rd call reads as "podium" rather than as a warning.
+- **Look at your saucer on the results screen.** Is the three-quarter angle showing the craft off well? It is your actual hull in your actual palette — try it in Kansas (blue) and Green River (real) too, where the materials are lit rather than toon.
+- **Sound**: `sfx_sampler.wav` slot **17** is the countdown, **18** the ending, **19/20** the menu cursor and select.
+
+### Suggested commit message
+`2-minute rounds; start card counts 3-2-1-GO (clock held until GO, cue built from the card's own beat times); results screen becomes a podium — 3D saucer portrait, drawn standings, position-based headline`
+
+---
+
+## PREVIOUS (2026-08-01, thirty-second sitting) — **THE MATCH BEATS: START CARD + RESULTS ASSEMBLY + THE SHELL'S FOUR SOUNDS** — superseded by the pass above
 
 **Mike picked this off a menu of next steps.** JUICE_SPEC §5's table has one row that had nothing at all built against it — *"Match start / end | S + UI anticipation/overshoot animation"* — and §3's minimum sound list named "UI: menu clicks, selection, match start/end", all four of which were silent. Before this the match simply began (the clock was already counting when the arena finished loading) and the results screen appeared whole in a single frame.
 

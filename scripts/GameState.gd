@@ -59,6 +59,12 @@ var selected_arena := GAME_SCENE
 var match_time_left := 0.0
 var match_running := false
 var match_over := false
+## Seconds the clock is HELD at full while the start card counts 3·2·1·GO
+## (2026-08-01). `match_running` stays true throughout — everything else in the
+## game reads that flag and none of it should change — so this holds the DRAIN
+## only. Without it the countdown would be counting you in to a round that had
+## already been running for three and a half seconds.
+var match_clock_hold := 0.0
 
 var _combatants: Array[Node] = []           # registration order (YOU first) — stable scoreboard
 var _scores := {}                           # saucer Node -> kills
@@ -73,6 +79,7 @@ func start_match() -> void:
 	match_time_left = Tuning.match_time
 	match_running = true
 	match_over = false
+	match_clock_hold = Tuning.match_clock_hold_s
 	_last_shown_sec = -1
 	for c in _scores:
 		_scores[c] = 0
@@ -140,12 +147,16 @@ func reset() -> void:
 	match_running = false
 	match_over = false
 	match_time_left = 0.0
+	match_clock_hold = 0.0
 	_last_shown_sec = -1
 
 
 func _process(delta: float) -> void:
 	if not match_running:
 		return
+	if match_clock_hold > 0.0:
+		match_clock_hold = maxf(match_clock_hold - delta, 0.0)
+		return          # the countdown is running; the round has not started draining
 	match_time_left = maxf(match_time_left - delta, 0.0)
 	if match_time_left <= 0.0:
 		_end_match("TIME UP")

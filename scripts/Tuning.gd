@@ -389,7 +389,9 @@ var swipe_dive_depth := 4.5              # units below hover height at the troug
 var swipe_dive_lerp := 12.0              # /s hover follow during the dive — tracks the arc (terrain_follow_lerp is 3.0)
 
 # ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
-var match_time := 180.0                  # s — the one end condition since 3.4
+var match_time := 120.0                  # s — the one end condition since 3.4. 2026-08-01 user call:
+                                         # 3:00 → 2:00 ("make the round 2 mins instead of 3"). The start
+                                         # card reads this, so it says "2 MIN" without a second edit
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
 # ---- THE TWO MATCH BEATS (2026-08-01 — JUICE_SPEC §5's last row, the one row
 # ---- on that table with nothing built against it). Both are PRESENTATION ONLY:
@@ -397,8 +399,14 @@ var respawn_delay := 3.0                 # s wrecked before respawning (was rege
 # ---- would need a start-lock on the player AND every rival brain, i.e. a new
 # ---- gameplay system to announce an existing one), and the results screen's
 # ---- buttons are live throughout its animation.
-var match_intro_s := 2.6                 # s the start card lives. ⚑ the match_start SFX's riser is built
-                                         # to resolve at 0.42 of this — retune one, retune the other
+var match_intro_s := 4.2                 # s the start card lives — it counts 3·2·1·GO now (2026-08-01 user
+                                         # spec), so it is a real countdown's length rather than a title card's.
+                                         # ⚑ the match_start SFX's riser is built to resolve where GO lands
+                                         # (match_intro.gd GO) — retune one, retune the other
+var match_clock_hold_s := 3.55           # s the match CLOCK is held at full before it starts draining — the
+                                         # countdown would otherwise be counting you in to a round already
+                                         # underway. Set to where GO lands. Movement and fire are NOT gated
+                                         # (see match_intro.gd): everyone spawns unarmed and districts apart
 var match_end_anim_s := 1.05             # s for the results screen to assemble (wash → headline → verdict → board → buttons)
 # KILL CREDIT IS **SHARED** (2026-07-28, third pass — both halves of the unfair
 # feeling reported, one rule that answers them together). Whoever a saucer's

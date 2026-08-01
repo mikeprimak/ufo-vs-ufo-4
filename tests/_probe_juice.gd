@@ -37,9 +37,18 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## ⚑ THE CHASE CAMERA SPECIFICALLY, not "the first Camera3D in the tree". Since
+## 2026-08-01 the results screen carries a second one — the 3D saucer portrait's,
+## inside its own SubViewport — and grabbing that instead made "shake reaches the
+## camera" fail against a perfectly working shake. Identified by its script,
+## which is the thing that is actually true about it.
+const ChaseCamera := preload("res://scripts/chase_camera.gd")
+
+
 func _find_cam(n: Node) -> Camera3D:
 	for c in n.find_children("*", "Camera3D", true, false):
-		return c
+		if c.get_script() == ChaseCamera:
+			return c
 	return null
 
 

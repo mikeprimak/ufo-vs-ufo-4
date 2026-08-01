@@ -34,6 +34,12 @@ extends Node
 ## Hit feedback rule (CLAUDE.md): the impact tick and the grumble hang off the
 ## ONE `GameState.damage_dealt` signal — never wired weapon-by-weapon.
 
+## The start card owns the countdown's clock; the cue below reads its beat times
+## straight off it so the two can never drift (see _match_start). Constants only
+## — no instance, no cycle: match_intro.gd reaches sound through the `Sfx`
+## autoload, never through this preload.
+const MatchIntro := preload("res://scripts/match_intro.gd")
+
 const MIX_RATE := 22050
 const POOL_3D := 12                     # simultaneous positional sounds (oldest stolen)
 const POOL_FLAT := 4                    # non-positional (your own ship's voice)
@@ -695,42 +701,63 @@ static func _kill_sting() -> PackedFloat32Array:
 	return _norm(_decim(_sat(out, 1.7), 2))
 
 
-## THE MATCH-START FANFARE (2026-08-01 — JUICE §3's "match start/end" line, and
-## §5's "S + UI anticipation/overshoot"). Built to the SAME clock as the intro
-## card: the riser resolves at 0.42 × match_intro_s, which is exactly when FIGHT
-## lands, so the sound and the word are one event rather than two timers that
-## agree. Change one and you must change the other.
+## THE COUNTDOWN CUE (2026-08-01 — JUICE §3's "match start/end" line; rebuilt the
+## same day when the card became a real 3·2·1·GO! rather than a single FIGHT).
 ##
-## Structure is the anticipation grammar in audio — a rise that TIGHTENS (the
-## tremolo accelerates and the sweep steepens toward the top, so the ear can hear
-## the arrival coming), then a hard stop and a hit: transient, sub kick, and an
-## open fifth+octave stack that rings. Open fifths on purpose: no third, so it
-## reads as a call to attention rather than as happy or sad — the result screen
-## is where a verdict gets a mood.
+## ⚑ IT IS ONE BUFFER FOR THE WHOLE COUNT, AND IT READS THE CARD'S OWN CONSTANTS.
+## `MatchIntro.COUNT_AT` / `GO_AT` are fractions of `Tuning.match_intro_s`, and
+## the three pips and the hit are placed at exactly those times — so the sound
+## cannot drift out of step with the numbers on screen, because there is only one
+## clock and the card owns it. Retiming the card retimes the sound with no second
+## edit. (This is the travel-sound lesson: the antenna light subscribes to the
+## engine's accent bus rather than running its own timer that agrees.)
+##
+## Structure: a bed that TIGHTENS under the whole count — the drone rises and its
+## tremolo accelerates, so the ear can hear the arrival coming — three short pips
+## on the digits, then the hit at GO: transient, sub kick, and an open fifth +
+## octave stack that rings out. Open fifths on purpose, no third, so it reads as
+## a call to attention rather than as happy or sad; the results screen is where a
+## verdict gets a mood.
 static func _match_start() -> PackedFloat32Array:
-	var rise := 0.92
-	var n := int(2.1 * MIX_RATE)
-	var hit := int(rise * MIX_RATE)
+	var span: float = Tuning.match_intro_s
+	var go: float = MatchIntro.GO_AT * span
+	var n := int((go + 1.25) * MIX_RATE)
+	var hit := int(go * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1947
-	var p := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var p := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	# the pips, in samples — the same three moments the digits land on
+	var pips: Array[int] = []
+	for f in MatchIntro.COUNT_AT:
+		pips.append(int(float(f) * span * MIX_RATE))
+	var pip_n := int(0.13 * MIX_RATE)
 	for i in n:
 		var t := float(i) / float(MIX_RATE)
 		var v := 0.0
 		if i < hit:
 			var u := float(i) / float(hit)
-			# the sweep steepens (u³) and the tremolo speeds from 7 to 26 Hz —
-			# two independent accelerations, which is what "tightening" is
-			var f: float = 130.0 + 760.0 * pow(u, 3.0)
+			# the bed: a slow rise whose tremolo speeds from 5 to 15 Hz. Kept low
+			# and quiet — it is the floor the pips stand on, not a siren.
+			var f: float = 62.0 + 96.0 * pow(u, 2.2)
 			p[0] = fmod(p[0] + TAU * f / MIX_RATE, TAU)
-			p[1] = fmod(p[1] + TAU * f * 0.501 / MIX_RATE, TAU)
-			var trem: float = 0.55 + 0.45 * sin(TAU * (7.0 + 19.0 * u * u) * t)
-			var body: float = (sin(p[0]) * 0.55 + sin(p[1]) * 0.45) * trem
-			# a band of air riding on top, growing with the sweep
-			body += rng.randf_range(-1.0, 1.0) * 0.22 * u * u
-			v = body * (0.18 + 0.82 * u * u)
+			p[1] = fmod(p[1] + TAU * f * 1.503 / MIX_RATE, TAU)
+			var trem: float = 0.55 + 0.45 * sin(TAU * (5.0 + 10.0 * u * u) * t)
+			v += (sin(p[0]) * 0.6 + sin(p[1]) * 0.22) * trem * (0.16 + 0.34 * u)
+			v += rng.randf_range(-1.0, 1.0) * 0.05 * u * u
+			# THE PIPS — one per digit, each a click plus a short falling tone.
+			# They climb in pitch 3 → 2 → 1 so the count has a direction even
+			# with your eyes off the screen.
+			for k in pips.size():
+				var d := i - pips[k]
+				if d < 0 or d >= pip_n:
+					continue
+				var pu := float(d) / float(pip_n)
+				if d < int(0.002 * MIX_RATE):
+					v += rng.randf_range(-1.0, 1.0) * 0.5
+				p[5] = fmod(p[5] + TAU * (700.0 + 110.0 * k) / MIX_RATE, TAU)
+				v += (sin(p[5]) + 0.22 * sin(2.0 * p[5])) * 0.6 * pow(1.0 - pu, 2.0)
 		else:
 			var u: float = float(i - hit) / float(n - hit)
 			if i - hit < int(0.004 * MIX_RATE):          # the transient

@@ -10,8 +10,10 @@ extends Node
 ## settled — the same signal and the same code path the real start uses, just
 ## without the build stall sitting in the middle of the frames being judged.
 
-const INTRO_SHOTS := [0.10, 0.30, 0.50, 1.12, 1.45, 2.05]   # seconds into the card
-const END_SHOTS := [0.02, 0.16, 0.34, 0.62, 1.20]           # seconds into the results screen
+## seconds into the card: the fly-in, then one frame on each of 3 · 2 · 1 · GO!,
+## then the tail. The countdown beats live in match_intro.gd as fractions.
+const INTRO_SHOTS := [0.25, 0.98, 1.78, 2.58, 3.62, 4.05]
+const END_SHOTS := [0.02, 0.16, 0.40, 0.72, 1.30]           # seconds into the results screen
 
 var _dir := "."
 
