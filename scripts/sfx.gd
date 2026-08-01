@@ -50,6 +50,11 @@ const LEVELS := {
 	"scatter": 0.8,
 	"blast": 0.9, "boom": 1.0, "hit": 0.35,
 	"grumble": 0.6, "special": 0.5, "whoosh": 0.25, "kill": 0.7,
+	# the shell's own voice (2026-08-01): the two match beats sit up with the
+	# kill sting because they ARE the headline moments; the cursor tick is the
+	# quietest thing in the bank on purpose — it must never be the loudest thing
+	# a player hears while reading a menu
+	"match_start": 0.85, "match_end": 0.75, "ui_move": 0.22, "ui_select": 0.4,
 }
 const FAMILY := {
 	"beam_loop": "beam", "voomp": "beam", "swipe": "beam",
@@ -58,6 +63,7 @@ const FAMILY := {
 	"scatter": "weapon",
 	"blast": "boom", "boom": "boom", "hit": "boom",
 	"grumble": "voice", "special": "voice", "kill": "voice",
+	"match_start": "ui", "match_end": "ui", "ui_move": "ui", "ui_select": "ui",
 }
 
 var _bank := {}                         # name -> AudioStreamWAV
@@ -187,6 +193,7 @@ func _db(sound: String, gain: float) -> float:
 		"beam": fg = Tuning.sfx_beam_gain
 		"weapon": fg = Tuning.sfx_weapon_gain
 		"boom": fg = Tuning.sfx_boom_gain
+		"ui": fg = Tuning.sfx_ui_gain
 		_: fg = Tuning.sfx_voice_gain
 	var g: float = LEVELS[sound] * fg * Tuning.sfx_master * gain
 	return linear_to_db(g) if g > 0.0001 else -80.0
@@ -201,7 +208,8 @@ func _db(sound: String, gain: float) -> float:
 static func synth_names() -> Array:
 	return ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 			"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
-			"special", "whoosh", "scatter", "kill"]
+			"special", "whoosh", "scatter", "kill",
+			"match_start", "match_end", "ui_move", "ui_select"]
 
 
 static func synth(sound: String) -> PackedFloat32Array:
@@ -221,6 +229,10 @@ static func synth(sound: String) -> PackedFloat32Array:
 		"grumble": return _grumble()
 		"special": return _special()
 		"kill": return _kill_sting()
+		"match_start": return _match_start()
+		"match_end": return _match_end()
+		"ui_move": return _ui_move()
+		"ui_select": return _ui_select()
 		_: return _whoosh()
 
 
@@ -681,6 +693,134 @@ static func _kill_sting() -> PackedFloat32Array:
 			v += sin(po) * 0.22 * env
 		out[i] = v
 	return _norm(_decim(_sat(out, 1.7), 2))
+
+
+## THE MATCH-START FANFARE (2026-08-01 — JUICE §3's "match start/end" line, and
+## §5's "S + UI anticipation/overshoot"). Built to the SAME clock as the intro
+## card: the riser resolves at 0.42 × match_intro_s, which is exactly when FIGHT
+## lands, so the sound and the word are one event rather than two timers that
+## agree. Change one and you must change the other.
+##
+## Structure is the anticipation grammar in audio — a rise that TIGHTENS (the
+## tremolo accelerates and the sweep steepens toward the top, so the ear can hear
+## the arrival coming), then a hard stop and a hit: transient, sub kick, and an
+## open fifth+octave stack that rings. Open fifths on purpose: no third, so it
+## reads as a call to attention rather than as happy or sad — the result screen
+## is where a verdict gets a mood.
+static func _match_start() -> PackedFloat32Array:
+	var rise := 0.92
+	var n := int(2.1 * MIX_RATE)
+	var hit := int(rise * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1947
+	var p := [0.0, 0.0, 0.0, 0.0, 0.0]
+	for i in n:
+		var t := float(i) / float(MIX_RATE)
+		var v := 0.0
+		if i < hit:
+			var u := float(i) / float(hit)
+			# the sweep steepens (u³) and the tremolo speeds from 7 to 26 Hz —
+			# two independent accelerations, which is what "tightening" is
+			var f: float = 130.0 + 760.0 * pow(u, 3.0)
+			p[0] = fmod(p[0] + TAU * f / MIX_RATE, TAU)
+			p[1] = fmod(p[1] + TAU * f * 0.501 / MIX_RATE, TAU)
+			var trem: float = 0.55 + 0.45 * sin(TAU * (7.0 + 19.0 * u * u) * t)
+			var body: float = (sin(p[0]) * 0.55 + sin(p[1]) * 0.45) * trem
+			# a band of air riding on top, growing with the sweep
+			body += rng.randf_range(-1.0, 1.0) * 0.22 * u * u
+			v = body * (0.18 + 0.82 * u * u)
+		else:
+			var u: float = float(i - hit) / float(n - hit)
+			if i - hit < int(0.004 * MIX_RATE):          # the transient
+				v += rng.randf_range(-1.0, 1.0) * 1.0
+			if u < 0.30:                                 # sub kick, pitched down
+				p[2] = fmod(p[2] + TAU * (118.0 * pow(46.0 / 118.0, u / 0.30)) / MIX_RATE, TAU)
+				v += sin(p[2]) * pow(1.0 - u / 0.30, 1.5) * 1.0
+			# open stack: A3 + its fifth + the octave. No third, no mood.
+			var env: float = minf(u / 0.012, 1.0) * pow(1.0 - u, 1.5)
+			p[3] = fmod(p[3] + TAU * 220.0 / MIX_RATE, TAU)
+			p[4] = fmod(p[4] + TAU * 330.0 / MIX_RATE, TAU)
+			v += (sin(p[3]) * 0.6 + sin(p[4]) * 0.45
+					+ sin(p[3] * 2.0) * 0.25) * env * 0.9
+		out[i] = v
+	return _norm(_decim(_sat(out, 1.6), 2))
+
+
+## THE MATCH-END STING. The deliberate inverse of the kill sting: that one is the
+## mix's ONE clean upward interval, so this one falls — a fifth DOWN (A4 → D4),
+## under a soft sub, with a long air tail that settles rather than stops. It has
+## to work over a win and over a loss (the screen's colour carries which), so it
+## is a full stop rather than a fanfare or a fail buzz.
+static func _match_end() -> PackedFloat32Array:
+	var n := int(1.5 * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5151
+	var p := [0.0, 0.0, 0.0, 0.0]
+	for i in n:
+		var u := float(i) / float(n)
+		var v := 0.0
+		if u < 0.20:                                     # the chest full-stop
+			p[0] = fmod(p[0] + TAU * (92.0 * pow(52.0 / 92.0, u / 0.20)) / MIX_RATE, TAU)
+			v += sin(p[0]) * pow(1.0 - u / 0.20, 1.4) * 1.0
+		# two detuned voices stepping DOWN a fifth a third of the way through
+		var f := 440.0 if u < 0.34 else 293.7
+		p[1] = fmod(p[1] + TAU * f * 1.003 / MIX_RATE, TAU)
+		p[2] = fmod(p[2] + TAU * f * 0.997 / MIX_RATE, TAU)
+		var env: float
+		if u < 0.34:
+			env = sin(PI * (u / 0.34)) * 0.62
+		else:
+			var ur := (u - 0.34) / 0.66
+			env = minf(ur / 0.05, 1.0) * pow(1.0 - ur, 1.1)
+		v += (sin(p[1]) + sin(p[2])) * 0.5 * env
+		# air settling out under the tail — the room going quiet
+		v += rng.randf_range(-1.0, 1.0) * 0.10 * pow(1.0 - u, 2.2)
+		out[i] = v
+	return _norm(_sat(out, 1.3))
+
+
+## UI CURSOR TICK — the smallest sound in the game (55 ms). §3's "no silent
+## actions" reaches the menus too, and three screens were completely silent.
+## A short blip that falls, so moving the cursor is felt but never announced.
+static func _ui_move() -> PackedFloat32Array:
+	var n := int(0.055 * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		ph = fmod(ph + TAU * (900.0 * pow(0.62, u)) / MIX_RATE, TAU)
+		out[i] = (sin(ph) + 0.2 * sin(3.0 * ph)) * exp(-9.0 * u)
+	return _norm(_sat(out, 1.5))
+
+
+## UI SELECT — the cursor tick's bigger sibling, and it RISES where the move
+## falls: the pair has to be distinguishable with your eyes on the screen rather
+## than on the cursor. Two quick notes, a fourth apart, plus a little air.
+static func _ui_select() -> PackedFloat32Array:
+	var n := int(0.20 * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909
+	var p := [0.0, 0.0]
+	for i in n:
+		var u := float(i) / float(n)
+		var v := 0.0
+		if i < int(0.0025 * MIX_RATE):
+			v += rng.randf_range(-1.0, 1.0) * 0.6
+		var f := 620.0 if u < 0.34 else 830.0
+		p[0] = fmod(p[0] + TAU * f / MIX_RATE, TAU)
+		p[1] = fmod(p[1] + TAU * f * 2.0 / MIX_RATE, TAU)
+		var env: float = (sin(PI * u / 0.34) * 0.8) if u < 0.34 \
+				else (minf((u - 0.34) / 0.04, 1.0) * pow(1.0 - (u - 0.34) / 0.66, 1.4))
+		v += (sin(p[0]) + 0.28 * sin(p[1])) * env
+		out[i] = v
+	return _norm(_decim(_sat(out, 1.6), 2))
 
 
 ## Special-state activation (shield / cloak / boost — the states the glass

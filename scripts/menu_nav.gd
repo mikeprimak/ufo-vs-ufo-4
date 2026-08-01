@@ -46,6 +46,8 @@ const NAV_BUTTONS := [
 var _buttons: Array[Button] = []
 var _armed := true           # stick has returned to centre since the last move
 var _cancel: Callable = Callable()
+var _was_showing := false    # see _process: the menu's OWN opening focus must be silent
+var _shown_frame := -10
 
 
 ## `buttons` in screen order (top to bottom). `on_cancel`, if given, is what B /
@@ -57,11 +59,44 @@ func setup(buttons: Array[Button], on_cancel: Callable = Callable()) -> void:
 		b.focus_mode = Control.FOCUS_ALL
 		# mouse and pad must never disagree about what "the selected one" is
 		b.mouse_entered.connect(b.grab_focus)
+		# ⚑ MENU SOUND LIVES HERE, ONCE (2026-08-01 — JUICE §3's minimum list names
+		# "UI: menu clicks, selection" and all three screens were silent). Hanging
+		# it off focus_entered rather than off each menu's own navigation covers
+		# mouse hover, keyboard arrows, the D-pad and the stick with one line —
+		# every one of those paths ends in a focus change, which is the actual
+		# event "the cursor moved" describes. Same argument as the damage_dealt
+		# hook: subscribe to the chokepoint, not to each caller.
+		b.focus_entered.connect(_on_focus)
+		b.pressed.connect(_on_press)
 
 
 func _ready() -> void:
 	# menus run over a frozen arena (the results screen pauses the tree)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+## A MENU OPENING IS NOT A CURSOR MOVE. Every screen here focuses its first
+## button the moment it appears — main_menu and arena_select at build time, the
+## results screen when the match ends — and that opening grab is a focus_entered
+## like any other. Without this the shell would tick at the player before they
+## had touched anything, and on the results screen it would tick straight over
+## the match-end sting. So the rising edge of "the menu is showing" is recorded
+## and focus changes on that frame are silent. Polling costs one bool compare.
+func _process(_delta: float) -> void:
+	var showing := _menu_showing()
+	if showing != _was_showing:
+		_was_showing = showing
+		if showing:
+			_shown_frame = Engine.get_process_frames()
+
+
+func _on_focus() -> void:
+	if Engine.get_process_frames() - _shown_frame > 1:
+		Sfx.play_flat("ui_move")
+
+
+func _on_press() -> void:
+	Sfx.play_flat("ui_select")
 
 
 ## Pad buttons are read in _input, which runs BEFORE the focused Control gets

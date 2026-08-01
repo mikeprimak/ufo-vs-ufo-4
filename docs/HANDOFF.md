@@ -2,13 +2,47 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> **✅ THE PLAYTEST BACKLOG IS CLEARED (2026-08-01, Mike's blanket verdict: "assume everything from the backlog is tested and good").** Every banner below that said ⏳ UNPLAYED now says PLAYED & APPROVED — rounds 5, 6 and 7, the weapons batch and its three feedback rounds, Green River + Groom Lake, perf audit items 1-3, the HUD buildout, HUD round 2 and the juice pass. **Treat all of it as shipped and approved, not as pending.** The 6.4 event-SFX WAVs are covered by the same verdict; the four sounds added in the thirty-second sitting (17-20) are the only ones that have never been heard.
+>
+> **⚑ What this does NOT mean:** it is a blanket approval, not an item-by-item one. Nothing below was singled out for praise, so a future note that contradicts one of these batches is a normal retune, not a reversal of a considered verdict. Do not cite this banner as "the user specifically approved X".
+>
+> **Three perf-audit rulings landed in the same message** (tracker updated, `docs/PERFORMANCE_AUDIT.md`): **`render_scale` 0.60 is good** — item 2 closed, the on-target laptop A/B is no longer outstanding; **abductables must NOT pop at range** — item 6 DECLINED ("leave as is for now"), and the pop was the entire cost of that item; **fog stays out** — item 8 DECLINED for now, which also resolves that file's standing spec conflict in the art spec's favour. **Item 4 (batch the Sector 51 / Crucible decor) is now the only open line on that tracker**, plus three unfinished sub-items of 7.
+
 > **✅ CLOSED (2026-08-01, Mike's playtest): "kansas is fine."** The 2026-07-31 "kansas is still feeling unpleasant" thread is resolved — after the surface-merge perf pass (audit items 1-3) and Round 7 landed, Mike flew it and called it fine. The measurement half had already shown stress-bench parity with Sector 51 (worst 16.7–24.9 ms / 60 fps on both — numbers in PERFORMANCE_AUDIT.md), so both hypotheses are dead: not smoothness, and the look/arena survived. Standing caveat only: the dev box is not the target laptop — `render_scale` 0.60 (audit item 2) still wants its on-target A/B someday.
 >
 > Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-first sitting) — **RESTRAINED JUICE: CAMERA SHAKE + HIT-STOP** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirty-second sitting) — **THE MATCH BEATS: START CARD + RESULTS ASSEMBLY + THE SHELL'S FOUR SOUNDS** — ⏳ UNPLAYED
+
+**Mike picked this off a menu of next steps.** JUICE_SPEC §5's table has one row that had nothing at all built against it — *"Match start / end | S + UI anticipation/overshoot animation"* — and §3's minimum sound list named "UI: menu clicks, selection, match start/end", all four of which were silent. Before this the match simply began (the clock was already counting when the arena finished loading) and the results screen appeared whole in a single frame.
+
+### What changed
+- **A START CARD** (new `scripts/match_intro.gd` + `MatchIntro` node on the player's UI layer, new `GameState.match_started` signal). **It blocks nothing** — no countdown, nothing frozen, no input swallowed; the match runs from frame one and this is pure presentation over the top. That is the deliberate simple choice: a real 3-2-1 would need a start-lock on the player AND every rival brain, i.e. a new gameplay system built to announce an existing one. **It also does not name the arena** — you picked it ten seconds ago; what a new player doesn't know is the mode, the clock and the win condition, which is what it says. §4.4 grammar throughout: DEATHMATCH and the rules line fly in from opposite sides and OVERSHOOT, then FIGHT punches in oversized, cools white-hot → your identity colour, and grows as it leaves.
+- **THE RESULTS SCREEN ASSEMBLES** (`match_result.gd`): the wash fades up over the last frame of the fight instead of slamming to 86% dim, the headline drops in, the VERDICT punches in oversized and cools to its colour, the two rules sweep out from centre, the board fades under it and the buttons rise last — the eye is walked down to the choice. Counted in REAL milliseconds, not delta: the tree is paused AND a hit-stop from a kill in the final second can still be in flight, which would otherwise play the whole ending in slow motion. Focus is grabbed on frame one and both buttons are live throughout, so it is skippable.
+- **FOUR NEW SOUNDS** (`sfx.gd`, new `ui` family + `Tuning.sfx_ui_gain`): **match_start** — a riser that TIGHTENS (sweep steepens, tremolo accelerates 7→26 Hz) into a transient + sub kick + open fifth stack, no third, so it reads as a call to attention rather than a mood; **match_end** — deliberately the inverse of the kill sting, falling a fifth, because 16 is the mix's ONE clean upward interval and the ending has to work over a win AND a loss; **ui_move** (55 ms, the smallest sound in the game) and **ui_select**, which rises where move falls so the pair separates with your eyes on the screen rather than the cursor.
+- **⚑ The match_start riser is built to resolve at 0.42 × `match_intro_s`, which is exactly where FIGHT lands.** The sound and the word are ONE event on one clock, not two timers that happen to agree — the travel-sound lesson applied to a UI beat. **Retune one, retune the other.**
+- **MENU SOUND IS WIRED IN ONE PLACE** (`menu_nav.gd`): off `focus_entered` and `pressed`, not off each menu's navigation. Mouse hover, arrow keys, D-pad and stick all end in a focus change — that IS the event "the cursor moved" describes. Same argument as the `damage_dealt` hook. A menu OPENING is not a cursor move, so the rising edge of "the menu is showing" is recorded and focus changes on that frame are silent (otherwise the results screen would tick straight over its own sting).
+
+### Verified
+- **Looked at, not assumed — and the pixels caught two real bugs.** New kept tool `tests/_shot_beats.tscn` (windowed; headless never calls `_draw`) renders six frames across the start card and five across the results assembly. It convicted: (1) **the first intro layout collided with the entire HUD** — DEATHMATCH across the health bar, the subline over the match clock, FIGHT covering both; the card moved to the lower-centre band, which is the only region the HUD does not already own, and the rule moved above the block after it landed inside FIGHT's cap height; (2) **animating `position` on anchored Controls threw the headline and the button box to the top-left corner** the moment their beat completed — `position` overrides anchor/offset layout rather than nudging it, so both now animate their offsets. Neither was reachable by reasoning about the code.
+- `shell_probe` **14/14 PASS** · `_probe_juice` **PASS** · headless exit 0 with zero ERROR lines: `arena_test`, `kansas_test`, `nevada_test`, `farmland_test`, `crucible_test`, `weapons4_test`, `wreck_test`, `rival_test`, `roster_test`, `slots_test`, `abduct_test`, `ground_test`.
+- SFX bench re-rendered to `Desktop\ufo-hums\sfx\` — **slots 17-20 are the new sounds** and are the one thing in this change set never heard.
+
+### How to playtest
+- **Start a match from the menu**, not from a test scene, and watch the first three seconds: does the card land as a beat, or is it noise over a fight you are already in? It does not block, so check specifically whether being shot during it is annoying — if so, the answer is a shorter card, not a countdown (see above).
+- **Listen to the start**: the riser should resolve exactly as FIGHT lands. If the word and the hit are out of step, say which one is early.
+- **Play a match to TIME UP** and watch the results screen assemble. Then immediately mash a button during the animation — it should take the press.
+- **The menus now click**: move up and down, hover with the mouse, select. The cursor tick is deliberately the quietest thing in the game; say if it is too quiet or too busy.
+- **Sound verdicts by number**: `sfx_sampler.wav` slots **17 match_start · 18 match_end · 19 ui_move · 20 ui_select**.
+
+### Suggested commit message
+`Match beats: non-blocking start card (DEATHMATCH/FIGHT, overshoot grammar) + results screen assembly animation; four shell sounds (match start/end, UI move/select) in a new ui family; match_started signal; _shot_beats render tool`
+
+---
+
+## PREVIOUS (2026-08-01, thirty-first sitting) — **RESTRAINED JUICE: CAMERA SHAKE + HIT-STOP** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **One user ask: "look at JUICE_SPEC and add some restrained juice."** Reading that spec against the code, most of its technique list is already built — hit flash (§4.1), particles (§4.5), pulsing pickups and telegraphs (§4.6), the boost/beam camera (§4.7), sound on everything (§3). **Exactly two items had no implementation at all: screen shake (§4.2) and hit-stop (§4.3).** Both are free on a potato — no draw calls, no fill, no per-frame allocation — so they are the whole pass, and nothing else on the list was touched. Full reasoning in DECISIONS (top entry).
 
@@ -39,7 +73,7 @@
 
 ---
 
-## PREVIOUS (2026-08-01, thirtieth sitting) — **HUD ROUND 2 + KILL FEED + KILL STING** — ⏳ UNPLAYED
+## PREVIOUS (2026-08-01, thirtieth sitting) — **HUD ROUND 2 + KILL FEED + KILL STING** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Mike's verdicts on the buildout came back as nine notes; all nine are in.** Full reasoning in DECISIONS (top entry). The short list:
 - **Icons ×4, on each panel's INNER edge** (off = left of its panel, def = right — both face screen centre). Panels grew 104 → 164px tall to fit.
@@ -97,7 +131,7 @@
 ## PREVIOUS (2026-08-01, twenty-eighth sitting) — **ROUND 7 COMMITTED · KANSAS SMOOTHNESS TRIAGE · AUDIT ITEMS 5 + 7(first) · ITEM 9 DECLINED**
 
 Session opened on "pick up where we left off". Four things, none of them a new system:
-- **Round 7 committed as `0c850ef`** — it was fully verified in the tree but never committed before the last session closed. Still ⏳ UNPLAYED; its checklist is in the PREVIOUS banner below.
+- **Round 7 committed as `0c850ef`** — it was fully verified in the tree but never committed before the last session closed. Still ✅ PLAYED & APPROVED (2026-08-01 blanket verdict); its checklist is in the PREVIOUS banner below.
 - **The Kansas smoothness hypothesis is dead on the dev box** (open thread above): stress bench parity with Sector 51. The bench also grew a **command-line arena arg** (`-- <n>` after the scene path) so A/Bs are scriptable without keypresses.
 - **Audit item 5** (`Tuning.camera_far` 1000 on the chase cam) and **the floodlight-cone half of item 7** (CULL_BACK + alpha ×2 = same picture, half the transparent fill — proven by render A/B, wedge delta ≤0.25/255, control-noise-calibrated against untouched Green River shots). Both zero-look-risk by measurement, not assertion.
 - **Audit item 9 DECLINED with reason**: the "dead" glow path in `kansas_arena.gd` is the documented one-dial bloom restore (NUMBERS §Bloom promises "any value >0 restores it"). Deleting it would break a documented affordance to save 10 lines that never execute.
@@ -121,7 +155,7 @@ Two verdicts came back, both good news:
 
 ---
 
-## ⚑ PARALLEL WORKSTREAM (2026-07-31) — **PERFORMANCE AUDIT, items 1-3 landed** — ⏳ UNPLAYED
+## ⚑ PARALLEL WORKSTREAM (2026-07-31) — **PERFORMANCE AUDIT, items 1-3 landed** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 Ran alongside the round-6 body-model work below; the two touched different files. **Full findings, the deferred list and the how-to-measure notes live in `docs/PERFORMANCE_AUDIT.md` — that file is the tracker, tick items there.**
 
@@ -140,7 +174,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 **Next on this thread:** audit items 4-9, all deferred by Mike. Cheapest first: floodlight cones are `CULL_DISABLED` (one-line 50% cut), camera `far` is still the engine default 4000 against a ~905u arena, and Sector 51 + the Crucible have no decor batcher at all. **Item 8 (fog in the night arenas) is an art decision and is Mike's to make, not one to take quietly.**
 
-## PREVIOUS (2026-07-31, twenty-seventh sitting) — **ROUND 7: RETICLE, KILL WORDING, BODY ×3, EMP DROOP, DAMAGE SPLATCHES, ABDUCTION PITCH** — committed `0c850ef` 2026-08-01 — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-seventh sitting) — **ROUND 7: RETICLE, KILL WORDING, BODY ×3, EMP DROOP, DAMAGE SPLATCHES, ABDUCTION PITCH** — committed `0c850ef` 2026-08-01 — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Seven user notes in one message, and three of them delete something.** Nothing here adds a system; it is all legibility. Two full-screen/always-on things came OUT (the red damage border, the machine gun's centre dot) and nothing replaced them.
 
@@ -173,7 +207,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-sixth sitting) — **ROUND 6: THE UFO BODY MODEL** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-sixth sitting) — **ROUND 6: THE UFO BODY MODEL** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Five user notes, all about the craft itself.** Round 5 gave the saucer its materials; this is its geometry, its flair, and the two effects that hang off the hull (cloak and boost). A performance audit was running in a parallel window — nothing here touches the renderer, and every change is net-neutral or cheaper in draw calls.
 
@@ -199,7 +233,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-fifth sitting) — **ROUND 5: THE SAUCER'S OWN LOOK + FIVE ITEM FIXES** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-fifth sitting) — **ROUND 5: THE SAUCER'S OWN LOOK + FIVE ITEM FIXES** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Ten user notes in one message.** Half of it is the craft itself (which had never had a look pass of its own — every previous art round was about the WORLD it sits in); the rest is item feel, plus one real bug.
 
@@ -240,7 +274,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 ---
 
-## (2026-07-31, twenty-fourth sitting) — **WEAPONS ROUND 4: SCATTER LOOK+VOICE, BOOST TELL, DECOY MATERIALISE, WELL BLOOM, RADIAL FALLOFF** — ⏳ UNPLAYED
+## (2026-07-31, twenty-fourth sitting) — **WEAPONS ROUND 4: SCATTER LOOK+VOICE, BOOST TELL, DECOY MATERIALISE, WELL BLOOM, RADIAL FALLOFF** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Seven user notes from one message, all feel/legibility rather than mechanics.** Nothing here changes what a weapon DOES except the radial blast (bigger, and now falls off with distance) and the mothership strike's reach.
 
@@ -269,7 +303,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-third sitting, part 5 — parallel window) — **ARENA SELECT + TWO REAL-PALETTE ARENAS: GREEN RIVER (day farm) & GROOM LAKE (Nevada night)** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-third sitting, part 5 — parallel window) — **ARENA SELECT + TWO REAL-PALETTE ARENAS: GREEN RIVER (day farm) & GROOM LAKE (Nevada night)** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **User spec, built whole in a second window while the weapons window ran.** Top rule per the ask: low-spec playability governs every choice; no existing art spec followed — realistic colours, imported models shown AS SHIPPED.
 
@@ -294,7 +328,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-third sitting, part 4 — parallel window) — **WEAPONS BATCH: 5 NEW ITEMS + MINE/CLOAK/SNIPER REWORKS** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-third sitting, part 4 — parallel window) — **WEAPONS BATCH: 5 NEW ITEMS + MINE/CLOAK/SNIPER REWORKS** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **All user-specced, one message.** (Built in a second Claude window alongside part 3's perf work — the shared files touched were the three arenas' district pool tables, `combat_hud.gd` and `Tuning.gd`; both change sets merged cleanly.)
 
@@ -346,7 +380,7 @@ Both are dev conveniences, not design changes — the live-economy rules are all
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-third sitting, part 3) — **THE POTATO DOCTRINE: GLOW REMOVED + FOUR OPTIMIZATIONS** — ⏳ AWAITING KANSAS RE-TEST
+## PREVIOUS (2026-07-31, twenty-third sitting, part 3) — **THE POTATO DOCTRINE: GLOW REMOVED + FOUR OPTIMIZATIONS** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **The lag hunt, resolved into doctrine.** Mike's reports, in order: jank in the BLUE world only, predating the 6.2 models → F3 metrics HUD + F4 glow A/B built → **his A/B verdict: "glow had an impact. remove it."** → *"the very top priority for this game is performance over graphics"* → *"I don't want to be optimizing at the threshold of performance, I want to design for well below the threshold… if I ask you to do something that may compromise this, tell me."* **PERFORMANCE.md now opens with the doctrine** (headroom by design; full-screen post banned; push back on requests that spend headroom — including his).
 
@@ -368,7 +402,7 @@ Kansas with F3 up: draw calls should be **hundreds lower** than last time and fr
 
 ---
 
-## PREVIOUS (2026-07-31, twenty-third sitting, part 2) — **ROADMAP 6.2: REAL MODELS, VIA QUATERNIUS CC0** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-third sitting, part 2) — **ROADMAP 6.2: REAL MODELS, VIA QUATERNIUS CC0** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **The Synty import, without Synty.** Mike dropped a zip library into `3d-low-poly-assets/` (now `.gdignore`d so the editor never crawls it) and named six packs: Farm Buildings, Tank Pack, Realistic Car Pack, Posed Background Characters, Buildings pack, Farm Animals. **All CC0 1.0 public domain** (verified per-pack; the Buildings zip ships no licence file — flagged in `assets/models/buildings/LICENSE_NOTE.txt`). 45 OBJ models copied to `assets/models/{farm,buildings,tanks,cars,people,animals}` with licences beside them.
 
@@ -436,7 +470,7 @@ Throwaway harness (deleted) **39/39** — all 14 baked with sane durations · wh
 
 ---
 
-## PREVIOUS (2026-07-29, twenty-second sitting) — **SIX-ITEM USER BATCH: DRONES, SNIPER ×2, START SCREEN, SAUCER MATERIALS, TORPEDO** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-29, twenty-second sitting) — **SIX-ITEM USER BATCH: DRONES, SNIPER ×2, START SCREEN, SAUCER MATERIALS, TORPEDO** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Six asks, all built and verified — plus four bugs the investigation turned up that Mike did not report, one of which has been shipping wrong.** Note the previous three batches are ALSO still unplayed; their checklists stand.
 
@@ -488,7 +522,7 @@ The blue-world saucer had **two** material classes, and the dome was lumped in w
 
 ---
 
-## PREVIOUS (2026-07-28, twenty-first sitting) — **EIGHT-ITEM USER BATCH: FLAT ART, TORPEDOES, PAD, SOUND, CLOAK, SNIPER, KILL CREDIT, WALLS** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-28, twenty-first sitting) — **EIGHT-ITEM USER BATCH: FLAT ART, TORPEDOES, PAD, SOUND, CLOAK, SNIPER, KILL CREDIT, WALLS** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Mike sent eight asks in one message; all eight are built, verified and documented.** Nothing here has been played — and note that the Kansas/blue-world batch and the six-item batch below it are ALSO still unplayed. Their checklists stand.
 
@@ -540,7 +574,7 @@ Throwaway harness (deleted) **48/48** — the 80% damager AND the finisher both 
 
 ---
 
-## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 2) — **KANSAS + THE BLUE WORLD, AND EVERY SAUCER IS ONE SHAPE** — ⏳ UNPLAYED
+## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 2) — **KANSAS + THE BLUE WORLD, AND EVERY SAUCER IS ONE SHAPE** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 Two new root specs landed (`ART_DIRECTION_SPEC_BLUE_WORLD.md`, `KANSAS_ARENA_SPEC.md`) and both are built, plus the shared-hull ruling. **Play it at `tests/kansas_test.tscn`.** Nothing existing was replaced — Sector 51 is still the default arena and still renders in the night palette, verified by render.
 
@@ -585,7 +619,7 @@ Ten farmsteads (barn + paired silos + farmhouse), two grain-elevator stacks flan
 
 ---
 
-## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 1) — **SIX-ITEM USER BATCH: KILL CREDIT, GAMEPAD MENUS, GUN SPREAD, SHIELD LOOK, CLOAK, SNIPER RETICLE** — ⏳ UNPLAYED
+## ⚑ PREVIOUS (2026-07-28, twentieth sitting, part 1) — **SIX-ITEM USER BATCH: KILL CREDIT, GAMEPAD MENUS, GUN SPREAD, SHIELD LOOK, CLOAK, SNIPER RETICLE** — ✅ PLAYED & APPROVED (2026-08-01 blanket verdict)
 
 **Mike sent six asks in one message; all six are built, verified and documented. Nothing here has been played.** Note the *previous* six-item batch and the travel sound are ALSO still unplayed — see the sitting below; that checklist stands.
 

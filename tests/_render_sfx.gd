@@ -21,13 +21,20 @@ extends Node
 ##        9 blast · 10 boom · 11 hit · 12 grumble · 13 special ·
 ##        14 whoosh (missile flight loop, 2.2 s of it) ·
 ##        15 scatter (2026-07-31 round 4 — the scatter beam's own voice) ·
-##        16 kill (2026-08-01 — the kill sting, plays flat when YOU score)
+##        16 kill (2026-08-01 — the kill sting, plays flat when YOU score) ·
+##        17 match_start · 18 match_end · 19 ui_move · 20 ui_select
+##        (2026-08-01 — the SHELL's voice: the two match beats plus the menu
+##        cursor/select, which were the last silent actions in §3's minimum list.
+##        17's riser is built to resolve where the intro card's FIGHT lands, so
+##        judge it against the card rather than on its own; 18 falls a fifth
+##        because 16 is deliberately the mix's only clean upward interval.)
 
 const SfxLib := preload("res://scripts/sfx.gd")
 const RATE := 22050
 const ORDER := ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 		"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
-		"special", "whoosh", "scatter", "kill"]
+		"special", "whoosh", "scatter", "kill",
+		"match_start", "match_end", "ui_move", "ui_select"]
 const REPEAT_GAP := 0.35
 const SOUND_GAP := 0.8
 

@@ -35,6 +35,12 @@ signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
 ## "you scored, and here's why" is exactly the thing shared credit has to explain
 ## to the player who didn't see the hull blow up.
 signal kill_scored(killer: Node, victim: Node, finisher: bool)
+## The match has begun (2026-08-01). `match_ended` has existed since the pivot
+## and had a whole results screen hanging off it; the START had no signal at all,
+## because nothing had ever needed to know. The intro card does — and it is the
+## one moment a HUD can announce the mode, the clock and the win condition to
+## somebody who just arrived (JUICE_SPEC §5's last row).
+signal match_started
 
 ## Game flow (2026-07-27 user ask — "open to a start menu with an option start
 ## game; when the game's over, play again or return to menu"). The two scenes
@@ -71,6 +77,12 @@ func start_match() -> void:
 	for c in _scores:
 		_scores[c] = 0
 	changed.emit()
+	# DEFERRED: start_match is called from the arena populator's _ready, which
+	# runs while the scene is still being built — the player's HUD nodes may not
+	# have reached _ready yet, so a direct emit would announce the match to a
+	# card that has not subscribed. One idle frame costs nothing and guarantees a
+	# settled tree, the same reason every menu press in this project is deferred.
+	match_started.emit.call_deferred()
 
 
 ## ---- Game flow ----------------------------------------------------------

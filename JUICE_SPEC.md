@@ -40,7 +40,7 @@ This game's identity is **clarity** (see art specs). Juice *adds* visual/motion 
 - Boost / drift release
 - Saucer death / explosion
 - Low-health warning
-- UI: menu clicks, selection, match start/end
+- ~~UI: menu clicks, selection, match start/end~~ — **BUILT 2026-08-01**, the last silent actions on this list: `ui_move` (55 ms, deliberately the quietest sound in the game), `ui_select` (rises where move falls, so the pair separates with your eyes on the screen rather than the cursor), `match_start`, `match_end`. New `ui` family with its own gain dial; menu sound is wired once at `menu_nav`'s focus/press chokepoint rather than per screen.
 
 Sound design guidance: punchy, short, distinct per action; layered (a fire sound = mechanical click + energy whoosh + low thump reads richer than one tone). Audio is where to invest disproportionately for quality-per-effort.
 
@@ -103,7 +103,7 @@ The key events and the feedback each should fire. (S=sound, always present.)
 | **Boost / drift release** | S + burst/trail + camera pull + speed-lines (subtle) |
 | **Kill / saucer death** (emotional peak — most juice) | S (big boom) + bright flash + debris burst (Layer 3 crash) + shake + brief hit-stop |
 | **Low health** | S (warning) + pulsing flash + smoke trail |
-| **Match start / end** | S + UI anticipation/overshoot animation |
+| **Match start / end** | S + UI anticipation/overshoot animation — **BUILT 2026-08-01.** Start = a non-blocking card in the lower-centre band (DEATHMATCH + clock + win condition fly in from opposite sides and overshoot, then FIGHT punches in white-hot and cools to your identity colour, growing as it leaves), over a match that is already running — **no countdown, nothing frozen**, because a real 3-2-1 needs a start-lock on the player and every rival brain. End = the results screen ASSEMBLES (wash fades up over the last frame of the fight → headline drops → verdict punches → rules sweep → board → buttons rise), skippable throughout. Sounds `match_start` / `match_end`, and the riser is built to resolve exactly where FIGHT lands |
 
 ---
 

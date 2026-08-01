@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -29,6 +29,7 @@
 [ext_resource type="Script" path="res://scripts/plasma_trail_item.gd" id="21_plasma"]
 [ext_resource type="Script" path="res://scripts/emp_item.gd" id="22_emp"]
 [ext_resource type="Script" path="res://scripts/kill_feed.gd" id="23_feed"]
+[ext_resource type="Script" path="res://scripts/match_intro.gd" id="24_intro"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -184,6 +185,15 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("16_scope")
+
+[node name="MatchIntro" type="Control" parent="AimSystem/UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("24_intro")
 
 [node name="MatchResult" type="Control" parent="AimSystem/UI"]
 anchors_preset = 15

@@ -65,6 +65,7 @@ var sfx_beam_gain := 1.0                 # voomp / gulp / swipe
 var sfx_weapon_gain := 1.0               # gun / sniper / torpedo / mine drop / deflect / whoosh
 var sfx_boom_gain := 1.0                 # explosions, radial blast, impact ticks
 var sfx_voice_gain := 1.0                # the hurt grumble + special-state glass whirr
+var sfx_ui_gain := 1.0                   # the shell's voice: match start/end stings + menu cursor and select
 var sfx_run_window := 1.8                # s — captures inside this window climb the voomp pitch run
 var sfx_beam_pitch_jitter := 0.13         # ± pitch rolled ONCE each time the abduction hum starts (2026-07-31 user ask: a repeated sound reads as monotonous if it is byte-identical every time). NEVER varies within one beam — the roll happens at play(), not per frame
 var sfx_unit_size := 12.0                # 3D attenuation knee (bigger = carries further)
@@ -390,6 +391,15 @@ var swipe_dive_lerp := 12.0              # /s hover follow during the dive — t
 # ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
 var match_time := 180.0                  # s — the one end condition since 3.4
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
+# ---- THE TWO MATCH BEATS (2026-08-01 — JUICE_SPEC §5's last row, the one row
+# ---- on that table with nothing built against it). Both are PRESENTATION ONLY:
+# ---- the intro card blocks nothing (the match runs from frame one — a real 3-2-1
+# ---- would need a start-lock on the player AND every rival brain, i.e. a new
+# ---- gameplay system to announce an existing one), and the results screen's
+# ---- buttons are live throughout its animation.
+var match_intro_s := 2.6                 # s the start card lives. ⚑ the match_start SFX's riser is built
+                                         # to resolve at 0.42 of this — retune one, retune the other
+var match_end_anim_s := 1.05             # s for the results screen to assemble (wash → headline → verdict → board → buttons)
 # KILL CREDIT IS **SHARED** (2026-07-28, third pass — both halves of the unfair
 # feeling reported, one rule that answers them together). Whoever a saucer's
 # damage ledger says did real work on it gets a kill: the finisher ALWAYS, and

@@ -7,6 +7,17 @@
 > Audit premise (and it held up): on integrated graphics the bottleneck is fill
 > rate, memory bandwidth and **draw-call count** — not triangle count. Nothing
 > here recommends polygon reduction, because geometry was never the problem.
+>
+> **⚑ 2026-08-01 — Mike ruled on the three items that were waiting on him, and
+> only ONE line of this audit is still open.** `render_scale` 0.60 is confirmed
+> good on his hardware (item 2 closed, no laptop A/B outstanding); abductables
+> must NOT pop at range (item 6 declined — the pop was the whole cost of the
+> item, and it is refused); fog stays out of the night arenas (item 8 declined,
+> which also resolves the spec conflict at the bottom of this file in the art
+> spec's favour). **The only thing left on this tracker is item 4** — batching the
+> Sector 51 / Crucible decor — plus the three unfinished sub-items of 7 (plasma
+> puffs, strike layers, well sheet). Item 4 still touches the approved night
+> look, so it wants a render A/B rather than a quiet edit.
 
 ---
 
@@ -15,13 +26,13 @@
 | # | Fix | Impact | Effort | Status |
 |---|-----|--------|--------|--------|
 | 1 | Merge imported-model surfaces into one, colours baked to verts | **high** | low | **DONE 2026-07-31** |
-| 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31** |
+| 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31 · CLOSED 2026-08-01** — Mike: *"0.60 render is good."* The on-target laptop A/B this item was explicitly waiting for is no longer outstanding; 0.60 is the shipping value |
 | 3 | Worst-case stress bench (`tests/stress_test.tscn`) | high (measurement) | low | **DONE 2026-07-31** |
 | 4 | Batch Sector 51 + Crucible decor (they have no `_batch`) | med | med | deferred |
 | 5 | Explicit camera `far` (currently engine default 4000) | low-med | trivial | **DONE 2026-08-01** — `Tuning.camera_far` 1000, set in `chase_camera._ready` |
-| 6 | `visibility_range_end` on abductables, not just decor | med | low | deferred |
+| 6 | `visibility_range_end` on abductables, not just decor | med | low | **DECLINED 2026-08-01** — Mike: *"do not make abductible items pop at range, leave as is for now."* The whole cost of this item was the pop, and the pop is refused. Not a deferral: reopen only if a target-hardware measurement makes it necessary, and then it needs a fade, not a cut |
 | 7 | Trim the four biggest additive footprints | med | low-med | **floodlight cones DONE 2026-08-01** (CULL_BACK + alpha ×2 — pixel-equivalent from outside, verified by render A/B: cone-wedge mean delta ≤0.25/255; from INSIDE a cone the glow now vanishes, accepted trade). Plasma puffs / strike layers / well sheet still deferred |
-| 8 | Fog in the night arenas — **art decision, user's call** | med | med | deferred, needs user ruling |
+| 8 | Fog in the night arenas — **art decision, user's call** | med | med | **DECLINED (for now) 2026-08-01** — Mike: *"leave fog as is for now."* The night arenas keep having no fog; the sky gradient keeps doing the work. The ruling this item was waiting on has been given |
 | 9 | Delete the dead glow path in `kansas_arena.gd:198-208` | none (hygiene) | trivial | **DECLINED 2026-08-01** — that path IS the documented one-dial bloom restore (NUMBERS §Bloom: "any value >0 restores it"). Deleting 10 lines that never run would delete a promised affordance; not hygiene, a small lie to the docs |
 
 4–9 were deferred by the user on 2026-07-31 with "we'll come back to them later"; the trivial ones were taken 2026-08-01, the look-affecting ones (4, 6, 8) still wait.
@@ -221,7 +232,7 @@ sampling a pixel first.
 | Saucer material classes | Ruling 2026-07-29 + BLUE_WORLD §3.3: metal hull / glass dome / hot lamps, GGX + rim | wants no lit shading anywhere | **Spec wins.** Six objects, small screen area. Not where the frame goes |
 | `PALETTE_REAL` keeps shipped MTL materials | 2026-07-31: *"I want to see them with their existing look"* | this is what maximised surface count | **Not a conflict.** Merging bakes the same flat colours to verts — shipped look preserved exactly, see above |
 | The sky is an investment | `night_sky.gdshader`: *"a huge fraction of every screenshot: invest here"* | wants a flat background colour | **Spec wins for now.** Chase camera looks down; sky is a minority of the frame. Revisit only with stress-bench numbers |
-| Fog to hide a draw-distance cut | Night arenas have no fog by design; sky gradient does the work | wants fog as the primary culling tool | **Open — item 8, user's call.** Everything else ships without it |
+| Fog to hide a draw-distance cut | Night arenas have no fog by design; sky gradient does the work | wants fog as the primary culling tool | **RESOLVED 2026-08-01 in the art spec's favour** (Mike: "leave fog as is for now") — the conflict stands on paper, and the arenas ship without fog |
 | Glow | `PERFORMANCE.md` already bans it | agrees | already resolved |
 | Outlines | Removed 2026-07-31 | would have flagged double-draw | already resolved |
 
