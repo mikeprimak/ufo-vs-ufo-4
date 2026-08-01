@@ -8,6 +8,8 @@
 - **Weigh this first in every decision, and push back**: if a request (including the user's own) would spend the headroom, say so before building.
 - **Proven on target hardware, 2026-07-31:** environment glow (one "cheap" full-screen pass) was the Kansas lag — convicted by F4 A/B, removed. Full-screen post effects are effectively banned; any exception needs an on-target A/B first.
 - **Tools**: F3 = metrics HUD (frame vs cpu ms = GPU- vs script-bound; draw calls vs a healthy arena's baseline = prop cost) · F4 = glow A/B · F5 = 3D render-scale ladder. Every change set quotes its frame cost or shows the F3 numbers unchanged.
+- **`tests/stress_test.tscn` is the worst-frame bench (2026-07-31)** — six saucers converged over the densest loot, every pool saturated, heavy ordnance rotating. **Run it WINDOWED**; headless zeroes every `RENDERING_INFO_*`. It reports **worst frame first** on purpose: vsync pins average FPS at 60 in every configuration, so the average proves nothing and the spike proves everything. Keys `1`-`5` swap arena.
+- **A DRAW CALL IS PER SURFACE, NOT PER OBJECT** (audit finding, 2026-07-31, `docs/PERFORMANCE_AUDIT.md`): an imported model costs one draw call **per `usemtl` group** no matter what `material_override` you stack on it. That is how 90 pickups became ≈650 draw calls while 316 fence posts cost 5. Anything imported and placed in bulk goes through `ModelLib.merged_mesh()`.
 
 ## Hard targets
 - **60 fps** on integrated graphics at 1080p (30 lock only if forced).

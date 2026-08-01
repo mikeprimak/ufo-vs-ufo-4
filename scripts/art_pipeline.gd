@@ -376,9 +376,14 @@ static func _saucer_material(color: Color, kind: String) -> StandardMaterial3D:
 			m.rim_tint = 0.25
 			m.emission_enabled = true
 			m.emission = color
-			# the darkest of the three: a tinted canopy that glows as hot as a lamp
-			# is a lamp. It carries just enough hue to stay named at range.
-			m.emission_energy_multiplier = Tuning.blue_saucer_emission * 0.30
+			# THE DOME IS A BIT LIT (2026-07-31 user ask: "make the dome look like
+			# it is a bit lit as well — without actual light of course"). Emission
+			# is exactly how you buy that for nothing: it brightens the canopy and
+			# illuminates nothing, so there is no extra light in the scene and no
+			# cost on the target machine. Still the second-darkest of the three
+			# classes — a canopy with something on inside it, not a lamp.
+			m.emission_energy_multiplier = Tuning.blue_saucer_emission \
+					* Tuning.saucer_dome_emission
 		"light":
 			# the white-wash was 0.6 and had to come down on 2026-07-31: with the
 			# body now mostly METAL, the lamps and the new rim strip are carrying
@@ -535,7 +540,10 @@ static func _shared_outline() -> ShaderMaterial:
 
 ## Strangers living inside a saucer's Visual subtree that the hull painter must
 ## leave alone — they have their own look and their own rules.
-const SKIP_IN_HULL := ["ShieldBubble"]
+## GhostShell joined it on 2026-07-31: the cloak's unified silhouette carries its
+## own transparent material by design (cloak_item.gd), and painting it with the
+## opaque hull material would restore the saucer mid-cloak.
+const SKIP_IN_HULL := ["ShieldBubble", "GhostShell"]
 
 
 ## Every MeshInstance3D under `root`, minus any subtree whose node name is in

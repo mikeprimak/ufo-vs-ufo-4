@@ -300,7 +300,22 @@ func _sanitize_copy(copy: Node3D) -> void:
 	if bubble != null:
 		copy.remove_child(bubble)
 		bubble.free()
+	_strip_ghost(copy)
 	_repaint()   # copy IS _visual — assigned before this runs
+
+
+## A cloaked owner's Visual is a hidden hull plus a visible GhostShell
+## (cloak_item.gd, 2026-07-31). Copying that verbatim gives a decoy made of one
+## transparent silhouette; the copy is the owner's hull on a good day, so drop
+## the shell and switch the real parts back on. Shared shape with drone.gd's.
+func _strip_ghost(copy: Node3D) -> void:
+	var shell := copy.get_node_or_null("GhostShell")
+	if shell != null:
+		copy.remove_child(shell)
+		shell.free()
+	for n in copy.get_children():
+		if n is Node3D:
+			n.visible = true
 
 
 func _clear_overrides(node: Node) -> void:

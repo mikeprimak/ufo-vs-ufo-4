@@ -6,7 +6,52 @@
 >
 > Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
 
-## ⚑ CURRENT (2026-07-31, twenty-fifth sitting) — **ROUND 5: THE SAUCER'S OWN LOOK + FIVE ITEM FIXES** — ⏳ UNPLAYED
+## ⚑ PARALLEL WORKSTREAM (2026-07-31) — **PERFORMANCE AUDIT, items 1-3 landed** — ⏳ UNPLAYED
+
+Ran alongside the round-6 body-model work below; the two touched different files. **Full findings, the deferred list and the how-to-measure notes live in `docs/PERFORMANCE_AUDIT.md` — that file is the tracker, tick items there.**
+
+**Headline: the bottleneck was draw calls, not polygons and not fill rate.** Godot's OBJ importer makes one surface per material and each surface is its own draw call, so the Quaternius packs (cars 12 surfaces, tanks 10) were costing **≈650 draw calls from abductables alone** in every arena. `ModelLib.merged_mesh()` collapses each model to one surface with the colours baked onto the vertices.
+
+**Measured, `tests/stress_test.tscn` on Kansas, windowed:**
+
+| | Draw calls | Worst frame |
+|---|---|---|
+| Before | 562-570 | 60-69 ms |
+| Merge only (same resolution) | **409-413** | **26-30 ms** |
+
+- **Visually free, and verified rather than claimed.** NIGHT: every unmerged surface byte-identical, merged pickups exact in the lit band and ~6/255 off in the shadow band. REAL: whole-image mean delta 0.05-0.42/255. **Two colour-space traps were hit and are documented in the shader itself — do not "fix" `ALBEDO = COLOR.rgb` in `toon_world.gdshader` without sampling a pixel first** (a plausible-looking sRGB decode there renders every pickup pure black).
+- **`Tuning.render_scale` 0.70 → 0.60**, F5 ladder now 1.0/0.85/0.7/0.6/0.5. **This measured nothing on the dev box** — that machine isn't fill-rate bound — so it is explicitly the item that **needs an A/B on the actual laptop**.
+- **`tests/stress_test.tscn` is new**: six saucers converged over the densest loot, pools saturated, heavy ordnance rotating. Keys `1`-`5` swap arena, SPACE pauses the automation. **Run it WINDOWED** — headless zeroes every rendering counter, and the bench says so on screen. Reports **worst frame first**, because headroom is the doctrine, not average FPS (vsync pins that at 60 regardless).
+
+**Next on this thread:** audit items 4-9, all deferred by Mike. Cheapest first: floodlight cones are `CULL_DISABLED` (one-line 50% cut), camera `far` is still the engine default 4000 against a ~905u arena, and Sector 51 + the Crucible have no decor batcher at all. **Item 8 (fog in the night arenas) is an art decision and is Mike's to make, not one to take quietly.**
+
+## ⚑ CURRENT (2026-07-31, twenty-sixth sitting) — **ROUND 6: THE UFO BODY MODEL** — ⏳ UNPLAYED
+
+**Five user notes, all about the craft itself.** Round 5 gave the saucer its materials; this is its geometry, its flair, and the two effects that hang off the hull (cloak and boost). A performance audit was running in a parallel window — nothing here touches the renderer, and every change is net-neutral or cheaper in draw calls.
+
+### What changed
+- **THE FLAT COLLAR IS GONE** (*"there is a flattened part between the topside slope and the dome — remove the flattened area, make the slope meet the dome"*). The disc's top radius was 0.9; the dome is only ~0.59 wide where it crosses that face, so the hull wore a 0.3-wide flat ring around the canopy. Top radius → **0.58** — just under the dome at that height, so the cone runs straight into the sphere and the dome overhangs by a hair.
+- **THE RIM STRIP IS NOW RIM LAMPS** (*"instead of the solid ring of light… closely spaced circular lights on the lower side of the ufo, at its outer edge — silhouette indicator lights"*). Round 5's torus is deleted; **24 lamps** at radius 1.30, y −0.30, sitting proud of the lower edge. Built as **two interleaved MERGED meshes** (`RimLampsA`/`RimLampsB`): 24 nodes would be 24 draw calls per saucer, merged the whole belt is **two** — and alternate lamps living in separate meshes is exactly what the boost blink needs.
+- **BIG LANDING LIGHTS** (*"make the four underside lights large in diameter — think of them like large landing lights"*): 0.06 → **0.17**, squashed to 0.42 in height. A lens, not a bauble. Still in the spinning `Lights` node, so they still sweep.
+- **THE DOME IS A BIT LIT, IN EVERY PALETTE** (*"without actual light of course — minimal visual reqs at all time"*, then *"I want dome lit in all scenarios"*): `saucer_dome_emission` **0.85** × base for blue/real, replacing a hard-coded 0.30 — emission brightens the canopy and illuminates nothing, so no light is added to the scene. **Second pass extended it to NIGHT**, which had been excluded on purpose: the Dome was tagged glass while shipping the plain *hull* material so the night look could stay byte-identical, which left the lit canopy in only two of the four arenas. It carries `_glass()` outright now (energy 0.45 vs the rim lamps' 1.6 — a lit canopy, never a lamp), and `_part`'s `kind_override` argument is deleted with its only caller. At night this also gives the craft a second identity channel at range. **CLAUDE.md's "night stays byte-identical" clause is amended in place** — this is the one sanctioned edit to it.
+- **TWO BITS OF FLAIR** (new `scripts/saucer_flair.gd`, built by `saucer_hulls.gd` so it lands on the player, every rival, and any copied hull with no scene edits):
+  - **Antenna, back-left, with a tiny beacon on top.** Two channels: a short flash on a slow period, **plus hold-lit + swell driven by `UfoEngine.accent_env()`** — the accent bus the travel sound has published since 2026-07-28 for exactly this. The sound's flare and the light's flare are the same event, not two timers that agree. Phase randomised per craft.
+  - **Scanner dish, back-right, sweeping** (my pick for the "open to suggestions" half). A tall thin mast on one back quarter and a low wide dish on the other give the symmetric hull a legible left and right. Accent-class (as hull metal it rendered a dark wart from above) and at the BACK — front-right put it beside the nose, competing with the forward tell.
+- **THE CLOAK IS ONE UNIFIED SHELL** (*"you can see the nose through the back of the dome — how do you make it look unified even when transparent?"*). You can't fix that with alpha: blending composites every surface a ray crosses, and a hull is nine overlapping primitives, so a per-part ghost is an x-ray of its own parts list by construction. Cloaking now **hides the hull** and draws **one lathe of its outer silhouette**, back-face culled, writing depth — one surface per pixel, so the alpha you asked for is the alpha you see. Nose appended into the same surface after the lathe, so its buried root is depth-rejected. **One draw call instead of nine.**
+- **BOOST KEEPS ONLY THE PARTICLES** (*"remove the shadow light effect from boost"*): the five world-space afterimage discs are deleted (five transparent draw calls + a per-frame fade on five materials). The sparkle stays, and **the rim lamps now chase** during star mode — alternate lamps blinking at `boost_lamp_blink_hz` 8, which is two `visible` flags and zero cost.
+
+### Verified
+`shell_probe`, `arena_test`, `kansas_test`, `weapons4_test`, `wreck_test`, `roster_test`, `nevada_test` — headless, exit 0, no ERROR lines (the exit-time ObjectDB warning is pre-existing; identical on stashed HEAD). Look checked with `tests/_shot_saucer.tscn` at five angles. A throwaway probe confirmed at runtime: the boost blink reaches both A/B states, the dish turns, the beacon runs a ~9% duty cycle, cloak hides the hull and shows the shell with `DEPTH_DRAW_ALWAYS` + `CULL_BACK`, and uncloak restores **every** part plus the palette's paint.
+
+### How to playtest
+- **Look at the craft first**: the dome should sit straight on the slope with no flat shelf and glow gently **in every arena, Sector 51 and the Crucible included**; a belt of separate dots around the lower edge; four fat lenses underneath; a mast with a blinking tip at back-left and a slowly turning dish at back-right.
+- **Listen while you look**: every minute or so the engine flares (pulse/trill/rise) — the antenna tip should hold lit and swell on the same beat.
+- **Cloak**: pop it and look at yourself. It should be one flat translucent saucer, not a see-through parts diagram.
+- **Boost**: pop it and watch the rim — the lamps should chase. No ghost discs behind you, sparkle only.
+
+---
+
+## PREVIOUS (2026-07-31, twenty-fifth sitting) — **ROUND 5: THE SAUCER'S OWN LOOK + FIVE ITEM FIXES** — ⏳ UNPLAYED
 
 **Ten user notes in one message.** Half of it is the craft itself (which had never had a look pass of its own — every previous art round was about the WORLD it sits in); the rest is item feel, plus one real bug.
 

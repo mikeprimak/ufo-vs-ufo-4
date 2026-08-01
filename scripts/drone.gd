@@ -326,8 +326,22 @@ func _sanitize_copy(copy: Node3D) -> void:
 	if bubble != null:
 		copy.remove_child(bubble)
 		bubble.free()
+	_strip_ghost(copy)
 	_clear_overrides(copy)
 	ArtPipeline.paint_saucer(owner_body, copy, ArtPipeline.body_color(owner_body))
+
+
+## A cloaked owner's Visual is a hidden hull plus a visible GhostShell
+## (cloak_item.gd, 2026-07-31) — copying that verbatim gives a drone made of one
+## transparent silhouette. Drop the shell, switch the real parts back on.
+func _strip_ghost(copy: Node3D) -> void:
+	var shell := copy.get_node_or_null("GhostShell")
+	if shell != null:
+		copy.remove_child(shell)
+		shell.free()
+	for n in copy.get_children():
+		if n is Node3D:
+			n.visible = true
 
 
 func _clear_overrides(node: Node) -> void:

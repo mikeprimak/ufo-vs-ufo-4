@@ -26,7 +26,9 @@ const HELP := """HOW TO READ:
 ## F5's ladder. 3D-only scaling: the 2D layer (HUD, menus) renders at native
 ## resolution regardless, so this trades world sharpness for fill rate and
 ## nothing else. Boot default is Tuning.render_scale.
-const SCALES := [1.0, 0.85, 0.7, 0.55]
+## 0.6 added 2026-07-31 with the new default (PERFORMANCE_AUDIT item 2) — the
+## ladder has to contain the value you ship at, or F5 can't A/B against it.
+const SCALES := [1.0, 0.85, 0.7, 0.6, 0.5]
 
 var _label: Label
 var _worst := 0.0          # worst frame in the current 1s window

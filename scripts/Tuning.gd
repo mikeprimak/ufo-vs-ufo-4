@@ -24,6 +24,15 @@ var wobble_amp_deg := 4.0                # peak tilt of a wobble — slight, gen
 var wobble_hz := 1.1                     # wobble oscillation speed
 var wobble_decay := 1.4                  # /s exponential settle back to flat
 var rim_spin_deg := 35.0                 # °/s lazy rim-light spin (idle personality)
+# ---- HULL DETAIL (2026-07-31 user model pass — see saucer_hulls.gd) ----
+var rim_lamp_count := 24                 # silhouette indicator lamps around the disc's lower outer edge. EVEN, and split A/B into two merged meshes: raise for a tighter belt, but it is geometry — 24 is already 2 draw calls, not 24
+var rim_lamp_radius := 0.075             # one lamp's radius. Big enough to read as a dot at range, small enough that the gaps still read
+var landing_light_radius := 0.17         # the four underside lamps — "large landing lights". Squashed to 0.42 of that in height, so a wide lens rather than a ball
+var flair_beacon_period := 1.6           # s between antenna beacon flashes when the engine is quiet
+var flair_beacon_on_s := 0.14            # s each flash lasts — short, like an anti-collision light
+var flair_beacon_swell := 1.4            # extra scale on the beacon at a full engine accent (0 = size never changes, only the blink couples)
+var flair_dish_spin_deg := 24.0          # °/s the scanner dish sweeps — slow enough to read as scanning, not as spinning
+var boost_lamp_blink_hz := 8.0           # alternation rate of the rim belt during star mode (one flip per half-cycle)
 # ---- THE TRAVEL SOUND (2026-07-28, converged BY EAR over eight rounds —
 # ---- supersedes the bob-synced hum; see ufo_engine.gd header). Constant
 # ---- car-like presence: pulsing deep bed + 252 Hz warble + sparse accents.
@@ -587,6 +596,7 @@ var blue_glass_alpha := 0.5              # UNUSED since the dome went opaque (20
 # ruling is intact: nothing else about who owns the craft changed.
 var saucer_body_tint := 0.30             # 0 = bare metal (identity unreadable on the body), 1 = the old fully-painted hull
 var saucer_glass_tint := 0.62            # how far the dome is pulled toward BLACK — up = darker limo tint, down = a bright coloured cap
+var saucer_dome_emission := 0.85         # dome emission as a multiple of blue_saucer_emission (2026-07-31: "make the dome look like it is a bit lit as well"). Was a hard-coded 0.30. Still WELL under the lamps' ×3 — a canopy with something on inside, not a light source. BLUE/REAL only: the NIGHT palette paints the dome from `SaucerHulls._glass()`'s own 0.45, which lands within ~15% of what this dial produces — same look, different pipeline (night paints from materials, blue from the part_class tag)
 var blue_light_emission_mult := 3.0      # nose + rim lamps, as a multiple of blue_saucer_emission — these are the only parts meant to read as a light SOURCE
 var blue_pickup_emission := 0.60         # pickups read hotter than saucers: they are the warm light in a cold world (also under lighting now)
 var blue_glow_strength := 0.0            # the §5 bloom — OFF (2026-07-31 playtest: the F4 A/B convicted glow of the Kansas lag on target hardware; performance beats graphics, user ruling). Was 0.55; >0 restores the full-screen pass
@@ -596,7 +606,7 @@ var blue_glow_hdr_threshold := 0.9       # only the emissive classes (saucers, p
 # ---- POTATO PERFORMANCE (2026-07-31 user doctrine: "performance over graphics,
 # ---- the very top priority" — willing to change art/mechanics/design for it.
 # ---- The target machine is the dev's iGPU laptop; F3 = metrics, PERFORMANCE.md) ----
-var render_scale := 0.70                 # 3D buffer scale, bilinear upscale — the HUD stays crisp (2D is unscaled). F5 cycles it live for A/B; 1.0 = native
+var render_scale := 0.60                 # 3D buffer scale, bilinear upscale — the HUD stays crisp (2D is unscaled). F5 cycles it live for A/B; 1.0 = native. 0.70 -> 0.60 on 2026-07-31 (PERFORMANCE_AUDIT item 2): 36% of native pixel work at 1080p instead of 49%
 var blue_pickup_outline := false         # the inverted-hull second pass on every abductable mesh — OFF: ~90 pickups drew TWICE for an outline that warm-white-on-dark-blue doesn't need. Night keeps its outlines (that world performs)
 # 2026-07-31 USER RULING: "remove the solid black outline effect I have on my UFOs
 # and other objects in the env — we added that to add visual pop, but I want to

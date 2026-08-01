@@ -30,20 +30,38 @@ extends Node
 ## GeometryInstance3D.transparency, which is documented as having NO EFFECT in
 ## the Compatibility renderer — and project.godot ships gl_compatibility. So
 ## the player's ghost was a silent no-op on the target hardware. This version
-## swaps a real ghost MATERIAL onto the hull's meshes via material_override
-## instead, which every renderer honours. Two things fall out for free:
-##   - material_override also replaces the 6.1 inverted-hull outline next_pass,
-##     which closes the "does a ghost outline float around a cloaked saucer?"
-##     bug the 6.1 handoff left open;
-##   - the ghost is tinted with the saucer's identity colour, so your cloaked
-##     self reads as YOU rather than as a glass blob.
+## uses a real ghost MATERIAL, which every renderer honours, and the ghost is
+## tinted with the saucer's identity colour so your cloaked self reads as YOU
+## rather than as a glass blob.
+##
+## ⚑ ONE SHELL, NOT NINE GHOSTS (2026-07-31 user report: "it simply makes all the
+## individual pieces of the ufo model transparent, but it becomes visible they
+## are all pieces — you can see the nose through the back of the dome. How do you
+## make it look unified even when transparent?").
+##
+## The answer is that you don't make the PIECES unified — you stop drawing them.
+## Alpha blending composites every surface a ray crosses, and a saucer is nine
+## overlapping primitives, so a per-part ghost is an x-ray of its own parts list
+## by construction: no alpha value fixes it, and sorting can't either (transparent
+## renders back-to-front, so the near part lands on the far one on purpose).
+## So a cloak now HIDES the hull outright and shows a single lathe of its outer
+## silhouette in its place (`SaucerHulls.ghost_shell_mesh()`), back-face culled
+## and writing depth. One surface per pixel, so the alpha you asked for is the
+## alpha you see, everywhere, with no internal seams — and the cloaked hull costs
+## ONE draw call instead of nine, which is the rare case of the better-looking
+## version also being the cheaper one.
+## The shell is parented under `Visual`, so it bobs, wobbles and tumbles with the
+## craft, and it is listed in ArtPipeline.SKIP_IN_HULL so a repaint leaves it be.
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
 
 var _left := 0.0                       # s of cloak remaining; > 0 IS "cloaked"
 var _applied := -1.0                   # alpha currently on the hull; < 0 = none
 var _hid := false                      # we're the one who hid the Visual
-var _ghost: StandardMaterial3D = null  # one material shared by this saucer's meshes
+var _ghost: StandardMaterial3D = null  # the shell's material
+var _shell: MeshInstance3D = null      # the unified silhouette, built on first cloak
+var _hidden: Array[Node3D] = []        # hull parts WE hid — only these get restored
 
 @onready var body: CharacterBody3D = get_parent()
 
@@ -93,51 +111,82 @@ func _set_ghost(alpha: float) -> void:
 	if is_equal_approx(alpha, _applied):
 		return
 	_applied = alpha
-	var visual := body.get_node_or_null("Visual")
+	var visual := body.get_node_or_null("Visual") as Node3D
 	if visual == null:
 		return
 	if alpha < 0.0:
-		_apply(visual, null)
+		_show_hull(visual)
 		# ⚑ AND THEN PUT THE REAL PAINT BACK (2026-07-29 user report: "my UFO
-		# starts all green, respawns silver with green lights"). Clearing
-		# material_override is the whole restore under the NIGHT palette, where
-		# the identity lives in per-surface overrides — but the BLUE palette
-		# paints the hull THROUGH material_override, so nulling it didn't restore
-		# the saucer, it stripped it back to the raw #1A1A24 metal the hull
-		# builder ships. Which is exactly a silver body with green lamps: the
-		# lamps have their own emissive material underneath and survived.
-		# Ending a cloak includes DYING (is_wrecked zeroes the clock), so the
-		# saucer that came back from the next respawn was the wrong colour for
-		# the rest of the match.
+		# starts all green, respawns silver with green lights"). Under the BLUE
+		# palette the identity colour IS a material_override, so anything that
+		# borrows the hull has to hand it back through repaint_hull rather than by
+		# clearing overrides — otherwise the saucer comes back as the raw #1A1A24
+		# metal the hull builder ships (a silver body with green lamps, since the
+		# lamps have their own emissive material underneath and survive). Ending a
+		# cloak includes DYING, so that stuck for the rest of the match.
 		if body.has_method("repaint_hull"):
 			body.repaint_hull()
 		if _hid:
 			_hid = false
 			visual.visible = true   # only un-hide what WE hid (a wreck hides its own)
 		return
-	if _ghost == null:
-		_ghost = StandardMaterial3D.new()
-		_ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		# BACK-face culled and washed toward white, both screenshot-tuned: a hull
-		# is half a dozen overlapping primitives, so every extra surface the alpha
-		# stacks through pushes it back toward opaque. Two-sided at a readable
-		# alpha came out a solid blue blob rather than a ghost.
-		var c := ArtPipeline.body_color(body).lerp(Color(1, 1, 1), 0.35)
-		_ghost.albedo_color = Color(c.r, c.g, c.b, 1.0)
+	# alpha 0 (every rival) is gone outright — no shell, no draw calls at all
+	if alpha <= 0.0:
+		_show_hull(visual)
+		_hid = true
+		visual.visible = false
+		return
+	_build_shell(visual)
 	_ghost.albedo_color.a = alpha
-	# alpha 0 with a transparent material still costs a draw call per mesh, so
-	# a fully invisible saucer just hides its hull outright
-	_apply(visual, null if alpha <= 0.0 else _ghost)
-	_hid = alpha <= 0.0
-	visual.visible = alpha > 0.0
+	_hide_hull(visual)
+	_shell.visible = true
+	visual.visible = true
 
 
-func _apply(node: Node, mat: Material) -> void:
-	if node is GeometryInstance3D:
-		node.material_override = mat
-	for child in node.get_children():
-		_apply(child, mat)
+## Everything under Visual except the shell goes dark for the duration — that IS
+## the unification (see the header). Only parts that were VISIBLE get recorded,
+## so restoring can never switch something on that was off for its own reasons
+## (a blinking rim lamp mid-boost, a wreck's hidden part).
+func _hide_hull(visual: Node3D) -> void:
+	_hidden.clear()
+	for n in visual.get_children():
+		var n3 := n as Node3D
+		if n3 == null or n3 == _shell or not n3.visible:
+			continue
+		n3.visible = false
+		_hidden.append(n3)
+
+
+func _show_hull(visual: Node3D) -> void:
+	for n in _hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden.clear()
+	if _shell != null:
+		_shell.visible = false
+
+
+func _build_shell(visual: Node3D) -> void:
+	if _shell != null and is_instance_valid(_shell):
+		return
+	_ghost = StandardMaterial3D.new()
+	_ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# CULL_BACK + DEPTH_DRAW_ALWAYS is the whole trick: one front-facing surface
+	# per pixel on a convex lathe, and the nose's buried root (appended after the
+	# lathe, so the disc is already in the depth buffer) is rejected rather than
+	# blended. Washed toward white so the tint still reads at a low alpha.
+	_ghost.cull_mode = BaseMaterial3D.CULL_BACK
+	_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	var c := ArtPipeline.body_color(body).lerp(Color(1, 1, 1), 0.35)
+	_ghost.albedo_color = Color(c.r, c.g, c.b, 1.0)
+	_shell = MeshInstance3D.new()
+	_shell.name = "GhostShell"     # ArtPipeline.SKIP_IN_HULL — a repaint leaves it alone
+	_shell.mesh = SaucerHulls.ghost_shell_mesh()
+	_shell.material_override = _ghost
+	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shell.visible = false
+	visual.add_child(_shell)
 
 
 func _set_shadow(on: bool) -> void:

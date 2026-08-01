@@ -21,9 +21,12 @@
 
 const HULL_COLOR := Color(0.102, 0.102, 0.141)   # #1A1A24, the §4.6 saucer hull
 
+const SaucerFlair := preload("res://scripts/saucer_flair.gd")
+
 static var _hull_mat: StandardMaterial3D = null
 static var _accent_mat: StandardMaterial3D = null    # bright strips/noses/lights
 static var _glass_mat: StandardMaterial3D = null     # dim canopies — same hue, quieter
+static var _shell_mesh: ArrayMesh = null             # the cloak's one-layer ghost silhouette
 
 
 ## Rebuild `visual`'s geometry as the given profile's hull. Safe to call again
@@ -69,27 +72,58 @@ static func build(visual: Node3D, id: String) -> void:
 ## baseline profile flies the baseline shape; every other hull is read against
 ## this one.
 static func _classic(v: Node3D, lights: Node3D) -> void:
-	_part(v, "Disc", _cylinder(0.9, 1.4, 0.5, 16), Vector3.ZERO)
+	# ⚑ THE TOPSIDE SLOPE MEETS THE DOME (2026-07-31 user ask: "there is a
+	# flattened part between the topside slope and the dome — remove the flattened
+	# area, make the slope meet the dome"). The disc's top radius was 0.9 while the
+	# dome is only ~0.59 wide where it crosses the disc's top face, so the hull
+	# wore a 0.3-wide flat collar around the canopy. Pulling the top radius in to
+	# just UNDER the dome's width at that height (0.58 vs 0.5916) makes the cone
+	# run straight into the sphere: no collar, one continuous profile, and the
+	# dome overhangs by a hair so a segment-count mismatch can never open a seam.
+	_part(v, "Disc", _cylinder(0.58, 1.4, 0.5, 16), Vector3.ZERO)
 	_part(v, "Skirt", _cylinder(1.35, 0.5, 0.4, 16), Vector3(0, -0.42, 0))
-	# the Dome is the canopy you can see (the Canopy proper sits inside it), so in
-	# the blue world it is the GLASS — 2026-07-29, "the dome green glass". Night
-	# keeps painting it as hull, which is why this is a tag and not a material.
-	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, null, PART_GLASS)
+	# The Dome is the canopy you can see (the Canopy proper sits inside it), so it
+	# is the GLASS — 2026-07-29, "the dome green glass".
+	# ⚑ IT CARRIES THE GLASS MATERIAL IN EVERY PALETTE SINCE 2026-07-31 (user:
+	# "I want dome lit in all scenarios"). It used to ship the plain HULL material
+	# with a glass TAG hung on it, so that the blue world could read the tag while
+	# night stayed byte-identical — and byte-identical is exactly what the user is
+	# overruling: night painted the dome as dark toon hull, so the lit canopy only
+	# existed in two of the four arenas. Handing it `_glass()` outright makes night
+	# paint from the material like it always has and get a dim identity-hued cap
+	# (energy 0.45 vs the rim lamps' 1.6, so it reads as a lit canopy, never as a
+	# lamp), and blue/real are untouched because they paint from the tag, which
+	# `_part` now derives from this material anyway.
+	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, _glass())
 	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.22), Vector3.ZERO, _glass())
 	_part(v, "Nose", _box(Vector3(0.25, 0.15, 0.7)), Vector3(0, 0.1, -1.2), Vector3.ZERO, _accent())
-	# THE RIM STRIP (2026-07-31 user ask: "put a ring/strip of lights around the
-	# outside of the edge of the ufo disc"). Static on the hull, NOT in Lights:
-	# the Lights node spins, and a rotationally symmetric strip spinning is a
-	# strip standing still — a wasted transform. One thin torus, one draw call.
-	# sits at the disc's WIDEST point (y = -0.25, radius 1.4) so it belts the edge
-	# instead of floating off it
-	_part(v, "RimStrip", _torus(1.38, 1.47, 24, 4), Vector3(0, -0.25, 0),
-			Vector3.ZERO, _accent())
-	# LANDING LIGHTS (same ask: "the lights appear as balls sitting on top of the
-	# hull — make them smaller, and put them on the bottom so they look like
-	# landing lights"). Under the skirt, half the old size, tucked inboard of the
-	# rim so the strip above owns the edge.
-	_ring_lights(lights, 4, 0.78, 0.06, -0.52)
+	# ⚑ SILHOUETTE LAMPS, NOT A STRIP (2026-07-31 user ask, supersedes the round-5
+	# RimStrip torus: "instead of the solid ring of light around the outside of the
+	# ship make it closely spaced circular lights on the lower side of the ufo, at
+	# its outer edge — like silhouette indicator lights, designed to make it
+	# visible"). A continuous belt reads as a painted band; discrete lamps read as
+	# a machine's marker lights, and the gaps between them are what make the belt
+	# legible as lamps at all.
+	#
+	# Built as TWO MERGED MESHES holding alternate lamps rather than N nodes, and
+	# that is load-bearing twice over: 24 separate MeshInstance3Ds would be 24 draw
+	# calls per saucer (potato doctrine says no), and the interleaved split is
+	# exactly what the boost blink needs — flipping A/B visibility alternates every
+	# other lamp for free, with no per-lamp material work at all (saucer_flair.gd).
+	# Static on the hull, NOT in Lights: that node spins, and a rotationally
+	# symmetric ring spinning is a ring standing still — a wasted transform.
+	var n: int = Tuning.rim_lamp_count
+	_part(v, "RimLampsA", _lamp_ring_mesh(n, 0, 1.30, -0.30, Tuning.rim_lamp_radius),
+			Vector3.ZERO, Vector3.ZERO, _accent())
+	_part(v, "RimLampsB", _lamp_ring_mesh(n, 1, 1.30, -0.30, Tuning.rim_lamp_radius),
+			Vector3.ZERO, Vector3.ZERO, _accent())
+	# LANDING LIGHTS — four, and BIG since 2026-07-31 ("make the four underside
+	# lights large in diameter, think of them like large landing lights"). Squashed
+	# into lenses rather than balls: a big sphere hanging under the belly is a
+	# bauble, a wide flat one is a lamp housing pointing at the ground.
+	_ring_lights(lights, 4, 0.78, Tuning.landing_light_radius, -0.50, 0.42)
+	# The two bits of flair (antenna + scanner dish) and their driver.
+	_flair(v)
 
 
 ## MOTHERSHIP — a stepped barge. Wide slab, second deck, blocky bridge, and a
@@ -153,11 +187,191 @@ static func _harvester(v: Node3D, lights: Node3D) -> void:
 
 ## Lights ride the reused `Lights` node so the player's rim spin still turns
 ## them; `y` lets a hull hang its lights under the rim (the harvester's funnel).
-static func _ring_lights(lights: Node3D, count: int, radius: float, size: float, y: float) -> void:
+## `flatten` squashes the ball into a LENS (1.0 = untouched) — a landing light is
+## a wide shallow housing, and a big sphere would just be a bauble.
+static func _ring_lights(lights: Node3D, count: int, radius: float, size: float,
+		y: float, flatten := 1.0) -> void:
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		_part(lights, "Light%d" % i, _sphere(size, 8),
+		var mi := _part(lights, "Light%d" % i, _sphere(size, 8),
 				Vector3(sin(a) * radius, y, cos(a) * radius), Vector3.ZERO, _accent())
+		if not is_equal_approx(flatten, 1.0):
+			mi.scale = Vector3(1.0, flatten, 1.0)
+
+
+## ---- Flair (2026-07-31 user ask) -------------------------------------------
+## "Two bits of flair": an ANTENNA on the back-left corner with a tiny beacon on
+## top (wired to the engine's accent bus — the travel sound has always emitted
+## `accent_started`/`accent_env` for exactly this, ufo_engine.gd §the accent bus),
+## and — the "somewhere else, open to suggestions" half — a SCANNER DISH on the
+## back-right that sweeps slowly on its own.
+##
+## Why a dish: a saucer is rotationally symmetric, so past the nose there is
+## nothing to read its orientation from. A tall thin mast on one back quarter and
+## a low wide dish on the other give the hull a legible LEFT and RIGHT — free
+## information every time somebody circle-strafes you — and the sweep is idle
+## motion that costs one rotate_y a frame.
+## BOTH LIVE AT THE BACK, and that is the forward tell talking (rule 1): the dish
+## is accent-class, so it glows in the identity hue, and the first cut had it on
+## the front-right where from above it sat right beside the nose and competed
+## with the one part whose whole job is saying which way you point. Behind the
+## dome, it can't.
+## Both are static geometry on the hull; `saucer_flair.gd` on the parent drives
+## the spin, the beacon and the boost blink.
+static func _flair(v: Node3D) -> void:
+	var f := Node3D.new()
+	f.name = "Flair"
+	f.set_script(SaucerFlair)
+	# ⚑ ADDED TO THE TREE LAST. add_child on a parent that is already in the tree
+	# runs the child's _ready THERE AND THEN, so building the greebles afterwards
+	# means the driver caches null for every one of them — which shipped once as a
+	# beacon that never lit and a dish that never turned.
+	# where the topside slope sits at radius 0.9 (the cone runs r 1.4 @ y −0.25 to
+	# r 0.58 @ y +0.25), so both greebles are ROOTED in the hull, not floating
+	var base_y := 0.05
+	var q := 0.64                      # 0.9 × sin 45° — the diagonal corners
+	# antenna, back-left (nose is −Z, so back is +Z)
+	_part(f, "Mast", _cylinder(0.02, 0.045, 0.5, 6), Vector3(-q, base_y + 0.22, q))
+	_part(f, "Tip", _sphere(0.06, 6), Vector3(-q, base_y + 0.50, q), Vector3.ZERO, _accent())
+	# scanner dish, back-right — pivot node so it sweeps around its own mount
+	# while sitting tilted, without the tilt being spun away
+	# the dish is an ACCENT, not hull metal, and that was a screenshot fix rather
+	# than a preference: a shallow bowl aimed at the sky takes the moon at a
+	# grazing angle, so as hull it rendered a dark hexagon — a wart on the topside,
+	# exactly the thing the flat-collar fix above was removing. Lit in the identity
+	# hue it reads as equipment. Small on purpose: it must never compete with the
+	# nose, which is the forward tell (rule 1).
+	_part(f, "ScanPost", _cylinder(0.035, 0.05, 0.16, 6), Vector3(q, base_y + 0.08, q))
+	var pivot := Node3D.new()
+	pivot.name = "DishPivot"
+	pivot.position = Vector3(q, base_y + 0.17, q)
+	f.add_child(pivot)
+	_part(pivot, "Dish", _cylinder(0.17, 0.05, 0.05, 8), Vector3(0, 0.02, 0),
+			Vector3(26, 0, 0), _accent())
+	v.add_child(f)
+
+
+## ONE MESH holding every OTHER lamp of the silhouette ring (offset 0 = evens,
+## 1 = odds). Merged rather than one node per lamp because 24 MeshInstance3Ds is
+## 24 draw calls per saucer and there are six of them; merged, the whole belt is
+## two. The A/B split is the blink: alternate lamps live in different meshes, so
+## "one off while its neighbour is on" is two `visible` flags, not 24 materials.
+## Cached — the geometry is identical on every saucer (all hulls are the same
+## shape now), so all six share the same two meshes.
+static var _lamp_rings := {}
+
+static func _lamp_ring_mesh(count: int, offset: int, radius: float, y: float,
+		size: float) -> ArrayMesh:
+	var key := "%d/%d/%.3f/%.3f/%.3f" % [count, offset, radius, y, size]
+	if _lamp_rings.has(key):
+		return _lamp_rings[key]
+	var proto := SphereMesh.new()
+	proto.radius = size
+	proto.height = size * 2.0
+	proto.radial_segments = 6     # a lamp this small is a dot at any real range
+	proto.rings = 3
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var i := offset
+	while i < count:
+		var a := TAU * float(i) / float(count)
+		st.append_from(proto, 0,
+				Transform3D(Basis(), Vector3(sin(a) * radius, y, cos(a) * radius)))
+		i += 2
+	var m: ArrayMesh = st.commit()
+	_lamp_rings[key] = m
+	return m
+
+
+## ---- The cloak's ghost shell -----------------------------------------------
+## ⚑ ONE SURFACE, ONE LAYER (2026-07-31 user report: "the cloak makes all the
+## individual pieces of the ufo model transparent, but it becomes visible they
+## are all pieces — you can see the nose through the back of the dome. How do you
+## make it look unified even when transparent?").
+##
+## You cannot fix that by tuning alpha. A hull is ~9 overlapping primitives, and
+## alpha blending composites EVERY surface a ray crosses — so the interior of the
+## craft is drawn on top of itself and the ghost turns into an x-ray of its own
+## parts list. Nor can you sort your way out: transparent draws back-to-front, so
+## the near part lands on top of the far one by design.
+##
+## The fix is to stop drawing the parts at all and draw the SILHOUETTE instead:
+## one lathe of the hull's outer profile, back-face culled, so every pixel of the
+## ghost has exactly ONE surface behind it and the alpha is whatever you asked for
+## — uniformly, everywhere. The nose is appended into the SAME surface, after the
+## lathe, so where it enters the disc the disc's triangles are already in the
+## depth buffer and the buried part is rejected instead of blended (the material
+## writes depth, cloak_item.gd). Bonus: the whole cloaked hull is now ONE draw
+## call instead of nine, and the shape is shared by every saucer in the match.
+static func ghost_shell_mesh() -> ArrayMesh:
+	if _shell_mesh != null:
+		return _shell_mesh
+	# the classic hull's outer profile as (radius, y), bottom centre → apex
+	var prof: Array[Vector2] = [
+		Vector2(0.0, -0.64), Vector2(0.52, -0.63), Vector2(1.42, -0.26),
+		Vector2(0.60, 0.26),
+	]
+	for i in range(0, 7):                       # the dome, as an arc
+		var a := PI * 0.5 * float(i) / 6.0
+		prof.append(Vector2(cos(a) * 0.6, 0.35 + sin(a) * 0.6))
+	var seg := 16
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in prof.size() - 1:
+		for j in seg:
+			var t0 := TAU * float(j) / float(seg)
+			var t1 := TAU * float(j + 1) / float(seg)
+			var a0 := _lathe(prof[i], t0)
+			var b0 := _lathe(prof[i + 1], t0)
+			var a1 := _lathe(prof[i], t1)
+			var b1 := _lathe(prof[i + 1], t1)
+			# wound so the face normal points OUTWARD (the profile climbs in y)
+			_tri(st, a0, b0, a1)
+			_tri(st, b0, b1, a1)
+	# the nose LAST — see the header: order is what buries its root.
+	# Written out as triangles rather than appended from a BoxMesh because
+	# SurfaceTool locks its vertex FORMAT on the first vertex: appending a stock
+	# mesh (position + normal + uv + tangent) onto a hand-built surface silently
+	# threw the hand-built half away, and the first cut of this shipped a ghost
+	# that was nothing but a floating nose.
+	_box_faces(st, Vector3(0, 0.1, -1.2), Vector3(0.125, 0.075, 0.35))
+	_shell_mesh = st.commit()
+	return _shell_mesh
+
+
+static func _lathe(p: Vector2, theta: float) -> Vector3:
+	return Vector3(p.x * cos(theta), p.y, p.x * sin(theta))
+
+
+## One triangle with its flat face normal, right-hand rule — so a→b→c wound
+## counter-clockwise seen from OUTSIDE is a front face, which is what CULL_BACK
+## on the ghost material relies on.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	st.set_normal(n); st.add_vertex(a)
+	st.set_normal(n); st.add_vertex(b)
+	st.set_normal(n); st.add_vertex(c)
+
+
+## An axis-aligned box, six outward-wound quads. `half` is half-extents.
+static func _box_faces(st: SurfaceTool, centre: Vector3, half: Vector3) -> void:
+	# each row is [face normal, u, v] with u × v = normal, so the corner order
+	# below comes out counter-clockwise seen from outside for every face
+	var faces := [
+		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
+		[Vector3.LEFT, Vector3.BACK, Vector3.UP],
+		[Vector3.UP, Vector3.BACK, Vector3.RIGHT],
+		[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP],
+		[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],
+	]
+	for f in faces:
+		var n: Vector3 = f[0] * f[0].abs().dot(half)
+		var u: Vector3 = f[1] * f[1].abs().dot(half)
+		var v: Vector3 = f[2] * f[2].abs().dot(half)
+		var o := centre + n
+		_tri(st, o - u - v, o + u - v, o + u + v)
+		_tri(st, o - u - v, o + u + v, o - u + v)
 
 
 ## Two lights on the wingtips instead of a ring — the aircraft-shaped hulls
@@ -180,9 +394,12 @@ const PART_GLASS := "glass"
 const PART_LIGHT := "light"
 
 
+## The `kind_override` argument is GONE (2026-07-31): its only ever caller was the
+## classic Dome, tagged glass while shipping the hull material so night could stay
+## byte-identical — and the user has since asked for a lit dome in every palette,
+## so the Dome carries `_glass()` outright and the material tells the truth again.
 static func _part(parent: Node, name: String, mesh: Mesh, pos: Vector3,
-		rot_deg := Vector3.ZERO, mat: Material = null,
-		kind_override := "") -> MeshInstance3D:
+		rot_deg := Vector3.ZERO, mat: Material = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
 	mi.mesh = mesh
@@ -195,13 +412,6 @@ static func _part(parent: Node, name: String, mesh: Mesh, pos: Vector3,
 		kind = PART_GLASS
 	elif use == _accent_mat:
 		kind = PART_LIGHT
-	# `kind_override` classifies a part WITHOUT changing the material it ships
-	# with — which is the only way to give the blue world a glass dome while
-	# leaving the night look byte-identical (night ignores the tag entirely and
-	# paints from the material, so a dome that is night-hull and blue-glass has
-	# to say so out of band). See the classic hull's Dome.
-	if kind_override != "":
-		kind = kind_override
 	mi.set_meta("part_class", kind)
 	parent.add_child(mi)
 	return mi
