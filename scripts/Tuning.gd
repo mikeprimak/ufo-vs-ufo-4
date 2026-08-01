@@ -634,6 +634,7 @@ var blue_pickup_outline := false         # the inverted-hull second pass on ever
 # Also the single biggest potato win available: an outlined mesh is DRAWN TWICE.
 var outline_enabled := false
 var decor_cull_distance := 240.0         # small yard charm (wells, coops) stops rendering past this — 3u props are invisible at that range anyway, so the cull can't be seen happening
+var camera_far := 1000.0                 # chase-cam far plane (PERFORMANCE_AUDIT item 5). Engine default is 4000 against a ~905u arena diagonal, so nothing was ever frustum-culled by distance; 1000 still sees corner-to-corner from anywhere. Sky is BG_SKY, unaffected
 
 # ---- DEV toggles (not shipped; convenience for playtesting) ----
 var dev_no_bounds := true                # true = turn-back / relocate zones OFF (fly anywhere)

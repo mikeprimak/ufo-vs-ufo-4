@@ -2,11 +2,26 @@
 
 > Read me first each session. Update at the end of every change set.
 
-> **⚠ OPEN THREAD, LEFT AT COMMIT TIME (2026-07-31, Mike's last words before closing the session):** *"kansas is still feeling unpleasant for some reason, not sure if its smoothness or the look."* This is AFTER the potato-doctrine pass (part 3 below) landed. **First job next session: separate the two hypotheses.** Smoothness = F3 in Kansas vs Sector 51 (frame ms / worst-frame / draw calls — if Kansas now matches S51, it isn't perf). Look = F5 to 100% + F4 glow ON for ten seconds answers "was it the look" instantly (the pass removed bloom, pickup outlines, and 30% of render resolution). It may also be NEITHER: Kansas's design (open middle, flat plain, long sightlines) reads very differently from S51's mesa maze — "unpleasant" could be the arena, not the renderer. The potato doctrine (PERFORMANCE.md, top) governs whatever the answer is.
+> **⚠ OPEN THREAD (2026-07-31, Mike's last words before closing the session):** *"kansas is still feeling unpleasant for some reason, not sure if its smoothness or the look."* **HALF-ANSWERED 2026-08-01: it is not smoothness — at least not on the dev box.** The stress bench run windowed on both arenas (full worst-case load, ~35 s each) shows PARITY: Kansas worst 16.7–24.9 ms / avg 60 fps / 284–470 draws vs Sector 51 worst 16.7–24.9 ms / avg 60 fps / 178–314 draws (numbers in PERFORMANCE_AUDIT.md). **What remains is Mike's half:** (a) the LOOK — F5 to 100% + F4 glow ON for ten seconds says instantly whether the potato pass (no bloom, no pickup outlines, 60% resolution) is what went wrong; (b) the ARENA — open middle, flat plain, long sightlines read very differently from S51's mesa maze; and (c) the caveat that the dev box is not the target laptop, where the fill-rate story could differ. The potato doctrine (PERFORMANCE.md, top) governs whatever the answer is.
 >
 > Minor, noted at commit: the final headless `shell_probe` run PASSed 11/11 but printed NEW exit-time RID-leak ERRORs (300 dummy meshes/instances, 225 materials) that earlier runs of the same command didn't — they appeared with the weapons batch's last edits (pools not freed at quit?). Exit-cleanup only, not a runtime break; worth a look when the weapons batch is playtested.
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
+
+## ⚑ CURRENT (2026-08-01, twenty-eighth sitting) — **ROUND 7 COMMITTED · KANSAS SMOOTHNESS TRIAGE · AUDIT ITEMS 5 + 7(first) · ITEM 9 DECLINED**
+
+Session opened on "pick up where we left off". Four things, none of them a new system:
+- **Round 7 committed as `0c850ef`** — it was fully verified in the tree but never committed before the last session closed. Still ⏳ UNPLAYED; its checklist is in the PREVIOUS banner below.
+- **The Kansas smoothness hypothesis is dead on the dev box** (open thread above): stress bench parity with Sector 51. The bench also grew a **command-line arena arg** (`-- <n>` after the scene path) so A/Bs are scriptable without keypresses.
+- **Audit item 5** (`Tuning.camera_far` 1000 on the chase cam) and **the floodlight-cone half of item 7** (CULL_BACK + alpha ×2 = same picture, half the transparent fill — proven by render A/B, wedge delta ≤0.25/255, control-noise-calibrated against untouched Green River shots). Both zero-look-risk by measurement, not assertion.
+- **Audit item 9 DECLINED with reason**: the "dead" glow path in `kansas_arena.gd` is the documented one-dial bloom restore (NUMBERS §Bloom promises "any value >0 restores it"). Deleting it would break a documented affordance to save 10 lines that never execute.
+- Items **4** (S51/Crucible batcher — touches the approved byte-identical night look), **6** (abductables vanishing at range — a look call) and **8** (fog — Mike's ruling by name) were deliberately NOT taken solo.
+- Verified: `nevada_test` / `kansas_test` / `arena_test` headless clean, `shell_probe` **13/13 PASS**. Noted in passing: S51 windowed quit printed two exit-time texture-leak ERRORs — same exit-cleanup family as the RID-leak note above, not a runtime break.
+
+### Suggested commit message
+`Kansas triage: stress-bench parity with S51 (not smoothness); camera_far 1000 (audit 5); floodlight cones half-fill via CULL_BACK+alpha×2 (audit 7, render-proven); scriptable stress-bench arena arg; item 9 declined (documented restore path)`
+
+---
 
 ## ⚑ PARALLEL WORKSTREAM (2026-07-31) — **PERFORMANCE AUDIT, items 1-3 landed** — ⏳ UNPLAYED
 
@@ -27,7 +42,7 @@ Ran alongside the round-6 body-model work below; the two touched different files
 
 **Next on this thread:** audit items 4-9, all deferred by Mike. Cheapest first: floodlight cones are `CULL_DISABLED` (one-line 50% cut), camera `far` is still the engine default 4000 against a ~905u arena, and Sector 51 + the Crucible have no decor batcher at all. **Item 8 (fog in the night arenas) is an art decision and is Mike's to make, not one to take quietly.**
 
-## ⚑ CURRENT (2026-07-31, twenty-seventh sitting) — **ROUND 7: RETICLE, KILL WORDING, BODY ×3, EMP DROOP, DAMAGE SPLATCHES, ABDUCTION PITCH** — ⏳ UNPLAYED
+## PREVIOUS (2026-07-31, twenty-seventh sitting) — **ROUND 7: RETICLE, KILL WORDING, BODY ×3, EMP DROOP, DAMAGE SPLATCHES, ABDUCTION PITCH** — committed `0c850ef` 2026-08-01 — ⏳ UNPLAYED
 
 **Seven user notes in one message, and three of them delete something.** Nothing here adds a system; it is all legibility. Two full-screen/always-on things came OUT (the red damage border, the machine gun's centre dot) and nothing replaced them.
 

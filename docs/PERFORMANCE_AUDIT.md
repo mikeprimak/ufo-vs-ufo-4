@@ -18,13 +18,28 @@
 | 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31** |
 | 3 | Worst-case stress bench (`tests/stress_test.tscn`) | high (measurement) | low | **DONE 2026-07-31** |
 | 4 | Batch Sector 51 + Crucible decor (they have no `_batch`) | med | med | deferred |
-| 5 | Explicit camera `far` (currently engine default 4000) | low-med | trivial | deferred |
+| 5 | Explicit camera `far` (currently engine default 4000) | low-med | trivial | **DONE 2026-08-01** — `Tuning.camera_far` 1000, set in `chase_camera._ready` |
 | 6 | `visibility_range_end` on abductables, not just decor | med | low | deferred |
-| 7 | Trim the four biggest additive footprints | med | low-med | deferred |
+| 7 | Trim the four biggest additive footprints | med | low-med | **floodlight cones DONE 2026-08-01** (CULL_BACK + alpha ×2 — pixel-equivalent from outside, verified by render A/B: cone-wedge mean delta ≤0.25/255; from INSIDE a cone the glow now vanishes, accepted trade). Plasma puffs / strike layers / well sheet still deferred |
 | 8 | Fog in the night arenas — **art decision, user's call** | med | med | deferred, needs user ruling |
-| 9 | Delete the dead glow path in `kansas_arena.gd:198-208` | none (hygiene) | trivial | deferred |
+| 9 | Delete the dead glow path in `kansas_arena.gd:198-208` | none (hygiene) | trivial | **DECLINED 2026-08-01** — that path IS the documented one-dial bloom restore (NUMBERS §Bloom: "any value >0 restores it"). Deleting 10 lines that never run would delete a promised affordance; not hygiene, a small lie to the docs |
 
-4–9 were deferred by the user on 2026-07-31 with "we'll come back to them later".
+4–9 were deferred by the user on 2026-07-31 with "we'll come back to them later"; the trivial ones were taken 2026-08-01, the look-affecting ones (4, 6, 8) still wait.
+
+### Kansas vs Sector 51 parity (2026-08-01, dev box, windowed, `-- <n>` arg)
+
+Run for HANDOFF's open thread ("kansas still feeling unpleasant — smoothness or the look?").
+Steady-state after the ~145 ms first-frame shader-compile spike:
+
+| Arena | Worst frame (5s windows) | Avg | Draw calls |
+|---|---|---|---|
+| Kansas | 16.7–24.9 ms | 16.7 ms (60 fps) | 284–470 |
+| Sector 51 | 16.7–24.9 ms | 16.7 ms (60 fps) | 178–314 |
+
+**Parity. On this box the "unpleasant" is not smoothness** — remaining hypotheses are
+the look (Mike: F5 to 100% + F4 glow for ten seconds) and the arena design itself
+(open middle, long sightlines vs S51's mesa maze). Caveat: the dev box is not the
+target laptop; the fill-rate story could still differ there.
 
 ### Measured result of items 1+2 (dev machine, windowed, `tests/stress_test.tscn`, Kansas)
 
@@ -243,5 +258,9 @@ numbers so no F3 keypress is needed.
 - The bench prints a summary line every 5s and holds a live readout on screen.
   Keys: `1`-`5` swap arena, `F3` for the normal overlay, `F5` for the render-scale
   ladder.
+- Scriptable A/Bs (2026-08-01): a trailing user arg picks the arena with no
+  keypress — `godot --path . --resolution 1280x720 tests/stress_test.tscn
+  --quit-after 2100 -- 3` benches Sector 51 for ~35 s and prints seven windows.
+  Index order: 0 Kansas · 1 Groom Lake · 2 Green River · 3 Sector 51 · 4 Crucible.
 - Quote **worst frame**, not average FPS. The doctrine is headroom, not a passing
   average — a bench that averages 60 and spikes to 40ms is over budget.

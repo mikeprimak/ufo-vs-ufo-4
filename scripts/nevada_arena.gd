@@ -480,8 +480,14 @@ func _floodlight(at: Vector2, _i: int) -> void:
 		_mat_cone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_cone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat_cone.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_mat_cone.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_mat_cone.albedo_color = Color(1.0, 0.93, 0.72, 0.055)
+		# back faces culled + alpha doubled (PERFORMANCE_AUDIT item 7): the cone
+		# is a closed convex shell, so every ray through it used to shade one
+		# front AND one back face, each adding 0.055 — one front face at 0.11 is
+		# the same picture at half the fill. (From INSIDE the cone the glow now
+		# vanishes instead of showing the far wall — a saucer clipping a
+		# floodlight, and the cheap trade.)
+		_mat_cone.cull_mode = BaseMaterial3D.CULL_BACK
+		_mat_cone.albedo_color = Color(1.0, 0.93, 0.72, 0.11)
 	var y := ground_height(at.x, at.y)
 	_batch("flood_pole", _flood_pole, _mat_metal,
 			Transform3D(Basis(), Vector3(at.x, y + 4.25, at.y)))

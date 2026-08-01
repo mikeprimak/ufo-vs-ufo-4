@@ -83,6 +83,11 @@ var _worst_ever := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# scriptable A/Bs: `-- <n>` after the scene picks the arena without a keypress
+	# (e.g. `godot tests/stress_test.tscn --quit-after 2100 -- 3` benches Sector 51)
+	var user_args := OS.get_cmdline_user_args()
+	if user_args.size() > 0 and user_args[0].is_valid_int():
+		arena_index = int(user_args[0])
 	# the bench needs slots that never run dry — this is a measurement rig, not
 	# a balance test, and an empty slot measures nothing
 	Tuning.dev_infinite_items = true

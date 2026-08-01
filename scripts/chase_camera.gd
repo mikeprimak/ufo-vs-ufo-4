@@ -44,6 +44,9 @@ func _ready() -> void:
 	# doppler listener half (6.4): the missile whoosh carries it; free otherwise
 	doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	fov = Tuning.cam_fov
+	# explicit far plane (PERFORMANCE_AUDIT item 5): the default 4000 meant the
+	# frustum never culled anything by distance in a ~905u arena
+	far = Tuning.camera_far
 	global_position = _desired_position()
 	_orient()
 
