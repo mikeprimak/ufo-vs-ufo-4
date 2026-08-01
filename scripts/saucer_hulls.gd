@@ -84,8 +84,8 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	# dome overhangs by a hair so a segment-count mismatch can never open a seam.
 	_part(v, "Disc", _cylinder(0.58, 1.4, 0.5, 16), Vector3.ZERO)
 	_part(v, "Skirt", _cylinder(1.35, 0.5, 0.4, 16), Vector3(0, -0.42, 0))
-	# The Dome is the canopy you can see (the Canopy proper sits inside it), so it
-	# is the GLASS — 2026-07-29, "the dome green glass".
+	# The Dome is the canopy, so it is the GLASS — 2026-07-29, "the dome green
+	# glass".
 	# ⚑ IT CARRIES THE GLASS MATERIAL IN EVERY PALETTE SINCE 2026-07-31 (user:
 	# "I want dome lit in all scenarios"). It used to ship the plain HULL material
 	# with a glass TAG hung on it, so that the blue world could read the tag while
@@ -97,15 +97,13 @@ static func _classic(v: Node3D, lights: Node3D) -> void:
 	# lamp), and blue/real are untouched because they paint from the tag, which
 	# `_part` now derives from this material anyway.
 	_part(v, "Dome", _sphere(0.6, 12), Vector3(0, 0.35, 0), Vector3.ZERO, _glass())
-	# ⚑ THE NOSE IS GONE (2026-07-31 user ask: "remove nose"). It was the FORWARD
-	# TELL (rule 1 above, and facing IS the aim), so the job it was doing has to
-	# land somewhere or the hull becomes rotationally symmetric and unreadable.
-	# It lands on two things that are already there: the CANOPY, pushed a little
-	# further forward so it breaks the dome's outline at the front as a brow
-	# rather than sitting concentric inside it — and the back-quarter greebles
-	# (mast left, dish right), which since round 6 have given the topside a
-	# legible BACK. Front = smooth + browed, back = cluttered.
-	_part(v, "Canopy", _sphere(0.42, 10), Vector3(0, 0.42, -0.30), Vector3.ZERO, _glass())
+	# ⚑ THE NOSE IS GONE (2026-07-31: "remove nose") AND SO IS THE CANOPY BROW
+	# (2026-08-01 playtest verdict: "remove the peak. its fine without it" — the
+	# forward-pushed Canopy that round 7 made the front tell). The forward tell
+	# (rule 1 above, and facing IS the aim) now rests ENTIRELY on the back-quarter
+	# greebles — mast left, dish right — reading as front-smooth / back-cluttered,
+	# and the playtest says that is enough. If the flair placement ever changes,
+	# it is the whole tell that changes.
 	# ⚑ SILHOUETTE LAMPS, NOT A STRIP (2026-07-31 user ask, supersedes the round-5
 	# RimStrip torus: "instead of the solid ring of light around the outside of the
 	# ship make it closely spaced circular lights on the lower side of the ufo, at
@@ -400,7 +398,7 @@ static func blackout(visual: Node3D, on: bool) -> void:
 
 
 ## Everything on the hull that EMITS: the rim lamp belts, the four landing
-## lights, the dome, the canopy, the antenna beacon, and the dish's standby lamp.
+## lights, the dome, the antenna beacon, and the dish's standby lamp.
 ## Not the bare metal — a dead saucer is unlit, not invisible.
 ## GhostShell/ShieldBubble are strangers under Visual with their own rules
 ## (ArtPipeline.SKIP_IN_HULL).

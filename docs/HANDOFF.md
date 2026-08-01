@@ -18,6 +18,9 @@ Session opened on "pick up where we left off". Four things, none of them a new s
 - Items **4** (S51/Crucible batcher — touches the approved byte-identical night look), **6** (abductables vanishing at range — a look call) and **8** (fog — Mike's ruling by name) were deliberately NOT taken solo.
 - Verified: `nevada_test` / `kansas_test` / `arena_test` headless clean, `shell_probe` **13/13 PASS**. Noted in passing: S51 windowed quit printed two exit-time texture-leak ERRORs — same exit-cleanup family as the RID-leak note above, not a runtime break.
 
+### ⚑ FIRST ROUND-7 PLAYTEST VERDICT (same sitting, Mike flew it): **"remove the peak. its fine witout it"**
+The forward-pushed canopy brow — round 7's replacement forward tell, flagged as the batch's one deliberate risk — is confirmed unnecessary: the **`Canopy` part is deleted** from the classic hull, and the forward tell now rests entirely on the back-quarter greebles (mast left, dish right — front smooth, back cluttered), which the playtest confirms is enough. CLAUDE.md's forward-tell rule amended in place: **the flair placement is now the ONLY forward tell.** Verified: `_shot_saucer` renders (dome sits clean, no bump, greebles read), `arena_test`/`kansas_test`/`roster_test` headless clean, `shell_probe` 13/13. The rest of the Round 7 checklist (reticle, EMP, splatch, contribution kill, beam pitch) is still awaiting verdicts.
+
 ### Suggested commit message
 `Kansas triage: stress-bench parity with S51 (not smoothness); camera_far 1000 (audit 5); floodlight cones half-fill via CULL_BACK+alpha×2 (audit 7, render-proven); scriptable stress-bench arena arg; item 9 declined (documented restore path)`
 
