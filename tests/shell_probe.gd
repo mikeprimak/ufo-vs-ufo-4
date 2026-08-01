@@ -58,6 +58,7 @@ func _ck(what: String, ok: bool, detail := "") -> void:
 func _run() -> void:
 	await _buttons()
 	await _select_flow()
+	await _frozen_transition()
 	await _loads()
 	print("[shell_probe] %s — %d/%d" % ["PASS" if _fail == 0 else "FAIL",
 			_pass, _pass + _fail])
@@ -111,6 +112,22 @@ func _select_flow() -> void:
 			cur != null and String(cur.name) != "ArenaSelect"
 			and String(cur.name) != "MainMenu",
 			"scene=%s" % (cur.name if cur else "<null>"))
+
+
+## A hit-stop (2026-08-01 juice pass) drives Engine.time_scale down to a crawl,
+## and Engine.time_scale is GLOBAL and survives a scene change. So a kill landing
+## in the last tenth of a second of a match — which is exactly when kills land —
+## could hand the results screen, or the next arena, a world running at 5%.
+## GameState._leave_match clears it; this is the guard that says so, and it is in
+## the shell probe rather than a juice test because the hazard is the TRANSITION.
+func _frozen_transition() -> void:
+	await _menu()
+	Juice.hit_stop(30.0)          # a freeze that would never end on its own
+	GameState.start_game()
+	await _frames(SETTLE)
+	_ck("hit_stop_cleared_by_transition", is_equal_approx(Engine.time_scale, 1.0),
+			"time_scale=%.3f" % Engine.time_scale)
+	Juice.reset()
 
 
 ## Load the arena repeatedly. Everything here has to be identical every round —

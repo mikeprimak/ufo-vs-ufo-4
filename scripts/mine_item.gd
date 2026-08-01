@@ -264,6 +264,9 @@ func _detonate(i: int) -> void:
 	# read as an explosion rather than as a thud.
 	Sfx.play("boom", at, 0.62, 1.3)
 	Sfx.play("blast", at, 1.2, 0.85)
+	# same reason as the radial's: the near miss is the read. Getting out of a
+	# 40-unit ring in time should still be felt.
+	Juice.boom(at, Tuning.shake_boom_trauma)
 	for c in GameState.combatants():
 		var e := c as Node3D
 		# no owner exemption in the blast — your own bomb hurts you (2026-07-27

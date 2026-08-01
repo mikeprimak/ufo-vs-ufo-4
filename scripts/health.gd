@@ -165,6 +165,12 @@ func explode() -> void:
 	_burst.global_position = entity.global_position
 	_burst.restart()
 	Sfx.play("boom", entity.global_position)  # THE bang — every Health death lands here
+	# ...and so, for the same reason, does the shake (JUICE §4.2/§5 "kill/saucer
+	# death"). It hangs off the BURST, not off the lethal hit: a saucer dies, then
+	# tumbles for wreck_tumble_s, then explodes — and the bang is the moment the
+	# world is allowed to react. Distance-attenuated, so a wreck across the arena
+	# is felt as nothing.
+	Juice.boom(entity.global_position, Tuning.shake_death_trauma)
 
 
 ## The wreck trail follows the tumbling hull — called from the body's wipeout.

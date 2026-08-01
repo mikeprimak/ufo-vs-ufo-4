@@ -47,6 +47,8 @@ func _ready() -> void:
 	# explicit far plane (PERFORMANCE_AUDIT item 5): the default 4000 meant the
 	# frustum never culled anything by distance in a ~905u arena
 	far = Tuning.camera_far
+	# the juice bus attenuates booms by distance and this is the ear (JUICE §4.2)
+	Juice.set_listener(self)
 	global_position = _desired_position()
 	_orient()
 
@@ -84,6 +86,24 @@ func _physics_process(delta: float) -> void:
 	_clip_to_geometry()
 	_orient()
 	_apply_sniper_zoom(delta)
+	_apply_shake()
+
+
+## JUICE_SPEC §4.2, applied LAST so it rides over the settled pose (including the
+## sniper zoom) rather than being lerped away by it. Rotation only — the position
+## is already clipped against geometry by this point, and nudging it afterwards
+## is how a shake puts the camera through a mesa.
+##
+## Pitch turns about the camera's OWN x and yaw about the WORLD up, so neither
+## axis can leak roll into the picture: the horizon stays flat through the shake,
+## which is this camera's standing contract (see the header) and §2's clarity
+## governor agreeing with it.
+func _apply_shake() -> void:
+	var s: Vector2 = Juice.shake_angles()
+	if s.is_zero_approx():
+		return
+	var b := global_transform.basis
+	global_transform.basis = b.rotated(Vector3.UP, s.y).rotated(b.x, s.x).orthonormalized()
 
 
 ## The §2.5 exception, applied OVER the normal pose so the blend-in and

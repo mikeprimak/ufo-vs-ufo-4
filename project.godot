@@ -21,6 +21,7 @@ Tuning="*res://scripts/Tuning.gd"
 SaveData="*res://scripts/SaveData.gd"
 GameState="*res://scripts/GameState.gd"
 Sfx="*res://scripts/sfx.gd"
+Juice="*res://scripts/juice.gd"
 DebugOverlay="*res://scripts/debug_overlay.gd"
 
 [display]

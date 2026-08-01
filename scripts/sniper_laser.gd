@@ -256,6 +256,12 @@ func _fire() -> void:
 	_shot_hit = false
 	var from := _muzzle()
 	Sfx.play("sniper", from)
+	# JUICE §5, "weapon fire → tiny shake (big weapons)" — and this is the ONLY
+	# weapon that gets one. It is recoil, not a world event, so it is trauma
+	# straight up rather than a positional boom, and it is gated to the player:
+	# a rival's sniper going off 200u away is not your camera's business.
+	if body.is_in_group("player"):
+		Juice.add_trauma(Tuning.shake_sniper_trauma)
 	var dir := _fwd()
 	var end := from + dir * Tuning.sniper_range
 

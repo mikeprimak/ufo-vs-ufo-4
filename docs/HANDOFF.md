@@ -8,7 +8,38 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirtieth sitting) — **HUD ROUND 2 + KILL FEED + KILL STING** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirty-first sitting) — **RESTRAINED JUICE: CAMERA SHAKE + HIT-STOP** — ⏳ UNPLAYED
+
+**One user ask: "look at JUICE_SPEC and add some restrained juice."** Reading that spec against the code, most of its technique list is already built — hit flash (§4.1), particles (§4.5), pulsing pickups and telegraphs (§4.6), the boost/beam camera (§4.7), sound on everything (§3). **Exactly two items had no implementation at all: screen shake (§4.2) and hit-stop (§4.3).** Both are free on a potato — no draw calls, no fill, no per-frame allocation — so they are the whole pass, and nothing else on the list was touched. Full reasoning in DECISIONS (top entry).
+
+### What changed
+- **NEW `Juice` AUTOLOAD** (`scripts/juice.gd`, registered after `Sfx`). Trauma-based shake + hit-stop, subscribed to `GameState.damage_dealt` and `GameState.kill_scored` — **no weapon is wired to juice**, same discipline as the hit-feedback hook. The four explicit call sites exist only for the two things no signal reports: **an explosion that MISSED you** (`Health.explode`, `radial_blast`, `mine_item._detonate`) and **your own muzzle** (`sniper_laser._fire`, the one weapon that gets a recoil kick).
+- **THE RESTRAINT IS IN WHAT MAY ASK, not just in the numbers** (§2: juice punctuates, it does not fill). Shake fires on damage **you take** (sized off `hit_flash_full_damage`, the same curve the hull splatch uses, so the two agree about how hard you were hit), on explosions near you (**attenuated to nothing at 90u**), and on your own sniper shot. **Damage you DEAL gets nothing** — the splatch and the hitmarker already report it, and a camera twitching on every MG tick is the failure §2 names by name.
+- **HIT-STOP FIRES ON TWO EVENTS IN THE WHOLE GAME**: a kill **you finished**, and **your own death**. 0.09s real at `time_scale` 0.05. **Contribution kills are excluded on purpose** — freezing for a wreck you may not have been watching reads as a hitch, not a punch. Counted in `Time.get_ticks_msec` (a freeze counted in `delta` would count its own slowdown); Godot never time-scales audio, so the bang plays at full speed across the frozen frame, which is the entire effect.
+- **PITCH AND YAW ONLY, NEVER ROLL**, applied last in `chase_camera._physics_process` — pitch about the camera's own X, yaw about world UP. The camera's standing contract is a flat horizon and §2 agrees with it. **Rotation only, never position**, and after `_clip_to_geometry` — nudging the position post-clip is how a shake posts the camera through a mesa.
+- **`GameState._leave_match` now calls `Juice.reset()`.** `Engine.time_scale` is global and survives a scene change, and kills land in the last second of a match — a hit-stop straddling TIME UP would hand the results screen a world at 5%. Third instance of the same reason that file already wipes the scoreboard and the material caches.
+- **Off switches**: `shake_enabled` / `hit_stop_enabled` (JUICE §7.5's low-spec scaling, and the answer to "this makes me queasy"). Docs: NUMBERS gained a juice table; JUICE_SPEC §7 opens **2 and 3 are answered in place**, and §5's "screen-edge flash/vignette" row is amended to **do not reintroduce** (that effect was built and deleted by user ruling).
+
+### Verified
+- **Measured, not asserted.** The trauma-squared curve plus noise that rarely samples near its extreme means the arithmetic ceiling is never reached, so the dials were set **backwards from a measured ladder**: graze **~0.08°** · full 25-damage hit **~0.7-1.0°** · your sniper shot **~0.6°** · mine/radial **~1.1°** · a saucer exploding at your hull **~2.2-2.7°**, everything settled inside 0.4s. (The ranges are real: where in the noise a short burst lands varies run to run — read the shape of the ladder, not one figure.)
+- **New kept harness `tests/_probe_juice.tscn`** (headless, prints PASS/FAIL + that ladder in degrees — it IS the retune tool for any "too strong / too weak" note). Asserts: a graze shakes far less than a full hit · the shake actually reaches the **camera's basis** · **roll stays zero** (horizon flat) · trauma decays to nothing · a boom 500u away contributes exactly nothing while the same boom at the ear does · `time_scale` drops, and **restores in real time** (79-101ms for a 90ms freeze) · `reset()` unfreezes mid-stop. **11/11 ok.**
+- **`shell_probe` grew a 14th assertion** — `hit_stop_cleared_by_transition` — and it was **proven to fail** (13/14, `time_scale=0.050`) with `Juice.reset()` commented out of `_leave_match`, then restored. **14/14 PASS.**
+- Headless exit 0, zero ERROR lines: `arena_test`, `kansas_test`, `nevada_test`, `farmland_test`, `crucible_test`, `weapons4_test`, `wreck_test`, `rival_test`, `roster_test`, `slots_test`, `abduct_test`, `ground_test`. (The exit-time ObjectDB leak warning is the pre-existing one.)
+
+### How to playtest
+- **Take a hit, then take a big one.** A drone laser should barely move the camera; a torpedo should bump it. If chip damage is now noisy, that is the dial to say so about (`shake_hit_min_trauma`).
+- **Stand next to a mine you failed to escape, then next to one you DID escape.** The near miss is the whole reason explosions shake independently of damage — does dodging one feel like dodging something?
+- **Score a kill.** The freeze is ~5 frames and should land like a punch under the KILL callout and the sting. Then get a **contribution kill** and confirm it does NOT freeze — that asymmetry is deliberate, say if it feels inconsistent instead of intentional.
+- **Die.** Your own death freezes too, then the tumble starts.
+- **Fire the sniper.** There should be a small kick on the shot — the only weapon-fire shake in the game.
+- **Watch the horizon** through all of it. It must never tilt. And if any of this reads as queasy rather than punchy, `shake_enabled` / `hit_stop_enabled` are one-line offs — but the magnitudes are the more likely fix.
+
+### Suggested commit message
+`Restrained juice: trauma camera shake (hits taken, nearby explosions, sniper recoil) + hit-stop on finisher kills and your own death; Juice autoload wired through the existing damage/kill hubs; time_scale cleared on transition (shell_probe 14/14)`
+
+---
+
+## PREVIOUS (2026-08-01, thirtieth sitting) — **HUD ROUND 2 + KILL FEED + KILL STING** — ⏳ UNPLAYED
 
 **Mike's verdicts on the buildout came back as nine notes; all nine are in.** Full reasoning in DECISIONS (top entry). The short list:
 - **Icons ×4, on each panel's INNER edge** (off = left of its panel, def = right — both face screen centre). Panels grew 104 → 164px tall to fit.

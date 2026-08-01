@@ -113,6 +113,11 @@ func _leave_match() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ArtPipeline.clear_caches()
+	# and the juice bus, for the third version of the same reason: it holds a
+	# listener pointing at a camera about to be freed, and — worse — a hit-stop
+	# in flight means Engine.time_scale is 0.05 right now. A scene change during
+	# the freeze would otherwise hand the next scene a world running at 5%.
+	Juice.reset()
 	reset()
 
 

@@ -503,6 +503,38 @@ var hitmarker_kill_s := 0.7              # s the KILL callout lives
 var enemy_tag_s := 4.0                   # s an enemy's floating health bar stays up after you hurt it
 var enemy_tag_range := 220.0             # u — beyond this the tag is unreadable anyway, so it hides
 
+# ---- JUICE: CAMERA SHAKE + HIT-STOP (2026-08-01, JUICE_SPEC §4.2/§4.3 — the
+# ---- two items on that spec's list the game had none of). Both are governed by
+# ---- §2, "clarity wins": these numbers are deliberately at the quiet end, and
+# ---- the two enable flags are the low-spec/accessibility off switches §7.5 asks
+# ---- for. Shake is trauma-based — events ADD trauma, the applied angle is
+# ---- trauma SQUARED — so one decay number keeps chip hits as twitches.
+var shake_enabled := true                # master off switch (also the "makes me queasy" setting)
+var shake_max_deg := 6.0                 # ceiling on the pitch/yaw offset at trauma 1.0 (never reached —
+                                         # see the measured ladder below). RESTRAINT LIVES HERE
+var shake_decay := 2.4                   # trauma lost per second — a full bump is gone in ~0.4s
+var shake_freq := 24.0                   # noise clock speed: a rattle, not a sway
+var shake_falloff_range := 90.0          # u — a boom this far away contributes nothing
+# The trauma numbers read low because they are SQUARED before they become an
+# angle, and because the noise only rarely samples near its own extreme. So they
+# were set by MEASURING the result, not by arithmetic — the peak swings below
+# came off tests/_probe_juice, which prints the whole ladder in degrees. A graze
+# is deliberately almost nothing (the hull splatch already reports chip damage;
+# §2 says don't say it twice) and a wreck at your hull is the biggest camera
+# move in the game, ~4 times a hit and gone in 0.4s.
+var shake_hit_min_trauma := 0.16         # a graze (a 2-damage drone laser) — peaks ~0.05°
+var shake_hit_trauma := 0.55             # a full-damage hit taken — peaks ~0.8°
+var shake_hit_full_damage := 25.0        # damage that reaches shake_hit_trauma (= hit_flash_full_damage)
+var shake_death_trauma := 0.95           # a saucer exploding, AT the wreck — peaks ~2.9°, falls off with range
+var shake_boom_trauma := 0.70            # mine / radial blast at the epicentre — peaks ~1.1°
+var shake_sniper_trauma := 0.40          # YOUR sniper shot — recoil, the one weapon-fire kick there is (~0.5°)
+# HIT-STOP fires on exactly two events (a kill you finished, your own death).
+# Real-time, not scaled time, and audio is never time-scaled in Godot, so the
+# bang plays at full speed across the frozen frame — that IS the punch.
+var hit_stop_enabled := true
+var hit_stop_s := 0.09                   # real seconds of freeze — ~5 frames at 60
+var hit_stop_scale := 0.05               # Engine.time_scale during it (not 0: a hard 0 can stall audio buses)
+
 # ---- CRASH + WIPEOUT (2026-07-27 user call — the Twisted Metal beat: saucers
 # ---- should TUMBLE and FLIP on contact and when they die). VISUAL ONLY while
 # ---- alive: the tilt rides the Visual node, never the body's yaw, because

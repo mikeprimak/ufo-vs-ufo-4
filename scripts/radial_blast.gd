@@ -173,6 +173,9 @@ func _fire() -> void:
 	_burst.global_position = body.global_position
 	_burst.restart()
 	Sfx.play("blast", body.global_position)
+	# a blast that MISSED you still went off next to you — damage_dealt can't
+	# report that, which is why this is one of the three explicit shake calls
+	Juice.boom(body.global_position, Tuning.shake_boom_trauma)
 
 	var center := body.global_position
 	for c in GameState.combatants():
