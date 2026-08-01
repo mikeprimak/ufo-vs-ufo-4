@@ -14,7 +14,18 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-third sitting) — **2-MINUTE ROUNDS · THE COUNTDOWN CARD · THE PODIUM RESULTS SCREEN** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirty-fourth sitting) — **SHIP-AS-HUD PASS REJECTED IN PLAYTEST → PARKED ON BRANCH `ship-as-hud`, MAIN REVERTED**
+
+Mike asked for HUD_SPEC §2/§3 built (hardpoint visuals + four health damage states), authorized deleting the mast/dish greebles mid-build to make room, flew the result and ruled: **"tested. I don't really like this. save the work on a branch to put to the side. then revert it all from the main branch."** So:
+
+- **The whole change set lives on branch `ship-as-hud`** (commit `7491e5c` — hardpoint mounts + item silhouettes, the four damage states, the flair rework, `_probe_ship` 38/38 + `_shot_ship` render tool, full docs). Nothing is lost; the branch is the parts donor if any of it is ever wanted back.
+- **`main` is reset to `a475a53`** (the thirty-third sitting). The mast + scanner dish are BACK, the forward tell is the greebles again, `HUD_SPEC.md` stays in the tree (Mike's spec, untracked as before). Headless smoke exit 0 post-revert.
+- **Do not rebuild this unprompted.** The verdict was on the whole direction, without item-by-item notes — if diegetic health/loadout comes back, expect a fresh spec or fresh notes from Mike first (there is one bundled item that was NOT part of the look and may be worth cherry-picking on request: `SaucerHulls.build` preserving ShieldBubble/GhostShell, which fixes a live-profile-rebuild crash `_probe_ship` found — it sits on the branch with everything else).
+- The thirty-third-sitting batch below is still the newest UNPLAYED work on main.
+
+---
+
+## PREVIOUS (2026-08-01, thirty-third sitting) — **2-MINUTE ROUNDS · THE COUNTDOWN CARD · THE PODIUM RESULTS SCREEN** — ⏳ UNPLAYED
 
 **Four user notes on the beats built an hour earlier.** Same sitting, so the banner below is the first half of the same work; this is Mike's pass over it.
 
