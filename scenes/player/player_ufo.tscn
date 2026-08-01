@@ -157,16 +157,13 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("15_target_hud")
 
-[node name="ScoreLabel" type="Label" parent="AimSystem/UI"]
-anchors_preset = 1
-anchor_left = 1.0
+[node name="Leaderboard" type="Control" parent="AimSystem/UI"]
+anchors_preset = 15
 anchor_right = 1.0
-offset_left = -170.0
-offset_top = 84.0
-offset_right = -16.0
-offset_bottom = 184.0
-grow_horizontal = 0
-horizontal_alignment = 2
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("11_score")
 
 [node name="SniperScope" type="Control" parent="AimSystem/UI"]

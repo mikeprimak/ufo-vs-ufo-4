@@ -38,6 +38,7 @@ var _kill_text := "KILL"     # "CONTRIBUTION KILL" when you scored without finis
 var _assist_t := 0.0         # you hurt them, someone else was credited (2026-07-28)
 var _tags := {}              # victim Node -> seconds of tag life left
 var _drawn := false          # something was on the canvas last frame — needs one clearing repaint
+var _bold: FontVariation     # the callout's headline face (2026-07-31 buildout)
 
 @onready var _aim: Node = get_node("../..")            # AimSystem
 @onready var _player: Node3D = get_node("../../..")    # the saucer we belong to
@@ -45,6 +46,9 @@ var _drawn := false          # something was on the canvas last frame — needs 
 
 
 func _ready() -> void:
+	_bold = FontVariation.new()
+	_bold.base_font = ThemeDB.fallback_font
+	_bold.variation_embolden = 0.7
 	GameState.damage_dealt.connect(_on_damage)
 	GameState.kill_scored.connect(_on_kill)
 
@@ -126,18 +130,51 @@ func _draw_hitmarker() -> void:
 			draw_line(c + n * spread, c + n * (spread + 8.0), col, 2.5, true)
 	if _kill_t > 0.0:
 		# the long form gets a smaller face so it still fits across the crosshair
-		var px := 26 if _kill_text == "KILL" else 20
+		var px := 34 if _kill_text == "KILL" else 24
 		_draw_callout(c, _kill_text, _kill_t, px, Color(1.0, 0.35, 0.3))
 	elif _assist_t > 0.0:
 		# quieter than KILL in every dimension — smaller, cooler, dimmer. It is
 		# an explanation ("your damage counted, someone else finished them"),
-		# not a reward, and it must never be mistaken for one.
-		_draw_callout(c, "ASSIST", _assist_t, 19, Color(0.62, 0.82, 0.95, 0.75))
+		# not a reward, and it must never be mistaken for one. Deliberately NOT
+		# given the polished celebration treatment below.
+		_draw_quiet(c, "ASSIST", _assist_t, 19, Color(0.62, 0.82, 0.95, 0.75))
 
 
-## The callout above the crosshair. Set well clear of it: the enemy health tag
-## of whoever just died can still be on screen at that height (screenshot-tuned).
+## THE KILL CALLOUT, POLISHED (2026-07-31 buildout: "when I get a kill, the hud
+## should celebrate — the 'KILL' that shows on screen should be polished").
+## Three beats in one draw: a PUNCH-IN (oversized on the first frames, settling
+## fast), a white-hot flash cooling to the kill red, and a pair of rules
+## sliding out from the word's ends — then it holds and fades. The big count
+## celebration lives in combat_hud's bottom-left block; this is the confirming
+## word at the point your eyes already are. Set well clear of the crosshair:
+## the dead saucer's health tag can still be on screen at that height.
 func _draw_callout(c: Vector2, text: String, life: float, base_px: int, tint: Color) -> void:
+	var k := life / Tuning.hitmarker_kill_s          # 1 → 0 across the callout
+	var age := 1.0 - k
+	var punch := exp(-age * 9.0)                     # 1 at birth, gone a third in
+	var px := int(base_px * (1.0 + 0.55 * punch))
+	var col := tint.lerp(Color(1, 1, 1), punch * 0.8)
+	col.a = minf(1.0, k * 1.6)                       # hold, then fade out
+	var w := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var at := c + Vector2(-w * 0.5, -62.0)
+	# four-direction outline + drop under a bright core — the round-7 reticle
+	# rule (shadow under core) applied to type
+	for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(2, 2)]:
+		draw_string(_bold, at + d, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+			Color(0, 0, 0, 0.8 * col.a))
+	draw_string(_bold, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+	# the rules slide OUT from the word's ends and fade — the motion is the beat
+	var mid := at.y - px * 0.32
+	var slide := 14.0 + 46.0 * (1.0 - punch)
+	var ra := col.a * (0.35 + 0.65 * k)
+	for sgn in [-1.0, 1.0]:
+		var x0: float = c.x + sgn * (w * 0.5 + 12.0)
+		draw_line(Vector2(x0, mid), Vector2(x0 + sgn * slide, mid),
+				Color(col.r, col.g, col.b, ra), 3.0, true)
+
+
+## The unceremonious form — ASSIST keeps the old plain treatment on purpose.
+func _draw_quiet(c: Vector2, text: String, life: float, base_px: int, tint: Color) -> void:
 	var k := life / Tuning.hitmarker_kill_s
 	var col := Color(tint.r, tint.g, tint.b, minf(tint.a, k * 1.6 * tint.a))
 	var px := int(base_px + (base_px * 0.38) * (1.0 - k))

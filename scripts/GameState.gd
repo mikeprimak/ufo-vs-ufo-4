@@ -198,6 +198,12 @@ func score_of(saucer: Node) -> int:
 	return _scores.get(saucer, 0)
 
 
+## Display name for the leaderboard (2026-07-31 HUD buildout) — the board draws
+## rows itself now, so it needs the pieces, not scoreboard_lines()' strings.
+func name_of(saucer: Node) -> String:
+	return _names.get(saucer, "?")
+
+
 ## Every registered saucer — the swipe scan (3.2) walks this instead of
 ## group-tagging bodies; anything with a beam registered here at _ready.
 func combatants() -> Array[Node]:

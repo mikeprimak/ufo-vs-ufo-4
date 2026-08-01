@@ -19,54 +19,80 @@ extends Control
 ## that this node is ready BEFORE Health/ItemSlots exist in the tree order, and
 ## before the roster profile has set the real max_health.
 
-## 2026-07-27 additions (user call): the ROUND TIMER and YOUR KILL COUNT are
-## now large HUD elements drawn here — a 56px clock centred at the very top and
-## a 62px kill count in the top-right corner, both readable without looking
-## away from the fight. They used to be two lines of small text in the corner
-## scoreboard, which still exists but has handed those two numbers over and
-## dropped to listing the rivals. The item/health strip slid down to make room.
-const TIMER_TOP := 6.0
-const TIMER_PX := 56
-const TIMER_PANEL := Vector2(190.0, 62.0)
-const KILLS_PX := 62
-const KILLS_LABEL_PX := 15
-const KILLS_RIGHT := 22.0   # margin from the right edge
+## 2026-07-31 HUD BUILDOUT (user spec: "slick, stylish, shippable — clarity,
+## ease of readability, visual accessibility are the key parameters; imagine
+## you are designing for an old person who's hard of seeing"). The top of the
+## screen is one full-width readout strip now: the DEFENSIVE panel on the
+## left, the health bar across the centre (tucked under the clock), the
+## OFFENSIVE panel on the right. Each meter owns ONE key colour, and they are
+## the §4.3 world semantics the pickups already wear: RED offensive (the
+## jeep's running light), AMBER defensive (the van's beacon), GREEN-CYAN
+## health. Every panel is labelled with its ROLE and bumper key permanently —
+## you never have to remember which side is which — and carries the item's
+## FULL name, the drawn icon, and a big ammo count.
+##
+## YOUR KILL COUNT is a big bottom-left block (user: "a big portion of the
+## bottom left") that PUNCHES and climbs a colour ladder every time you score
+## — the celebratory half of kill feedback; the KILL callout at the crosshair
+## (target_hud.gd) is the confirming half. The clock stays centre-top.
+const TIMER_TOP := 8.0
+const TIMER_PX := 54
+const TIMER_PANEL := Vector2(178.0, 58.0)
 const LOW_TIME := 30.0      # clock turns red and pulses under this
 
-const TOP := 78.0        # margin from the top edge — clear of the big timer
-const PANEL := 96.0      # the square item slots
-const BAR_W := 400.0
-const BAR_H := 34.0
-const GAP := 16.0        # square ↔ bar
-const HP_PER_TICK := 50.0  # bar segment ticks — a 210 hp Mothership reads longer
-const FLASH_TIME := 0.5  # new-item highlight on a slot
-const GHOST_HOLD := 0.35 # damage trail: pause, then drain
+const MARGIN := 18.0        # strip inset from the screen edges
+const STRIP_TOP := 12.0     # item panels' top edge
+const PANEL_H := 104.0      # item panel height
+const PANEL_FRAC := 0.26    # item panel width, as a fraction of screen width
+const HEADER_H := 26.0      # the role band across a panel's top
+const GAP := 18.0           # panel ↔ health bar breathing room
+const BAR_TOP := 72.0       # health bar top edge — sits just under the clock
+const BAR_H := 44.0
+const HP_PER_TICK := 50.0   # bar segment ticks — a 210 hp Mothership reads longer
+const FLASH_TIME := 0.5     # new-item highlight on a slot
+const GHOST_HOLD := 0.35    # damage trail: pause, then drain
 const GHOST_DRAIN := 70.0
 
-const COL_BG := Color(0.05, 0.05, 0.08, 0.78)
+# ---- the big bottom-left kill block
+const KILLS_PX := 96                     # the number's base face
+const KILL_PANEL := Vector2(172.0, 158.0)
+const KILL_MARGIN := Vector2(18.0, 16.0) # inset from the bottom-left corner
+const KILL_POP_S := 0.6                  # the score-up celebration length
+## The colour ladder the count climbs — one rung per kill, and the top rung
+## throbs. A heat ramp (silver → white → gold → orange → red), deliberately
+## NOT the identity pool: this number is about heat, not about who.
+const KILL_LADDER: Array[Color] = [
+	Color("aeb4c4"), Color("f2f4f8"), Color("ffd94d"),
+	Color("ffab3d"), Color("ff7538"), Color("ff3b3b"),
+]
+
+const COL_BG := Color(0.05, 0.05, 0.08, 0.82)
 const COL_TRACK := Color(0.17, 0.17, 0.23, 0.92)  # the bar's empty half — the
 												  # night sky is black, so the
 												  # pool's full length needs a
 												  # visible floor of its own
-const COL_EDGE_OFF := Color("ff3b3b")   # §4.3 military/weapon red
-const COL_EDGE_DEF := Color("ffc857")   # §4.3 civilian/defensive amber
-const COL_HP_HI := Color("4dffc3")
+const COL_OFF := Color("ff3b3b")   # §4.3 military red — the jeep's running light
+const COL_DEF := Color("ffc857")   # §4.3 civilian amber — the van's beacon
+const COL_HP := Color("4dffc3")    # health green-cyan — the meter's key colour
 const COL_HP_MID := Color("ffc857")
 const COL_HP_LO := Color("ff3b3b")
 const COL_GHOST := Color(1.0, 0.3, 0.3, 0.5)
 const COL_TEXT := Color(0.93, 0.95, 1.0)
 const COL_DIM := Color(0.55, 0.56, 0.66, 0.6)
 
-## Short names — the square is 112px wide, "MACHINE GUN" is not.
+## FULL names — the panels are wide now, so the HUD says HOMING MISSILE, not
+## MISSILE-in-96px. _fit_px steps the face down for the long ones rather than
+## keeping every name small for their sake.
 const OFF_NAMES := {
-	"machine_gun": "GUN", "missile": "MISSILE", "radial": "BLAST",
-	"drone_swarm": "DRONES", "sniper": "SNIPER",
-	"scatter": "SCATTER", "mothership": "STRIKE",
+	"machine_gun": "MACHINE GUN", "missile": "HOMING MISSILE",
+	"radial": "RADIAL BLAST", "drone_swarm": "DRONE SWARM",
+	"sniper": "SNIPER LASER", "scatter": "SCATTER BEAM",
+	"mothership": "MOTHERSHIP STRIKE",
 }
 const DEF_NAMES := {
-	"shield": "SHIELD", "boost": "BOOST", "mine": "MINE",
-	"cloak": "CLOAK", "decoy": "DECOY",
-	"gravity_well": "GRAV", "plasma_trail": "PLASMA", "emp": "EMP",
+	"shield": "SHIELD", "boost": "SPEED BOOST", "mine": "MINE",
+	"cloak": "CLOAK", "decoy": "DECOY", "gravity_well": "GRAVITY WELL",
+	"plasma_trail": "PLASMA TRAIL", "emp": "EMP",
 }
 
 var _hp := 0.0
@@ -82,13 +108,22 @@ var _ghost := 0.0
 var _ghost_hold := 0.0
 var _off_flash := 0.0
 var _def_flash := 0.0
+var _kill_pop := 0.0     # score-up celebration clock on the bottom-left block
 var _t := 0.0
+var _sb := StyleBoxFlat.new()   # shared rounded-panel painter, mutated per call
+var _bold: FontVariation        # embolden over the fallback font — the headline face
 
 @onready var _slots: Node = get_node_or_null("../../../ItemSlots")
 @onready var _health: Node = get_node_or_null("../../../Health")
 @onready var _player: Node = get_node_or_null("../../..")
 @onready var _swarm: Node = get_node_or_null("../../../DroneSwarm")
 @onready var _font: Font = ThemeDB.fallback_font
+
+
+func _ready() -> void:
+	_bold = FontVariation.new()
+	_bold.base_font = ThemeDB.fallback_font
+	_bold.variation_embolden = 0.65
 
 
 func _process(delta: float) -> void:
@@ -103,10 +138,12 @@ func _process(delta: float) -> void:
 		dirty = true
 	_off_flash = maxf(_off_flash - delta, 0.0)
 	_def_flash = maxf(_def_flash - delta, 0.0)
+	_kill_pop = maxf(_kill_pop - delta, 0.0)
 
 	# animated states have to keep repainting: the low-health pulse, the slot
-	# flash, and the clock's final-30s throb
-	if _off_flash > 0.0 or _def_flash > 0.0 \
+	# flash, the clock's final-30s throb, the kill pop and the top-rung burn
+	if _off_flash > 0.0 or _def_flash > 0.0 or _kill_pop > 0.0 \
+			or _kills >= KILL_LADDER.size() - 1 \
 			or (_hp_max > 0.0 and _hp / _hp_max < 0.25) \
 			or (GameState.match_running and GameState.match_time_left < LOW_TIME):
 		dirty = true
@@ -153,33 +190,57 @@ func _poll() -> bool:
 		dirty = true
 	var k: int = GameState.score_of(_player) if _player else 0
 	if k != _kills:
+		if _kills >= 0 and k > _kills:
+			_kill_pop = KILL_POP_S   # the count went UP — celebrate
 		_kills = k
 		dirty = true
 	return dirty
 
 
 func _draw() -> void:
-	var cx := size.x * 0.5
-	var bar := Rect2(cx - BAR_W * 0.5, TOP + (PANEL - BAR_H) * 0.5, BAR_W, BAR_H)
-	var left := Rect2(bar.position.x - GAP - PANEL, TOP, PANEL, PANEL)
-	var right := Rect2(bar.end.x + GAP, TOP, PANEL, PANEL)
-	_draw_timer(cx)
-	_draw_kills()
-	_draw_slot(left, "LB", COL_EDGE_DEF, _def_id, DEF_NAMES.get(_def_id, ""), -1, _def_flash)
+	var pw := size.x * PANEL_FRAC
+	var left := Rect2(MARGIN, STRIP_TOP, pw, PANEL_H)
+	var right := Rect2(size.x - MARGIN - pw, STRIP_TOP, pw, PANEL_H)
+	var bar := Rect2(left.end.x + GAP, BAR_TOP,
+			right.position.x - left.end.x - GAP * 2.0, BAR_H)
+	_draw_timer(size.x * 0.5)
+	_draw_kill_block()
+	_draw_slot(left, "LB", COL_DEF, "DEFENSIVE", _def_id,
+			DEF_NAMES.get(_def_id, ""), -1, _def_flash)
 	_draw_bar(bar)
 	# The slot empties the instant you deploy drones, and until 2026-07-29 that
 	# was the last the HUD ever said about them — so the four seconds of hull
 	# release + muster before the swarm engages read as the press doing nothing.
-	# While your drones are alive the square keeps reporting them, dimmed and
+	# While your drones are alive the panel keeps reporting them, dimmed and
 	# counting DOWN, so "what did that button do" and "are they still out there"
 	# both have an answer on screen. It is a readout, not a loaded slot: the
 	# trigger is genuinely empty and the dim edge says so.
 	if _off_id == "" and _drones_out > 0:
-		_draw_slot(right, "RB", COL_EDGE_OFF.lerp(COL_BG, 0.45), "drone_swarm",
-				"OUT", _drones_out, 0.0)
+		_draw_slot(right, "RB", COL_OFF.lerp(COL_BG, 0.45), "OFFENSIVE",
+				"drone_swarm", "DRONES OUT", _drones_out, 0.0)
 	else:
-		_draw_slot(right, "RB", COL_EDGE_OFF, _off_id, OFF_NAMES.get(_off_id, ""),
-				_off_ammo, _off_flash)
+		_draw_slot(right, "RB", COL_OFF, "OFFENSIVE", _off_id,
+				OFF_NAMES.get(_off_id, ""), _off_ammo, _off_flash)
+
+
+## Rounded panel painter — one shared StyleBoxFlat, mutated per call (StyleBox
+## draw commands are recorded immediately, so reuse is safe and allocation-free).
+func _panel(r: Rect2, bg: Color, border: Color, border_w: int, radius: int) -> void:
+	_sb.bg_color = bg
+	_sb.set_corner_radius_all(radius)
+	_sb.set_border_width_all(border_w)
+	_sb.border_color = border
+	_sb.anti_aliasing = true
+	draw_style_box(_sb, r)
+
+
+## Step a face size down until the string fits — the two long item names pay,
+## everything else keeps the big face.
+func _fit_px(s: String, max_w: float, px: int, floor_px: int) -> int:
+	while px > floor_px and _bold.get_string_size(
+			s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > max_w:
+		px -= 1
+	return px
 
 
 # ------------------------------------------------- big timer + big kill count
@@ -199,21 +260,48 @@ func _draw_timer(cx: float) -> void:
 		# the last thirty seconds throb — the clock IS the pressure
 		col = COL_HP_LO.lerp(Color(1, 1, 1), 0.3 + 0.3 * sin(_t * 10.0))
 	var r := Rect2(cx - TIMER_PANEL.x * 0.5, TIMER_TOP, TIMER_PANEL.x, TIMER_PANEL.y)
-	draw_rect(r, COL_BG)
-	draw_rect(r, col.lerp(COL_BG, 0.45), false, 2.0)
-	_text_centered(text, r, TIMER_PX, col, true)
+	_panel(r, COL_BG, col.lerp(COL_BG, 0.45), 2, 10)
+	_text_centered(text, r, TIMER_PX, col, true, _bold)
 
 
-## Your kills, top-right and just as big — the number the whole match is scored
-## on. The corner scoreboard below it lists the rivals.
-func _draw_kills() -> void:
+## Your kills, HUGE in the bottom-left (2026-07-31 buildout — "the kill counter
+## should be much larger, take up a big portion of the bottom left"). The
+## number wears its LADDER rung's colour; scoring PUNCHES it up oversized,
+## flashes it toward white and throws a ring + spokes as it settles. The top
+## rung burns with a slow throb — nothing louder left to climb to.
+func _draw_kill_block() -> void:
 	if _player == null:
 		return
-	var text := str(_kills)
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, KILLS_PX).x
-	var right := size.x - KILLS_RIGHT
-	_text("KILLS", Vector2(right - w - 62.0, TIMER_TOP + 34.0), KILLS_LABEL_PX, COL_DIM)
-	_text(text, Vector2(right - w, TIMER_TOP + TIMER_PANEL.y - 6.0), KILLS_PX, COL_TEXT, true)
+	var rung := clampi(_kills, 0, KILL_LADDER.size() - 1)
+	var col := KILL_LADDER[rung]
+	if _kills >= KILL_LADDER.size() - 1:
+		col = col.lerp(Color(1, 1, 1), 0.2 + 0.2 * sin(_t * 6.0))
+	var pop := 0.0
+	if _kill_pop > 0.0:
+		var u := 1.0 - _kill_pop / KILL_POP_S       # 0 → 1 across the pop
+		pop = pow(1.0 - u, 2.0)                     # hits big, lands soft
+		col = col.lerp(Color(1, 1, 1), pop * 0.7)
+	var r := Rect2(KILL_MARGIN.x, size.y - KILL_MARGIN.y - KILL_PANEL.y,
+			KILL_PANEL.x, KILL_PANEL.y)
+	_panel(r, Color(COL_BG.r, COL_BG.g, COL_BG.b, 0.6), col.lerp(COL_BG, 0.45), 2, 12)
+	_text("KILLS", Vector2(r.position.x + 14.0, r.position.y + 26.0), 18, COL_DIM,
+			false, _bold)
+	var text := str(maxi(_kills, 0))
+	var px := int(KILLS_PX * (1.0 + 0.35 * pop))
+	var w := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var baseline := Vector2(r.get_center().x - w * 0.5, r.end.y - 18.0)
+	_text(text, baseline, px, col, true, _bold)
+	if _kill_pop > 0.0:
+		# the celebration burst: an expanding ring and eight spokes, fading out
+		var u := 1.0 - _kill_pop / KILL_POP_S
+		var c := Vector2(r.get_center().x, baseline.y - px * 0.36)
+		var radius := 34.0 + 96.0 * u
+		var a := (1.0 - u) * 0.9
+		draw_arc(c, radius, 0.0, TAU, 40, Color(col.r, col.g, col.b, a), 3.0, true)
+		for i in 8:
+			var d := Vector2.RIGHT.rotated(TAU * i / 8.0 + 0.4)
+			draw_line(c + d * (radius * 0.72), c + d * (radius * 0.72 + 14.0 + 22.0 * u),
+					Color(col.r, col.g, col.b, a * 0.8), 2.5, true)
 
 
 ## ⚑ THE RED SCREEN-EDGE WASH IS DELETED (2026-07-31 user ruling: "the red around
@@ -230,13 +318,15 @@ func _draw_kills() -> void:
 
 func _draw_bar(r: Rect2) -> void:
 	var frac := 0.0 if _hp_max <= 0.0 else clampf(_hp / _hp_max, 0.0, 1.0)
-	var fill := COL_HP_LO if frac < 0.25 else (COL_HP_MID if frac < 0.55 else COL_HP_HI)
+	var fill := COL_HP_LO if frac < 0.25 else (COL_HP_MID if frac < 0.55 else COL_HP)
 	if frac < 0.25:
 		# low-health pulse — the bar itself is the warning, no extra UI
 		fill = fill.lerp(Color(1, 1, 1), 0.25 + 0.25 * sin(_t * 9.0))
 
-	draw_rect(r, COL_BG)
-	var inner := r.grow(-3.0)
+	# the frame is ALWAYS the health key colour — the fill says how you're
+	# doing, the frame says which meter this is
+	_panel(r, COL_BG, COL_HP.lerp(COL_BG, 0.3), 2, 10)
+	var inner := r.grow(-5.0)
 	draw_rect(inner, COL_TRACK)
 	if _ghost > _hp and _hp_max > 0.0:
 		var g := clampf(_ghost / _hp_max, 0.0, 1.0)
@@ -253,47 +343,66 @@ func _draw_bar(r: Rect2) -> void:
 			if x < inner.end.x - 1.0:
 				draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y),
 					Color(0, 0, 0, 0.45), 2.0)
-	draw_rect(r, fill.lerp(COL_BG, 0.3), false, 2.0)
 
-	# the number sits ON the bar, so it crosses the fill edge — outline it or it
-	# half-disappears exactly when you're checking it
+	# meter label at the left, big number in the middle — both outlined, they
+	# sit on the fill edge and must survive crossing it
+	_text("HEALTH", Vector2(inner.position.x + 10.0, r.get_center().y + 5.0), 13,
+			Color(COL_HP.r, COL_HP.g, COL_HP.b, 0.95), true)
 	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(_hp_max)]
-	_text_centered(label, r, 20, COL_TEXT, true)
+	_text_centered(label, r, 24, COL_TEXT, true, _bold)
 
 
-# ----------------------------------------------------------------- item slot
+# ---------------------------------------------------------------- item panel
 
-## One square: bumper key top-left, drawn icon in the middle, name band along
-## the bottom, ammo on the right of the band. `ammo` < 0 = slot has no count.
-func _draw_slot(r: Rect2, key: String, accent: Color, id: String, name: String,
-		ammo: int, flash: float) -> void:
+## One panel: a permanent ROLE band across the top (bumper key + DEFENSIVE /
+## OFFENSIVE in the key colour), then the drawn icon, the item's FULL name, and
+## the ammo count big on the right. `ammo` < 0 = single-use item, shows READY.
+func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
+		label: String, ammo: int, flash: float) -> void:
 	var live := id != ""
-	var edge := accent if live else COL_DIM
-	draw_rect(r, COL_BG)
+	var edge := accent if live else accent.lerp(COL_DIM, 0.65)
+	_panel(r, COL_BG, edge, 2, 10)
+
+	# the role band — you never have to remember which side is which
+	var head := Rect2(r.position.x + 3.0, r.position.y + 3.0, r.size.x - 6.0, HEADER_H)
+	draw_rect(head, Color(accent.r, accent.g, accent.b, 0.20 if live else 0.08))
+	_text(key, Vector2(head.position.x + 10.0, head.end.y - 8.0), 15, edge, false, _bold)
+	_text(role, Vector2(head.position.x + 46.0, head.end.y - 8.0), 13,
+			Color(accent.r, accent.g, accent.b, 0.9 if live else 0.55))
+
 	if flash > 0.0:
 		# new item just landed — a brief wash so the pickup registers
-		draw_rect(r.grow(-2.0), Color(accent.r, accent.g, accent.b, 0.30 * flash / FLASH_TIME))
-	draw_rect(r, edge, false, 3.0)
+		_panel(r.grow(-3.0), Color(accent.r, accent.g, accent.b, 0.28 * flash / FLASH_TIME),
+				Color(0, 0, 0, 0), 0, 8)
 
-	var band := Rect2(r.position.x + 3.0, r.end.y - 23.0, r.size.x - 6.0, 20.0)
-	draw_rect(band, Color(accent.r, accent.g, accent.b, 0.18 if live else 0.07))
-
-	_text(key, Vector2(r.position.x + 7.0, r.position.y + 18.0), 14, edge)
-
-	var box := Rect2(r.position.x + 10.0, r.position.y + 20.0, r.size.x - 20.0, r.size.y - 48.0)
-	if live:
-		_draw_icon(id, box, accent)
-	else:
-		var c := box.get_center()
-		draw_line(Vector2(c.x - 20.0, c.y), Vector2(c.x + 20.0, c.y), COL_DIM, 5.0)
-
+	var body := Rect2(r.position.x, head.end.y + 2.0, r.size.x, r.end.y - head.end.y - 2.0)
+	var icon_s := body.size.y - 14.0
+	var ibox := Rect2(body.position.x + 12.0, body.position.y + 7.0, icon_s, icon_s)
 	if not live:
-		_text_centered("EMPTY", band, 13, COL_DIM)
-	elif ammo >= 0:
-		_text(name, Vector2(band.position.x + 4.0, band.end.y - 5.0), 13, COL_TEXT)
-		_text_right("%d" % ammo, Vector2(band.end.x - 4.0, band.end.y - 5.0), 15, accent)
+		var c := ibox.get_center()
+		draw_line(Vector2(c.x - 16.0, c.y), Vector2(c.x + 16.0, c.y), COL_DIM, 5.0)
+		_text("EMPTY", Vector2(ibox.end.x + 14.0, body.get_center().y + 6.0), 17, COL_DIM)
+		return
+	_draw_icon(id, ibox, accent)
+
+	# right column: the ammo count, big — or READY for single-use items
+	var right_w := 74.0
+	if ammo >= 0:
+		_text_right("AMMO", Vector2(r.end.x - 14.0, body.position.y + 16.0), 11,
+				Color(accent.r, accent.g, accent.b, 0.75))
+		_text_right(str(ammo), Vector2(r.end.x - 14.0, body.end.y - 12.0), 44,
+				accent, true, _bold)
 	else:
-		_text_centered(name, band, 13, COL_TEXT)
+		right_w = 66.0
+		_text_right("READY", Vector2(r.end.x - 12.0, body.get_center().y + 6.0), 16,
+				accent, false, _bold)
+
+	# the item's name, fitted between icon and ammo
+	var tx := ibox.end.x + 14.0
+	var max_w := r.end.x - right_w - tx
+	var npx := _fit_px(label, max_w, 21, 13)
+	_text(label, Vector2(tx, body.get_center().y + npx * 0.36), npx, COL_TEXT,
+			true, _bold)
 
 
 # --------------------------------------------------------------------- icons
@@ -500,23 +609,29 @@ func _lens(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 
 # ---------------------------------------------------------------------- text
 
-func _text(s: String, baseline: Vector2, px: int, col: Color, outline := false) -> void:
+func _text(s: String, baseline: Vector2, px: int, col: Color, outline := false,
+		f: Font = null) -> void:
+	var use: Font = f if f != null else _font
 	if outline:
 		for d in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
-			draw_string(_font, baseline + d, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+			draw_string(use, baseline + d, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
 				Color(0, 0, 0, 0.85))
 	else:
-		draw_string(_font, baseline + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+		draw_string(use, baseline + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
 			Color(0, 0, 0, 0.6))
-	draw_string(_font, baseline, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+	draw_string(use, baseline, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
-func _text_right(s: String, baseline: Vector2, px: int, col: Color) -> void:
-	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_text(s, baseline - Vector2(w, 0.0), px, col)
+func _text_right(s: String, baseline: Vector2, px: int, col: Color, outline := false,
+		f: Font = null) -> void:
+	var use: Font = f if f != null else _font
+	var w := use.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	_text(s, baseline - Vector2(w, 0.0), px, col, outline, f)
 
 
-func _text_centered(s: String, r: Rect2, px: int, col: Color, outline := false) -> void:
-	var y := r.position.y + (r.size.y + _font.get_ascent(px) - _font.get_descent(px)) * 0.5
-	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	_text(s, Vector2(r.get_center().x - w * 0.5, y), px, col, outline)
+func _text_centered(s: String, r: Rect2, px: int, col: Color, outline := false,
+		f: Font = null) -> void:
+	var use: Font = f if f != null else _font
+	var y := r.position.y + (r.size.y + use.get_ascent(px) - use.get_descent(px)) * 0.5
+	var w := use.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	_text(s, Vector2(r.get_center().x - w * 0.5, y), px, col, outline, f)

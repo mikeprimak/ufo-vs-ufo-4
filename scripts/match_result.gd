@@ -160,7 +160,7 @@ func _on_match_ended(winner: String, reason: String) -> void:
 ## reprinted below. Siblings only, and only by name, so an absent one is fine.
 func _hide_combat_hud() -> void:
 	var ui := get_parent()
-	for n in ["AimHUD", "CombatHUD", "TargetHUD", "ScoreLabel", "SniperScope"]:
+	for n in ["AimHUD", "CombatHUD", "TargetHUD", "Leaderboard", "SniperScope"]:
 		var c := ui.get_node_or_null(NodePath(n)) as CanvasItem
 		if c != null:
 			c.visible = false

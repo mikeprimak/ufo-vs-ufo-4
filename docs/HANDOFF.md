@@ -8,7 +8,34 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, twenty-eighth sitting) — **ROUND 7 COMMITTED · KANSAS SMOOTHNESS TRIAGE · AUDIT ITEMS 5 + 7(first) · ITEM 9 DECLINED**
+## ⚑ CURRENT (2026-08-01, twenty-ninth sitting) — **THE HUD BUILDOUT** — ⏳ UNPLAYED
+
+**One user spec: the in-match HUD to a professional standard — "slick, stylish, shippable… clarity, ease of readability, visual accessibility are the key parameters; imagine you are designing for an old person whose hard of seeing."** Everything is still immediate-mode 2D: no textures, no new nodes, no per-frame allocations (one shared StyleBoxFlat + one FontVariation embolden). Zero cost to the 3D budget.
+
+### What changed
+- **THE TOP STRIP FILLS THE UPPER SCREEN** (`combat_hud.gd` reworked): DEFENSIVE panel left / health bar centre (under the clock) / OFFENSIVE panel right, spanning edge to edge. **One key colour per meter, matching the pickups' own §4.3 markers**: RED offensive = the jeep's RunningLight, AMBER defensive = the van's Beacon, GREEN-CYAN health. Each panel has a permanent role band (LB DEFENSIVE / RB OFFENSIVE), the drawn icon, the **full item name** (auto-fitted — MOTHERSHIP STRIKE steps down, everything else reads at 21px), and a **44px ammo count** under an AMMO label; single-use defensives read READY; empty slots show a dim dash + EMPTY with the role band still lit. Drones-out readout preserved.
+- **LIVE LEADERBOARD, LEFT EDGE** (`scoreboard.gd` rewritten from a Label into drawn rows; node renamed `ScoreLabel` → `Leaderboard` in player_ufo.tscn + match_result's hide list): sorted most-kills-first with stable ties, one row per combatant with a mini-saucer marker in its identity colour. The LEADER's row is taller, wider, framed in its own colour and wears a crown — "a blue marker at the top because blue has 3 kills" is exactly what draws. Needs ≥2 combatants (test scenes with a lone saucer show nothing). New accessor `GameState.name_of()`.
+- **THE KILL COUNTER IS A BIG BOTTOM-LEFT BLOCK** (was top-right 62px; now a 172×158 panel with a 96px bold number). It climbs a **heat-ramp colour ladder** — silver → white → gold → orange → red, one rung per kill, top rung throbs — and on every score it **PUNCHES oversized, flashes white, and throws an expanding ring + eight spokes** as it settles (0.6s).
+- **THE KILL CALLOUT IS POLISHED** (`target_hud.gd`): 34px bold (was 26 plain), punch-in oversized settling fast, white-hot cooling to the kill red, side rules sliding out from the word's ends, 4-direction outline (the round-7 shadow-under-core rule applied to type). CONTRIBUTION KILL gets the same treatment at 24px. **ASSIST keeps the old plain look on purpose** — it must never read as the reward.
+- **NOT built, awaiting Mike's call — the pickup-marker gap**: military red ✓ and civilian amber ✓ already match their meters, but the human/shotgunner Ember is warm amber (rhymes with the defensive key) and livestock have no accent. Completing the triad = green-cyan embers on health pickups; it edits the approved night look, so it's flagged, not taken.
+
+### Verified
+- `arena_test` + `kansas_test` headless exit 0, `shell_probe` **13/13 PASS** (covers the renamed node through the menu flow).
+- **Looked at, not assumed**: new kept tool `tests/_shot_hud.tscn` (windowed — headless never calls `_draw`) rendered four forced states over the live Sector 51 match: empty slots / GRAVITY WELL + MOTHERSHIP STRIKE loaded with the bar chewed to 90/150 / the kill-pop frame (ring + spokes + KILL callout + sorted board with a crowned yellow leader on 3) / settled. All four read clean at 1280×720.
+- Known pre-existing exit-time leak warnings only (ObjectDB / GL texture — the noted cleanup family, not runtime).
+
+### How to playtest
+- **Read the top strip at speed**: is "what's my health, what do my bumpers do, how many shots left" a glance mid-fight? The full names + role bands are the accessibility ask — say if anything is still too small.
+- **Fight near the leaderboard**: does the crowned leader row make "who to gang up on" instant? Watch it re-sort as kills land.
+- **Score kills**: the bottom-left number should pop, burst, and change colour every kill; the KILL word at the crosshair should punch in and fade. Get a contribution kill and check the longer word still fits.
+- **Colour matching**: red meter ↔ jeep light, amber meter ↔ van beacon. The health-green pickup marker is the open question (above).
+
+### Suggested commit message
+`HUD buildout: full-width top strip (keyed panels + big health bar), left-edge sorted leaderboard with crowned leader, bottom-left kill counter with colour ladder + score pop, polished KILL callout; ScoreLabel → Leaderboard; _shot_hud render tool`
+
+---
+
+## PREVIOUS (2026-08-01, twenty-eighth sitting) — **ROUND 7 COMMITTED · KANSAS SMOOTHNESS TRIAGE · AUDIT ITEMS 5 + 7(first) · ITEM 9 DECLINED**
 
 Session opened on "pick up where we left off". Four things, none of them a new system:
 - **Round 7 committed as `0c850ef`** — it was fully verified in the tree but never committed before the last session closed. Still ⏳ UNPLAYED; its checklist is in the PREVIOUS banner below.
