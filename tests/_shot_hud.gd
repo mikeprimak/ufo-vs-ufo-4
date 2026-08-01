@@ -20,9 +20,11 @@ func _ready() -> void:
 		return
 	await _shot(dir, "hud_empty")
 
-	# loaded slots (longest offensive name = the fit test) + a chewed bar
+	# loaded slots + a chewed bar. Machine gun part-spent = the pip-row test
+	# (fifty small bars, some dark); gravity well = a long defensive name.
 	var slots: Node = player.get_node("ItemSlots")
-	slots.grant_offensive("mothership", 1)
+	slots.grant_offensive("machine_gun", Tuning.item_mg_rounds)
+	slots.offensive_ammo = 97
 	slots.grant_defensive("gravity_well")
 	var health: Node = player.get_node("Health")
 	health.take_hit(60.0)
@@ -30,16 +32,21 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _shot(dir, "hud_loaded")
 
-	# a spread of kills so the board sorts: one rival leads, a tie below, then
-	# the player scores — pop + callout caught mid-flight
+	# swap to the longest offensive name (the fit test + READY + one big pip)
+	slots.offensive_id = ""
+	slots.grant_offensive("mothership", 1)
+
+	# a spread of kills so the board sorts — victims attached so the kill FEED
+	# has lines to print: one rival leads, a tie below, then the player scores
+	# — pop + callout caught mid-flight
 	var rivals: Array = []
 	for c in GameState.combatants():
 		if c != player:
 			rivals.append(c)
 	if rivals.size() >= 2:
 		for i in 3:
-			GameState.record_kill(rivals[0])
-		GameState.record_kill(rivals[1])
+			GameState.record_kill(rivals[0], player if i == 0 else rivals[1], true)
+		GameState.record_kill(rivals[1], rivals[0], true)
 	GameState.record_kill(player, rivals[0] if rivals.size() > 0 else null, true)
 	for i in 8:
 		await get_tree().process_frame

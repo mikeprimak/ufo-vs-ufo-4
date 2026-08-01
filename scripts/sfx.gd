@@ -49,7 +49,7 @@ const LEVELS := {
 	"gun": 0.3, "sniper": 0.8, "torpedo": 0.55, "mine_drop": 0.5, "deflect": 0.5,
 	"scatter": 0.8,
 	"blast": 0.9, "boom": 1.0, "hit": 0.35,
-	"grumble": 0.6, "special": 0.5, "whoosh": 0.25,
+	"grumble": 0.6, "special": 0.5, "whoosh": 0.25, "kill": 0.7,
 }
 const FAMILY := {
 	"beam_loop": "beam", "voomp": "beam", "swipe": "beam",
@@ -57,7 +57,7 @@ const FAMILY := {
 	"mine_drop": "weapon", "deflect": "weapon", "whoosh": "weapon",
 	"scatter": "weapon",
 	"blast": "boom", "boom": "boom", "hit": "boom",
-	"grumble": "voice", "special": "voice",
+	"grumble": "voice", "special": "voice", "kill": "voice",
 }
 
 var _bank := {}                         # name -> AudioStreamWAV
@@ -84,6 +84,7 @@ func _ready() -> void:
 		add_child(p)
 		_flat.append(p)
 	GameState.damage_dealt.connect(_on_damage)
+	GameState.kill_scored.connect(_on_kill)
 
 
 ## Positional one-shot. Round-robin steal: with 12 voices the victim of a steal
@@ -165,6 +166,16 @@ func _on_damage(_attacker: Node, victim: Node, damage: float, _lethal: bool) -> 
 		play_flat("grumble", randf_range(0.9, 1.05))
 
 
+## THE KILL STING (2026-08-01 user: "add in a sound effect sting to signal a
+## kill"): plays flat — your own ship's voice — whenever YOU are credited, any
+## credit kind, because it hangs off the same kill_scored the board does: the
+## ear and the score can never disagree. Rival kills stay silent; their reward
+## is not your mix. ⏳ Recipe unplayed — judge it from the sampler (slot 16).
+func _on_kill(killer: Node, _victim: Node, _finisher: bool) -> void:
+	if killer != null and killer.is_in_group("player"):
+		play_flat("kill")
+
+
 func _now() -> float:
 	return float(Time.get_ticks_msec()) / 1000.0
 
@@ -190,7 +201,7 @@ func _db(sound: String, gain: float) -> float:
 static func synth_names() -> Array:
 	return ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 			"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
-			"special", "whoosh", "scatter"]
+			"special", "whoosh", "scatter", "kill"]
 
 
 static func synth(sound: String) -> PackedFloat32Array:
@@ -209,6 +220,7 @@ static func synth(sound: String) -> PackedFloat32Array:
 		"hit": return _hit()
 		"grumble": return _grumble()
 		"special": return _special()
+		"kill": return _kill_sting()
 		_: return _whoosh()
 
 
@@ -631,6 +643,44 @@ static func _grumble() -> PackedFloat32Array:
 		out[i] = (sin(ph) + 0.25 * sin(2.0 * ph) + 0.08 * sin(3.0 * ph)
 				+ 0.3 * sin(ps)) * clampf(a, 0.0, 1.0)
 	return _norm(_sat(out, 1.4))
+
+
+## THE KILL STING — a clean upward confirm, and deliberately the ONLY clean
+## upward interval in the mix (the swipe rises but gritty and long; nothing
+## else resolves UP). Sub thump for the chest, then two detuned-pair notes a
+## fourth apart — short "ta", longer "DA" with an octave sparkle on top —
+## lightly driven, house decimation. ~0.5s: a stamp, not a jingle.
+static func _kill_sting() -> PackedFloat32Array:
+	var n := int(0.5 * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 79
+	var p1 := 0.0; var p2 := 0.0; var po := 0.0; var ps := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var v := 0.0
+		if i < int(0.003 * MIX_RATE):                    # the click on the front
+			v += rng.randf_range(-1.0, 1.0) * 0.9
+		if u < 0.22:                                     # the chest thump
+			ps = fmod(ps + TAU * 105.0 * pow(55.0 / 105.0, u / 0.22) / MIX_RATE, TAU)
+			v += sin(ps) * pow(1.0 - u / 0.22, 1.6) * 0.9
+		# note 1 "ta" (D5), note 2 "DA" (G5, the fourth up) — detuned pairs
+		var f := 587.0 if u < 0.26 else 784.0
+		p1 = fmod(p1 + TAU * f * 1.004 / MIX_RATE, TAU)
+		p2 = fmod(p2 + TAU * f * 0.996 / MIX_RATE, TAU)
+		var env: float
+		if u < 0.26:
+			env = sin(PI * clampf(u / 0.26, 0.0, 1.0)) * 0.75
+		else:
+			var ur := (u - 0.26) / 0.74
+			env = minf(ur / 0.06, 1.0) * pow(1.0 - ur, 1.3)
+		v += (sin(p1) + sin(p2)) * 0.5 * env
+		if u >= 0.26:                                    # the octave sparkle on "DA"
+			po = fmod(po + TAU * 1568.0 / MIX_RATE, TAU)
+			v += sin(po) * 0.22 * env
+		out[i] = v
+	return _norm(_decim(_sat(out, 1.7), 2))
 
 
 ## Special-state activation (shield / cloak / boost — the states the glass

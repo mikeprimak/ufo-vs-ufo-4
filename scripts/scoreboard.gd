@@ -1,12 +1,14 @@
 extends Control
-## THE LIVE LEADERBOARD (2026-07-31 HUD buildout — supersedes the corner text
-## ledger). Left edge of the screen: every combatant as a row, sorted MOST
-## KILLS FIRST, each row wearing its saucer's IDENTITY colour as a marker —
-## so "who is winning, who do we gang up on" is a glance at colour + position,
-## no reading required. The leader's row is taller, wider, and framed in its
-## own colour, with a crown over its marker.
+## THE LIVE LEADERBOARD (2026-07-31 HUD buildout; 2026-08-01 round 2 — user:
+## "bigger, and the whole bar should be the color of the ufo it represents, and
+## it should be half off screen... little tabs that poke onto the screen from
+## off screen"). Left edge: every combatant is a TAB in its saucer's identity
+## colour, half of it hanging off screen, sorted MOST KILLS FIRST — so "who is
+## winning, who do we gang up on" is a glance at colour + position, no reading
+## required. The leader's tab is taller AND pokes further onto the screen (the
+## podium step), crowned in white.
 ##
-## Ties keep registration order (stable), so rows don't reshuffle between two
+## Ties keep registration order (stable), so tabs don't reshuffle between two
 ## saucers on the same score. Repaints only when GameState reports a change —
 ## rows are read live from GameState in _draw, nothing cached to go stale.
 ## Same immediate-mode discipline as the rest of the HUD: no child nodes, no
@@ -14,15 +16,15 @@ extends Control
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 
-const LEFT := 18.0          # inset from the screen's left edge
-const ROW_W := 198.0
-const ROW_H := 36.0
-const ROW_GAP := 6.0
-const LEAD_H := 46.0        # the leader's row is taller...
-const LEAD_EXTRA_W := 24.0  # ...and wider — the podium step
-const COL_BG := Color(0.05, 0.05, 0.08, 0.72)
-const COL_TEXT := Color(0.93, 0.95, 1.0)
-const COL_DIM := Color(0.55, 0.56, 0.66, 0.75)
+const ROW_W := 244.0        # full tab width — half of it lives off screen
+const ROW_H := 46.0
+const ROW_GAP := 7.0
+const LEAD_H := 58.0        # the leader's tab is taller...
+const LEAD_POKE := 30.0     # ...and slides this much further onto the screen
+const TOP := 188.0          # first tab's top — pinned just under the top strip
+							# (12 + 164 + pad) so six tabs grow DOWN from there
+							# and still clear the big kill number's corner
+const COL_TEXT := Color(0.97, 0.98, 1.0)
 
 var _sb := StyleBoxFlat.new()
 var _bold: FontVariation
@@ -53,59 +55,60 @@ func _draw() -> void:
 		return a.kills > b.kills if a.kills != b.kills else a.order < b.order)
 	var top: int = rows[0].kills
 
-	# vertically centred block on the left edge — clear of the top strip and the
-	# bottom-left kill counter
-	var total := 0.0
-	for r in rows:
-		total += (LEAD_H if top > 0 and r.kills == top else ROW_H) + ROW_GAP
-	var y := size.y * 0.5 - (total - ROW_GAP) * 0.5
+	var y := TOP
 	for r in rows:
 		var lead: bool = top > 0 and r.kills == top
 		var h := LEAD_H if lead else ROW_H
-		var w := ROW_W + (LEAD_EXTRA_W if lead else 0.0)
-		_row(Rect2(LEFT, y, w, h), r, lead)
+		var x := -ROW_W * 0.5 + (LEAD_POKE if lead else 0.0)
+		_row(Rect2(x, y, ROW_W, h), r, lead)
 		y += h + ROW_GAP
 
 
 func _row(r: Rect2, row: Dictionary, lead: bool) -> void:
 	var id_col: Color = row.color
-	_sb.bg_color = Color(COL_BG.r, COL_BG.g, COL_BG.b, 0.8 if lead else COL_BG.a)
-	_sb.set_corner_radius_all(8)
-	_sb.set_border_width_all(2 if lead else 0)
-	_sb.border_color = id_col
+	# the whole tab IS the identity colour — colour is the identity channel
+	# (CLAUDE.md one-colour rule), so the bar doesn't decorate with it, it IS it
+	_sb.bg_color = Color(id_col.r, id_col.g, id_col.b, 0.95)
+	_sb.set_corner_radius_all(12)
+	_sb.set_border_width_all(3 if lead else 0)
+	_sb.border_color = COL_TEXT
 	_sb.anti_aliasing = true
 	draw_style_box(_sb, r)
-	# the identity marker: a little saucer glyph in the combatant's colour —
-	# the same silhouette the HUD icons use, so colour AND shape both say "ship"
-	var mc := Vector2(r.position.x + 24.0, r.get_center().y + 1.0)
-	var mw := 15.0 if lead else 12.0
+	# content lives in the on-screen half, anchored to the tab's right end
+	var kpx := 40 if lead else 30
+	var ktext := str(row.kills)
+	var kw := _bold.get_string_size(ktext, HORIZONTAL_ALIGNMENT_LEFT, -1, kpx).x
+	_text(ktext, Vector2(r.end.x - 16.0 - kw, r.get_center().y + kpx * 0.36),
+			kpx, COL_TEXT, true)
+	# the ship glyph in a dark cut of the tab's own colour — shape says "ship",
+	# the tab already says WHOSE
+	var mc := Vector2(r.end.x - 42.0 - kw - (18.0 if lead else 14.0),
+			r.get_center().y + (4.0 if lead else 3.0))
+	var mw := 18.0 if lead else 14.0
+	var glyph := Color(0.0, 0.0, 0.0, 0.55)
 	var pts := PackedVector2Array()
 	for i in 14:
 		var a := TAU * i / 14.0
 		pts.append(mc + Vector2(cos(a) * mw, sin(a) * mw * 0.36))
-	draw_polygon(pts, PackedColorArray([id_col]))
-	draw_arc(mc + Vector2(0.0, -mw * 0.12), mw * 0.42, PI, TAU, 10, id_col, mw * 0.22, true)
+	draw_polygon(pts, PackedColorArray([glyph]))
+	draw_arc(mc + Vector2(0.0, -mw * 0.12), mw * 0.42, PI, TAU, 10, glyph, mw * 0.22, true)
 	if lead:
-		# the crown: three spikes over the marker — the "gang up on this one" flag
-		var cy := mc.y - mw * 0.75
+		# the crown: three spikes over the glyph, in the same dark cut — white
+		# vanished on the bright identity tabs. "Gang up on this one."
+		var cy := mc.y - mw * 0.62
 		for k in 3:
 			var cx := mc.x + (k - 1) * mw * 0.5
 			draw_polygon(PackedVector2Array([
 				Vector2(cx - mw * 0.22, cy), Vector2(cx, cy - mw * 0.55),
-				Vector2(cx + mw * 0.22, cy)]), PackedColorArray([COL_TEXT]))
-	var npx := 19 if lead else 16
-	var kpx := 27 if lead else 21
-	var name_col := COL_TEXT if row.name == "YOU" else Color(0.82, 0.84, 0.92)
-	_text(String(row.name), Vector2(r.position.x + 46.0, r.get_center().y + npx * 0.36),
-			npx, name_col, lead)
-	var ktext := str(row.kills)
-	var kw := _bold.get_string_size(ktext, HORIZONTAL_ALIGNMENT_LEFT, -1, kpx).x
-	_text(ktext, Vector2(r.end.x - 12.0 - kw, r.get_center().y + kpx * 0.36),
-			kpx, COL_TEXT, true)
+				Vector2(cx + mw * 0.22, cy)]), PackedColorArray([glyph]))
+	# small name in the tab's top-left corner, clear of the crown — mostly for
+	# YOU; the colour carries the rest of the identity
+	_text(String(row.name), Vector2(8.0, r.position.y + 13.0), 11,
+			Color(0.0, 0.0, 0.0, 0.65))
 
 
 func _text(s: String, baseline: Vector2, px: int, col: Color, bold := false) -> void:
 	var f: Font = _bold if bold else _font
-	draw_string(f, baseline + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+	draw_string(f, baseline + Vector2(1.5, 1.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
 			Color(0, 0, 0, 0.7))
 	draw_string(f, baseline, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)

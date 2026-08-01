@@ -129,8 +129,9 @@ func _draw_hitmarker() -> void:
 		for n in DIAGONALS:
 			draw_line(c + n * spread, c + n * (spread + 8.0), col, 2.5, true)
 	if _kill_t > 0.0:
-		# the long form gets a smaller face so it still fits across the crosshair
-		var px := 34 if _kill_text == "KILL" else 24
+		# MUCH larger since 2026-08-01 (user verdict) — the long form still gets
+		# a smaller face so it fits across the screen
+		var px := 56 if _kill_text == "KILL" else 36
 		_draw_callout(c, _kill_text, _kill_t, px, Color(1.0, 0.35, 0.3))
 	elif _assist_t > 0.0:
 		# quieter than KILL in every dimension — smaller, cooler, dimmer. It is
@@ -156,7 +157,11 @@ func _draw_callout(c: Vector2, text: String, life: float, base_px: int, tint: Co
 	var col := tint.lerp(Color(1, 1, 1), punch * 0.8)
 	col.a = minf(1.0, k * 1.6)                       # hold, then fade out
 	var w := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var at := c + Vector2(-w * 0.5, -62.0)
+	# BELOW the crosshair since 2026-08-01: the big face collided with the
+	# full-height health bar above the reticle's resting height, and the space
+	# under the reticle is where the wreck you just made is — the word lands on
+	# the deed. (The corpse's health tag is erased on kill, so nothing is there.)
+	var at := c + Vector2(-w * 0.5, 96.0)
 	# four-direction outline + drop under a bright core — the round-7 reticle
 	# rule (shadow under core) applied to type
 	for d in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(2, 2)]:

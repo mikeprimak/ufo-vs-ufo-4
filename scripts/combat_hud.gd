@@ -34,29 +34,41 @@ extends Control
 ## YOUR KILL COUNT is a big bottom-left block (user: "a big portion of the
 ## bottom left") that PUNCHES and climbs a colour ladder every time you score
 ## — the celebratory half of kill feedback; the KILL callout at the crosshair
-## (target_hud.gd) is the confirming half. The clock stays centre-top.
-const TIMER_TOP := 8.0
+## (target_hud.gd) is the confirming half.
+##
+## 2026-08-01 ROUND 2 (playtest verdicts): the item icons are DOUBLED and ride
+## each panel's INNER edge (off panel sits screen-right, so its icon is left —
+## both icons face the centre). Ammo went VISUAL: every count also draws a pip
+## row — the machine gun's 150 rounds are fifty small bars at three rounds each,
+## a missile grant is three large bars, single-use items one full bar. The
+## health bar matches the panels' full height and wears a traditional green
+## (the cyan-green read as a style choice, not "health"), with the clock moved
+## BELOW it. The kill count lost its container box: a doubled, italic number
+## straight on the glass, "KILLS" tucked under its right end.
 const TIMER_PX := 54
 const TIMER_PANEL := Vector2(178.0, 58.0)
 const LOW_TIME := 30.0      # clock turns red and pulses under this
 
 const MARGIN := 18.0        # strip inset from the screen edges
-const STRIP_TOP := 12.0     # item panels' top edge
-const PANEL_H := 104.0      # item panel height
+const STRIP_TOP := 12.0     # the whole strip's top edge
+const PANEL_H := 164.0      # item panels AND health bar — tall enough for the 2× icon
 const PANEL_FRAC := 0.26    # item panel width, as a fraction of screen width
-const HEADER_H := 26.0      # the role band across a panel's top
+const HEADER_H := 24.0      # the role band across a panel's top
 const GAP := 18.0           # panel ↔ health bar breathing room
-const BAR_TOP := 72.0       # health bar top edge — sits just under the clock
-const BAR_H := 44.0
 const HP_PER_TICK := 50.0   # bar segment ticks — a 210 hp Mothership reads longer
 const FLASH_TIME := 0.5     # new-item highlight on a slot
 const GHOST_HOLD := 0.35    # damage trail: pause, then drain
 const GHOST_DRAIN := 70.0
 
-# ---- the big bottom-left kill block
-const KILLS_PX := 96                     # the number's base face
-const KILL_PANEL := Vector2(172.0, 158.0)
-const KILL_MARGIN := Vector2(18.0, 16.0) # inset from the bottom-left corner
+# ---- ammo pips (2026-08-01: "large and visual" — the count drawn as bars)
+const PIP_H := 22.0         # pip row height
+const PIP_GROUP := 3        # rounds per pip once a magazine is deeper than...
+const PIP_GROUP_MIN := 12   # ...this — only the machine gun qualifies today
+
+# ---- the big bottom-left kill count (boxless since 2026-08-01)
+const KILLS_PX := 192                    # the number's base face — doubled
+const KILL_X := 26.0                     # left inset
+const KILL_SLANT := 0.22                 # the italic shear
 const KILL_POP_S := 0.6                  # the score-up celebration length
 ## The colour ladder the count climbs — one rung per kill, and the top rung
 ## throbs. A heat ramp (silver → white → gold → orange → red), deliberately
@@ -73,7 +85,8 @@ const COL_TRACK := Color(0.17, 0.17, 0.23, 0.92)  # the bar's empty half — the
 												  # visible floor of its own
 const COL_OFF := Color("ff3b3b")   # §4.3 military red — the jeep's running light
 const COL_DEF := Color("ffc857")   # §4.3 civilian amber — the van's beacon
-const COL_HP := Color("4dffc3")    # health green-cyan — the meter's key colour
+const COL_HP := Color("42d152")    # health TRADITIONAL green (2026-08-01 verdict —
+								   # the cyan-green didn't read as "health")
 const COL_HP_MID := Color("ffc857")
 const COL_HP_LO := Color("ff3b3b")
 const COL_GHOST := Color(1.0, 0.3, 0.3, 0.5)
@@ -201,13 +214,13 @@ func _draw() -> void:
 	var pw := size.x * PANEL_FRAC
 	var left := Rect2(MARGIN, STRIP_TOP, pw, PANEL_H)
 	var right := Rect2(size.x - MARGIN - pw, STRIP_TOP, pw, PANEL_H)
-	var bar := Rect2(left.end.x + GAP, BAR_TOP,
-			right.position.x - left.end.x - GAP * 2.0, BAR_H)
-	_draw_timer(size.x * 0.5)
+	var bar := Rect2(left.end.x + GAP, STRIP_TOP,
+			right.position.x - left.end.x - GAP * 2.0, PANEL_H)
 	_draw_kill_block()
 	_draw_slot(left, "LB", COL_DEF, "DEFENSIVE", _def_id,
-			DEF_NAMES.get(_def_id, ""), -1, _def_flash)
+			DEF_NAMES.get(_def_id, ""), -1, 1, _def_flash, true)
 	_draw_bar(bar)
+	_draw_timer(size.x * 0.5, bar.end.y + 10.0)
 	# The slot empties the instant you deploy drones, and until 2026-07-29 that
 	# was the last the HUD ever said about them — so the four seconds of hull
 	# release + muster before the swarm engages read as the press doing nothing.
@@ -217,10 +230,25 @@ func _draw() -> void:
 	# trigger is genuinely empty and the dim edge says so.
 	if _off_id == "" and _drones_out > 0:
 		_draw_slot(right, "RB", COL_OFF.lerp(COL_BG, 0.45), "OFFENSIVE",
-				"drone_swarm", "DRONES OUT", _drones_out, 0.0)
+				"drone_swarm", "DRONES OUT", _drones_out, Tuning.drone_count, 0.0, false)
 	else:
 		_draw_slot(right, "RB", COL_OFF, "OFFENSIVE", _off_id,
-				OFF_NAMES.get(_off_id, ""), _off_ammo, _off_flash)
+				OFF_NAMES.get(_off_id, ""), _off_ammo, _ammo_max(_off_id), _off_flash, false)
+
+
+## Full magazine size per offensive grant — the pip row's denominator. These are
+## the same Tuning numbers the beam hands grant_offensive, read at draw time so
+## a retune never desyncs the bar.
+func _ammo_max(id: String) -> int:
+	match id:
+		"machine_gun": return Tuning.item_mg_rounds
+		"missile": return Tuning.item_missile_rounds
+		"radial": return Tuning.item_radial_charges
+		"drone_swarm": return Tuning.item_drone_charges
+		"sniper": return Tuning.item_sniper_rounds
+		"scatter": return Tuning.item_scatter_rounds
+		"mothership": return Tuning.item_strike_rounds
+	return 1
 
 
 ## Rounded panel painter — one shared StyleBoxFlat, mutated per call (StyleBox
@@ -245,9 +273,10 @@ func _fit_px(s: String, max_w: float, px: int, floor_px: int) -> int:
 
 # ------------------------------------------------- big timer + big kill count
 
-## The round clock, centre-top and unmissable (2026-07-27 user call). Hidden in
-## scenes that never started a match — the sandbox tests have no round.
-func _draw_timer(cx: float) -> void:
+## The round clock — centre, BELOW the health bar since 2026-08-01 ("move the
+## match timer to below it"): the bar owns the strip's full height now. Hidden
+## in scenes that never started a match — the sandbox tests have no round.
+func _draw_timer(cx: float, top: float) -> void:
 	if not (GameState.match_running or GameState.match_over):
 		return
 	var t: float = GameState.match_time_left
@@ -259,16 +288,19 @@ func _draw_timer(cx: float) -> void:
 	elif t < LOW_TIME:
 		# the last thirty seconds throb — the clock IS the pressure
 		col = COL_HP_LO.lerp(Color(1, 1, 1), 0.3 + 0.3 * sin(_t * 10.0))
-	var r := Rect2(cx - TIMER_PANEL.x * 0.5, TIMER_TOP, TIMER_PANEL.x, TIMER_PANEL.y)
+	var r := Rect2(cx - TIMER_PANEL.x * 0.5, top, TIMER_PANEL.x, TIMER_PANEL.y)
 	_panel(r, COL_BG, col.lerp(COL_BG, 0.45), 2, 10)
 	_text_centered(text, r, TIMER_PX, col, true, _bold)
 
 
-## Your kills, HUGE in the bottom-left (2026-07-31 buildout — "the kill counter
-## should be much larger, take up a big portion of the bottom left"). The
-## number wears its LADDER rung's colour; scoring PUNCHES it up oversized,
-## flashes it toward white and throws a ring + spokes as it settles. The top
-## rung burns with a slow throb — nothing louder left to climb to.
+## Your kills, HUGE in the bottom-left. 2026-08-01 verdict: NO container box —
+## the number sits straight on the glass, DOUBLED, ITALIC (a shear about its
+## baseline; the fallback font has no italic face and ships nothing new), with
+## "KILLS" tucked under its right end. The number wears its LADDER rung's
+## colour; scoring PUNCHES it up oversized, flashes it toward white and throws
+## a ring + spokes as it settles. The top rung burns with a slow throb —
+## nothing louder left to climb to. The outline in _text is what keeps a
+## boxless number legible over any arena.
 func _draw_kill_block() -> void:
 	if _player == null:
 		return
@@ -281,27 +313,27 @@ func _draw_kill_block() -> void:
 		var u := 1.0 - _kill_pop / KILL_POP_S       # 0 → 1 across the pop
 		pop = pow(1.0 - u, 2.0)                     # hits big, lands soft
 		col = col.lerp(Color(1, 1, 1), pop * 0.7)
-	var r := Rect2(KILL_MARGIN.x, size.y - KILL_MARGIN.y - KILL_PANEL.y,
-			KILL_PANEL.x, KILL_PANEL.y)
-	_panel(r, Color(COL_BG.r, COL_BG.g, COL_BG.b, 0.6), col.lerp(COL_BG, 0.45), 2, 12)
-	_text("KILLS", Vector2(r.position.x + 14.0, r.position.y + 26.0), 18, COL_DIM,
-			false, _bold)
 	var text := str(maxi(_kills, 0))
 	var px := int(KILLS_PX * (1.0 + 0.35 * pop))
 	var w := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var baseline := Vector2(r.get_center().x - w * 0.5, r.end.y - 18.0)
-	_text(text, baseline, px, col, true, _bold)
+	var nb := Vector2(KILL_X, size.y - 46.0)        # the number's baseline
+	draw_set_transform_matrix(Transform2D(
+			Vector2(1.0, 0.0), Vector2(-KILL_SLANT, 1.0), nb))
+	_text(text, Vector2.ZERO, px, col, true, _bold)
+	draw_set_transform_matrix(Transform2D())
+	_text_right("KILLS", Vector2(nb.x + w + 14.0, size.y - 16.0), 24,
+			Color(col.r, col.g, col.b, 0.9), true, _bold)
 	if _kill_pop > 0.0:
 		# the celebration burst: an expanding ring and eight spokes, fading out
 		var u := 1.0 - _kill_pop / KILL_POP_S
-		var c := Vector2(r.get_center().x, baseline.y - px * 0.36)
-		var radius := 34.0 + 96.0 * u
+		var c := Vector2(nb.x + w * 0.5, nb.y - px * 0.34)
+		var radius := 60.0 + 170.0 * u
 		var a := (1.0 - u) * 0.9
-		draw_arc(c, radius, 0.0, TAU, 40, Color(col.r, col.g, col.b, a), 3.0, true)
+		draw_arc(c, radius, 0.0, TAU, 48, Color(col.r, col.g, col.b, a), 4.0, true)
 		for i in 8:
 			var d := Vector2.RIGHT.rotated(TAU * i / 8.0 + 0.4)
-			draw_line(c + d * (radius * 0.72), c + d * (radius * 0.72 + 14.0 + 22.0 * u),
-					Color(col.r, col.g, col.b, a * 0.8), 2.5, true)
+			draw_line(c + d * (radius * 0.72), c + d * (radius * 0.72 + 24.0 + 40.0 * u),
+					Color(col.r, col.g, col.b, a * 0.8), 3.5, true)
 
 
 ## ⚑ THE RED SCREEN-EDGE WASH IS DELETED (2026-07-31 user ruling: "the red around
@@ -344,21 +376,27 @@ func _draw_bar(r: Rect2) -> void:
 				draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y),
 					Color(0, 0, 0, 0.45), 2.0)
 
-	# meter label at the left, big number in the middle — both outlined, they
+	# meter label top-left, big number in the middle — both outlined, they
 	# sit on the fill edge and must survive crossing it
-	_text("HEALTH", Vector2(inner.position.x + 10.0, r.get_center().y + 5.0), 13,
-			Color(COL_HP.r, COL_HP.g, COL_HP.b, 0.95), true)
+	_text("HEALTH", Vector2(inner.position.x + 12.0, inner.position.y + 24.0), 17,
+			COL_TEXT, true, _bold)
 	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(_hp_max)]
-	_text_centered(label, r, 24, COL_TEXT, true, _bold)
+	_text_centered(label, r, 42, COL_TEXT, true, _bold)
 
 
 # ---------------------------------------------------------------- item panel
 
 ## One panel: a permanent ROLE band across the top (bumper key + DEFENSIVE /
-## OFFENSIVE in the key colour), then the drawn icon, the item's FULL name, and
-## the ammo count big on the right. `ammo` < 0 = single-use item, shows READY.
+## OFFENSIVE in the key colour), then the drawn icon — DOUBLED and riding the
+## panel's INNER edge since 2026-08-01 ("4 times larger... located on the
+## inside of their respective bars"): `mirror` true puts it on the RIGHT (the
+## defensive panel sits screen-left, so its inner edge is its right). The other
+## column stacks the item's FULL name, the big count, and the PIP ROW — ammo as
+## bars, one pip per round (per PIP_GROUP rounds for deep magazines: the
+## machine gun's 150 is fifty small bars). `ammo` < 0 = single-use, shows
+## READY over one full-width pip.
 func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
-		label: String, ammo: int, flash: float) -> void:
+		label: String, ammo: int, ammo_max: int, flash: float, mirror: bool) -> void:
 	var live := id != ""
 	var edge := accent if live else accent.lerp(COL_DIM, 0.65)
 	_panel(r, COL_BG, edge, 2, 10)
@@ -366,8 +404,8 @@ func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
 	# the role band — you never have to remember which side is which
 	var head := Rect2(r.position.x + 3.0, r.position.y + 3.0, r.size.x - 6.0, HEADER_H)
 	draw_rect(head, Color(accent.r, accent.g, accent.b, 0.20 if live else 0.08))
-	_text(key, Vector2(head.position.x + 10.0, head.end.y - 8.0), 15, edge, false, _bold)
-	_text(role, Vector2(head.position.x + 46.0, head.end.y - 8.0), 13,
+	_text(key, Vector2(head.position.x + 10.0, head.end.y - 7.0), 14, edge, false, _bold)
+	_text(role, Vector2(head.position.x + 44.0, head.end.y - 7.0), 13,
 			Color(accent.r, accent.g, accent.b, 0.9 if live else 0.55))
 
 	if flash > 0.0:
@@ -376,33 +414,61 @@ func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
 				Color(0, 0, 0, 0), 0, 8)
 
 	var body := Rect2(r.position.x, head.end.y + 2.0, r.size.x, r.end.y - head.end.y - 2.0)
-	var icon_s := body.size.y - 14.0
-	var ibox := Rect2(body.position.x + 12.0, body.position.y + 7.0, icon_s, icon_s)
+	var icon_s := body.size.y - 12.0     # the 2× face — full body height
+	var ibox: Rect2
+	if mirror:
+		ibox = Rect2(body.end.x - 10.0 - icon_s, body.position.y + 6.0, icon_s, icon_s)
+	else:
+		ibox = Rect2(body.position.x + 10.0, body.position.y + 6.0, icon_s, icon_s)
+	# the text column takes whatever the icon left over
+	var tx0 := (body.position.x + 16.0) if mirror else (ibox.end.x + 16.0)
+	var tx1 := (ibox.position.x - 16.0) if mirror else (body.end.x - 14.0)
 	if not live:
 		var c := ibox.get_center()
-		draw_line(Vector2(c.x - 16.0, c.y), Vector2(c.x + 16.0, c.y), COL_DIM, 5.0)
-		_text("EMPTY", Vector2(ibox.end.x + 14.0, body.get_center().y + 6.0), 17, COL_DIM)
+		draw_line(Vector2(c.x - 22.0, c.y), Vector2(c.x + 22.0, c.y), COL_DIM, 6.0)
+		var epx := 20
+		var ew := _bold.get_string_size("EMPTY", HORIZONTAL_ALIGNMENT_LEFT, -1, epx).x
+		_text("EMPTY", Vector2((tx0 + tx1 - ew) * 0.5, body.get_center().y + 7.0),
+				epx, COL_DIM, false, _bold)
 		return
 	_draw_icon(id, ibox, accent)
 
-	# right column: the ammo count, big — or READY for single-use items
-	var right_w := 74.0
+	# name at the top of the column, fitted
+	var npx := _fit_px(label, tx1 - tx0, 24, 14)
+	_text(label, Vector2(tx0, body.position.y + 30.0), npx, COL_TEXT, true, _bold)
+
+	# pip row along the column's bottom — the count you can read at speed
+	var pr := Rect2(tx0, body.end.y - 10.0 - PIP_H, tx1 - tx0, PIP_H)
+	var per := PIP_GROUP if ammo_max > PIP_GROUP_MIN else 1
+	var total := int(ceil(float(maxi(ammo_max, 1)) / per))
+	var filled := total if ammo < 0 else int(ceil(float(maxi(ammo, 0)) / per))
+	_draw_pips(pr, filled, total, accent)
+
+	# the big count between name and pips — or READY for single-use items
 	if ammo >= 0:
-		_text_right("AMMO", Vector2(r.end.x - 14.0, body.position.y + 16.0), 11,
+		_text(str("AMMO"), Vector2(tx0, pr.position.y - 16.0), 12,
 				Color(accent.r, accent.g, accent.b, 0.75))
-		_text_right(str(ammo), Vector2(r.end.x - 14.0, body.end.y - 12.0), 44,
+		_text_right(str(ammo), Vector2(tx1, pr.position.y - 12.0), 54,
 				accent, true, _bold)
 	else:
-		right_w = 66.0
-		_text_right("READY", Vector2(r.end.x - 12.0, body.get_center().y + 6.0), 16,
-				accent, false, _bold)
+		_text_right("READY", Vector2(tx1, pr.position.y - 12.0), 30,
+				accent, true, _bold)
 
-	# the item's name, fitted between icon and ammo
-	var tx := ibox.end.x + 14.0
-	var max_w := r.end.x - right_w - tx
-	var npx := _fit_px(label, max_w, 21, 13)
-	_text(label, Vector2(tx, body.get_center().y + npx * 0.36), npx, COL_TEXT,
-			true, _bold)
+
+## The ammo bars: `total` slots across the row, `filled` of them lit in the
+## panel's key colour, the rest a faint trace of it. The row width is fixed, so
+## three missiles come out as three LARGE bars and the machine gun's fifty
+## groups as small ones — magazine depth reads as bar grain.
+func _draw_pips(r: Rect2, filled: int, total: int, accent: Color) -> void:
+	if total <= 0:
+		return
+	var gap := 1.0 if total > 20 else 4.0
+	var w := (r.size.x - gap * (total - 1)) / total
+	var x := r.position.x
+	for i in total:
+		var col := accent if i < filled else Color(accent.r, accent.g, accent.b, 0.16)
+		draw_rect(Rect2(x, r.position.y, w, r.size.y), col)
+		x += w + gap
 
 
 # --------------------------------------------------------------------- icons

@@ -8,7 +8,35 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, twenty-ninth sitting) — **THE HUD BUILDOUT** — ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-01, thirtieth sitting) — **HUD ROUND 2 + KILL FEED + KILL STING** — ⏳ UNPLAYED
+
+**Mike's verdicts on the buildout came back as nine notes; all nine are in.** Full reasoning in DECISIONS (top entry). The short list:
+- **Icons ×4, on each panel's INNER edge** (off = left of its panel, def = right — both face screen centre). Panels grew 104 → 164px tall to fit.
+- **Ammo is VISUAL**: pip rows in the key colour under every count — MG = 50 small bars (3 rounds each), missiles = 3 large bars, single-use = one full bar under READY. Maxes read live from the same Tuning vars the beam grants from.
+- **Health bar full strip height, clock moved BELOW it, traditional green** (`42d152`).
+- **Leaderboard = identity-colour TABS half off screen**, poking in from the left edge; leader taller + pokes 30px further + dark crown. Pinned under the strip (centring collided with the def panel — caught by render).
+- **KILL FEED** (new `scripts/kill_feed.gd` + `KillFeed` node in player_ufo.tscn + match_result hide list): deaths only, top-right — "KILLER DESTROYED VICTIM" in identity colours, 5 lines × 6s, finisher emission only. No damage lines (spam that buries kills), no pickup lines (panel flash already reports those).
+- **KILL STING** (`sfx.gd` `kill`, sampler slot 16): sub thump + D5→G5 detuned confirm with octave sparkle — the mix's only clean upward interval. Plays FLAT when YOU are credited (any credit kind — hangs off `kill_scored`, so ear and board agree); rival kills silent. ⏳ Awaiting by-ear WAV verdict like the rest of 6.4.
+- **KILL / CONTRIBUTION KILL 56/36px** (was 34/24) and moved BELOW the crosshair (the big face collided with the taller bar; below is where the wreck is).
+- **Kill counter boxless, 192px, ITALIC** (baseline shear, no new font), "KILLS" under its right end.
+
+### Verified (this round)
+- `arena_test` headless exit 0 · `shell_probe` **13/13 PASS** (both run AFTER the KillFeed node landed in the scene).
+- **Looked at, not assumed**: `tests/_shot_hud.tscn` re-rendered all four states (now grants a part-spent MACHINE GUN for the 50-pip row, then swaps to MOTHERSHIP STRIKE for the name-fit/READY state; kills carry victims so the feed prints). Caught and fixed by pixels: leaderboard tab overlapping the def panel, white crown invisible on bright tabs, dark-green HEALTH label on green fill, KILL colliding with the taller bar.
+- Kill-sting WAVs re-rendered through the unchanged bench (`tests/_render_sfx.tscn`, ORDER + slot 16).
+
+### How to playtest (this round)
+- **MG pip row**: grab a machine gun, hold the trigger — bars should peel off right-to-left, roughly one per 3 rounds. Missiles: three fat bars.
+- **Tabs**: do they read as tabs poking in? Is YOU findable fast? Leader crown + poke-out on a rival.
+- **Score a kill**: sting (flat, short ta-DA) + big KILL under the crosshair + feed line top-right + italic number pop bottom-left — say if the moment is now rewarding or overcooked.
+- **Sound verdict by number**: `sfx_sampler.wav` slot 16 (last sound) is the sting, judged like the rest of 6.4.
+
+### Suggested commit message
+`HUD round 2: 2x inner-edge icons + ammo pip rows, full-height green health bar with clock below, off-screen identity tabs leaderboard, boxless italic 192px kill counter, KILL 56px below crosshair; kill feed (deaths only); kill sting SFX (sampler slot 16)`
+
+---
+
+## PREVIOUS (2026-08-01, twenty-ninth sitting) — **THE HUD BUILDOUT** — verdicts received, superseded by round 2 above
 
 **One user spec: the in-match HUD to a professional standard — "slick, stylish, shippable… clarity, ease of readability, visual accessibility are the key parameters; imagine you are designing for an old person whose hard of seeing."** Everything is still immediate-mode 2D: no textures, no new nodes, no per-frame allocations (one shared StyleBoxFlat + one FontVariation embolden). Zero cost to the 3D budget.
 
