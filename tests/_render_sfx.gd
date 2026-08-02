@@ -12,6 +12,14 @@ extends Node
 ##                        peak-matched so character (not level) is on trial
 ##   sfx_mix_balance.wav  the same order ONCE at in-game relative levels
 ##                        (sfx.gd LEVELS) — is the BALANCE right?
+##   sfx_variants.wav     the punch-up's seeded takes: each multi-take sound
+##                        plays ALL its variants back to back — do repeats
+##                        read as the same weapon, different shot?
+##   combat_demo.wav      a composed mock battle at in-game levels — gun
+##                        stream with spin-up and wind-down, hits, a torpedo
+##                        into a distant boom, deflects, a sniper crack with
+##                        the arena answering, a wreck sputtering down into
+##                        the bang. THE "one world" listen.
 ##   voomp_run_demo.wav   the round-2 abduction grammar: the sustained beam
 ##                        hum underneath, six completion voomps climbing the
 ##                        pentatonic ladder on top, then the reset
@@ -23,18 +31,21 @@ extends Node
 ##        15 scatter (2026-07-31 round 4 — the scatter beam's own voice) ·
 ##        16 kill (2026-08-01 — the kill sting, plays flat when YOU score) ·
 ##        17 match_start · 18 match_end · 19 ui_move · 20 ui_select
-##        (2026-08-01 — the SHELL's voice: the two match beats plus the menu
-##        cursor/select, which were the last silent actions in §3's minimum list.
-##        17's riser is built to resolve where the intro card's FIGHT lands, so
-##        judge it against the card rather than on its own; 18 falls a fifth
-##        because 16 is deliberately the mix's only clean upward interval.)
+##        (the SHELL's voice — 17's riser resolves where the intro card's GO
+##        lands, so judge it against the card rather than on its own) ·
+##        — punch-up round (2026-08-01), new slots only, 1-20 numbering kept —
+##        21 gun_start (the stream opening) · 22 gun_tail (the stream closing) ·
+##        23 wreck_fall (the dying saucer, hands over to the boom) ·
+##        24 boom_far · 25 blast_far (what play() swaps in past
+##        Tuning.sfx_far_distance — distance eats transients, so these rumble)
 
 const SfxLib := preload("res://scripts/sfx.gd")
-const RATE := 22050
+const RATE := SfxLib.MIX_RATE
 const ORDER := ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 		"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
 		"special", "whoosh", "scatter", "kill",
-		"match_start", "match_end", "ui_move", "ui_select"]
+		"match_start", "match_end", "ui_move", "ui_select",
+		"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far"]
 const REPEAT_GAP := 0.35
 const SOUND_GAP := 0.8
 
@@ -44,7 +55,7 @@ func _ready() -> void:
 	var dir: String = args[0] if args.size() > 0 else "."
 	var bank := {}
 	for n in ORDER:
-		var buf := SfxLib.synth(n)
+		var buf: PackedFloat32Array = SfxLib.synth(n)
 		if n == "whoosh" or n == "beam_loop":   # audition the loops as loops
 			var looped := PackedFloat32Array()
 			while looped.size() < int(2.2 * RATE):
@@ -66,6 +77,20 @@ func _ready() -> void:
 		balance = _gap(balance, SOUND_GAP)
 	_save(dir.path_join("sfx_mix_balance.wav"), balance)
 
+	# ── the variant takes, back to back ──
+	var variants := PackedFloat32Array()
+	for n in ORDER:
+		var count: int = SfxLib.VARIANTS.get(n, 1)
+		if count <= 1:
+			continue
+		for v in count:
+			variants = _append(variants, SfxLib.synth_v(n, v), 1.0)
+			variants = _gap(variants, 0.25)
+		variants = _gap(variants, SOUND_GAP)
+	_save(dir.path_join("sfx_variants.wav"), variants)
+
+	_save(dir.path_join("combat_demo.wav"), _combat_demo())
+
 	var run := PackedFloat32Array()
 	var voomp: PackedFloat32Array = SfxLib.synth("voomp")
 	for i in 6:                                 # the strafing hoover: fast, climbing
@@ -79,7 +104,7 @@ func _ready() -> void:
 	run = _gap(run, 0.4)
 	# the hum runs under the whole hoover, fading out after the last grab —
 	# this file is the round-2 abduction grammar in one listen
-	var hum_raw := SfxLib.synth("beam_loop")
+	var hum_raw: PackedFloat32Array = SfxLib.synth("beam_loop")
 	var hum_len := slow_at - int(0.5 * RATE)
 	var hum := PackedFloat32Array()
 	while hum.size() < hum_len:
@@ -93,6 +118,49 @@ func _ready() -> void:
 	run = _overlay(run, hum, 0)
 	_save(dir.path_join("voomp_run_demo.wav"), run)
 	get_tree().quit()
+
+
+## THE ONE-WORLD LISTEN: a scripted skirmish mixed at LEVELS, exactly how the
+## pool players would stack it. Every event is [t, name, variant, pitch].
+func _combat_demo() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var events := [
+		[0.0, "gun_start", 0, 1.0],
+		[0.85, "gun_tail", 0, 1.0],
+		[1.5, "torpedo", 0, 1.0],
+		[3.15, "boom_far", 0, 1.0],
+		[4.1, "deflect", 0, 1.0],
+		[4.28, "deflect", 1, 1.02],
+		[4.9, "sniper", 0, 1.0],
+		[5.9, "wreck_fall", 0, 1.0],
+		[7.0, "boom", 0, 1.0],
+	]
+	for k in 8:                                 # the stream the tail closes
+		events.append([0.02 + 0.1 * float(k), "gun", k % 4,
+				1.0 + 0.04 * sin(float(k) * 2.1)])
+	for k in 3:                                 # rounds landing (rate-limited feel)
+		events.append([0.28 + 0.22 * float(k), "hit", k % 4, 1.0])
+	for e in events:
+		var buf: PackedFloat32Array = SfxLib.synth_v(e[1], e[2])
+		if absf(float(e[3]) - 1.0) > 0.001:
+			buf = _repitch(buf, float(e[3]))
+		var g: float = SfxLib.LEVELS[e[1]]
+		for i in buf.size():
+			buf[i] *= g
+		out = _overlay(out, buf, int(float(e[0]) * RATE))
+	# the missile crossing between launch and far boom
+	var wh: PackedFloat32Array = SfxLib.synth("whoosh")
+	var seg := PackedFloat32Array()
+	while seg.size() < int(1.6 * RATE):
+		seg.append_array(wh)
+	seg = seg.slice(0, int(1.6 * RATE))
+	var gw: float = SfxLib.LEVELS["whoosh"]
+	for i in seg.size():
+		var u := float(i) / float(seg.size())
+		seg[i] *= gw * minf(u / 0.1, 1.0) * minf((1.0 - u) / 0.15, 1.0)
+	out = _overlay(out, seg, int(1.55 * RATE))
+	out = _gap(out, 0.6)
+	return out
 
 
 func _append(buf: PackedFloat32Array, add: PackedFloat32Array,

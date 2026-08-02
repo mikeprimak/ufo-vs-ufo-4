@@ -257,6 +257,24 @@ static func _flair(v: Node3D) -> void:
 	var q := 0.64                      # 0.9 × sin 45° — the diagonal corners
 	# antenna, back-left (nose is −Z, so back is +Z)
 	_part(f, "Mast", _cylinder(0.02, 0.045, 0.5, 6), Vector3(-q, base_y + 0.22, q))
+	# ⚑ THE BEACON IS TWO BALLS, ONE VISIBLE AT A TIME (2026-08-01 user report:
+	# "the UFO model antenna ball only appears when illuminated — when not it
+	# appears invisible"). Exactly right, and it was the whole implementation: the
+	# blink was `_tip.visible = on`, so between flashes the mast ended in nothing
+	# and the antenna read as broken rather than as off.
+	#
+	# The fix is GEOMETRY, not materials, and that is deliberate. The obvious
+	# alternative — dim the lamp's albedo/emission on the off beat — cannot be done
+	# without fighting the paint pipeline: NIGHT hands each part its own duplicated
+	# emissive material (art_pipeline.apply_identity) while BLUE/REAL assign a
+	# SHARED cached material through material_override, so dimming in place would
+	# either be repainted away or would dim every light-class part on every saucer
+	# wearing that colour. Two parts in two CLASSES sidestep all of it: the lamp is
+	# accent, the unlit ball is hull, and each palette paints them correctly with no
+	# special case anywhere. Same mesh, same spot, so the swap is a lamp going out
+	# on a ball that never moves. Cost is one hidden MeshInstance3D — never both
+	# visible, so the draw count is unchanged.
+	_part(f, "TipOff", _sphere(0.06, 6), Vector3(-q, base_y + 0.50, q))
 	_part(f, "Tip", _sphere(0.06, 6), Vector3(-q, base_y + 0.50, q), Vector3.ZERO, _accent())
 	# scanner dish, back-right — pivot node so it sweeps around its own mount
 	# while sitting tilted, without the tilt being spun away
@@ -278,6 +296,65 @@ static func _flair(v: Node3D) -> void:
 	_part(pivot, "Dish", _cylinder(0.17, 0.05, 0.05, 8), Vector3(0, 0.02, 0),
 			Vector3(26, 0, 0), _dish())
 	v.add_child(f)
+
+
+## ---- Damage dressing (2026-08-01, HUD_SPEC §2) -------------------------------
+## The close-up half of the four damage states: soot smears bedded on the topside
+## slope and crack shards laid on the dome. Built once under a `DamageFX` node
+## (listed in `ArtPipeline.SKIP_IN_HULL` — these are soot, not saucer, and must
+## never take the identity paint), all hidden; `saucer_damage.gd` raises them with
+## the state ladder. The DISTANCE half of the states is lights, greebles and
+## smoke, not this — see that file's header for the split.
+##
+## Placement is trigonometric, not eyeballed, because both surfaces are curved:
+## a flat box laid on either needs its local +Y along the surface normal, and
+## under Godot's YXZ euler order that is exactly `Vector3(tilt, bearing, 0)` for
+## a position built as `(sin(bearing)·h, y, cos(bearing)·h)`. Same identity for
+## the cone and the sphere; only the tilt differs (the slope's constant 31°, the
+## dome's polar angle).
+static func build_damage_marks(fx: Node3D) -> void:
+	# soot on the topside slope, at bearings that dodge both greebles (mast −45°,
+	# dish +45°) — a smear ON the antenna would read as the antenna, not as damage
+	_scorch_mark(fx, "Scorch0", Vector2(0.40, 0.30), -139.8, 7)
+	_scorch_mark(fx, "Scorch1", Vector2(0.34, 0.26), 77.0, 5)
+	_scorch_mark(fx, "Scorch2", Vector2(0.46, 0.30), 170.2, 6)
+	# cracks across the dome — thin shards, each on the sphere's surface
+	_dome_crack(fx, "Crack0", Vector3(0.02, 0.015, 0.40), 45.0, 155.0)
+	_dome_crack(fx, "Crack1", Vector3(0.34, 0.015, 0.02), 58.0, -55.0)
+	_dome_crack(fx, "Crack2", Vector3(0.02, 0.015, 0.30), 28.0, 95.0)
+	for mi in fx.get_children():
+		(mi as MeshInstance3D).visible = false
+
+
+## One soot smear, yawed to its bearing and pitched onto the topside slope (the
+## cone climbs ~31° from r 1.4 @ y −0.25 to r 0.58 @ y +0.25, so +31° about local
+## X beds a flat disc against it). Sat a hair proud of the surface at r 0.95.
+## ⚑ A SQUASHED LOW-SEG CYLINDER, NOT A BOX. The first cut used a flat box and
+## the render showed exactly what a box is: a hard-edged rectangle lying on the
+## hull, which reads as a PANEL, not as a burn — and night's toon shader collapses
+## it to one flat black quad, making it worse. Five to seven sides scaled into an
+## oval is an irregular splotch for the same one draw call, and each mark gets a
+## different count so three burns on one hull never read as three of the same
+## decal. Same trick as the rest of the geometry: shape does the work, no texture.
+static func _scorch_mark(fx: Node3D, mark_name: String, size: Vector2,
+		bearing_deg: float, sides: int) -> void:
+	var b := deg_to_rad(bearing_deg)
+	var mi := _part(fx, mark_name, _cylinder(0.5, 0.5, 0.015, sides),
+			Vector3(sin(b) * 0.95, 0.045, cos(b) * 0.95),
+			Vector3(31, bearing_deg, 0), _scorch())
+	mi.scale = Vector3(size.x, 1.0, size.y)   # the unit disc stretched into an oval smear
+
+
+## One crack shard on the dome (a sphere of radius 0.6 centred at y 0.35), placed
+## by polar angle from straight up and bearing from +Z, and laid tangent.
+static func _dome_crack(fx: Node3D, mark_name: String, size: Vector3,
+		polar_deg: float, bearing_deg: float) -> void:
+	const R := 0.605                      # 0.6 + half the shard's thickness, so it never z-fights
+	var p := deg_to_rad(polar_deg)
+	var b := deg_to_rad(bearing_deg)
+	_part(fx, mark_name, _box(size),
+			Vector3(sin(b) * sin(p) * R, 0.35 + cos(p) * R, cos(b) * sin(p) * R),
+			Vector3(polar_deg, bearing_deg, 0), _scorch())
 
 
 ## ONE MESH holding every OTHER lamp of the silhouette ring (offset 0 = evens,
@@ -426,6 +503,14 @@ static func _lit_parts(visual: Node3D) -> Array[MeshInstance3D]:
 	return out
 
 
+## The dead grey, for strangers: `saucer_damage.gd` darkens the dome and the
+## scanner dish with it at critical health. The SAME material object the EMP
+## blackout uses, on purpose — the two systems can both write it onto the dome
+## without fighting, because assigning the same override twice is a no-op.
+static func dead_material() -> StandardMaterial3D:
+	return _dead()
+
+
 ## Dead grey. Lit (not unshaded) so the shape still reads under whatever the
 ## arena's moon or sun is doing — a powerless machine, not a silhouette.
 static func _dead() -> StandardMaterial3D:
@@ -511,6 +596,19 @@ static func _accent() -> StandardMaterial3D:
 		_accent_mat.emission = Color(0.35, 1.0, 0.85)
 		_accent_mat.emission_energy_multiplier = 1.6
 	return _accent_mat
+
+
+## Soot. Non-emissive near-black — it lives under `DamageFX`, which the saucer
+## painters skip entirely, and night's toonify collapsing it to one dark band is
+## exactly what a burn mark wants to be.
+static var _scorch_mat: StandardMaterial3D = null
+
+static func _scorch() -> StandardMaterial3D:
+	if _scorch_mat == null:
+		_scorch_mat = StandardMaterial3D.new()
+		_scorch_mat.albedo_color = Color(0.045, 0.045, 0.055)
+		_scorch_mat.roughness = 1.0
+	return _scorch_mat
 
 
 ## The scanner dish (2026-07-31): brushed metal that happens to have a standby

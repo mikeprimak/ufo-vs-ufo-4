@@ -17,6 +17,10 @@ var _target: Node3D = null
 var _cooldown := 0.0
 var _burst_left := 0.0   # s left in the current burst
 var _rest_left := 0.0    # s of trigger discipline between bursts
+## Same stream grammar as the player's gun (2026-08-01 sound punch-up): spin-up
+## under the first round of a burst, wind-down tail when the burst dies.
+var _stream_open := false
+var _last_shot := -10.0
 
 var _tracers: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
@@ -80,6 +84,9 @@ func set_target(target: Node3D) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	if _stream_open and _now() - _last_shot > 1.2 / Tuning.gun_fire_rate:
+		_stream_open = false
+		Sfx.play("gun_tail", body.global_position)
 	if not is_instance_valid(_target):
 		return
 	if body.has_method("is_stunned") and body.is_stunned():
@@ -118,7 +125,15 @@ func _fire() -> void:
 	var tracer := _next_tracer()
 	var muzzle := body.global_position + dir * Tuning.gun_muzzle_offset
 	tracer.activate(muzzle, dir, body)
+	if not _stream_open:
+		_stream_open = true
+		Sfx.play("gun_start", muzzle)
+	_last_shot = _now()
 	Sfx.play("gun", muzzle, randf_range(0.94, 1.06))
+
+
+func _now() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
 
 
 func _next_tracer() -> Node3D:

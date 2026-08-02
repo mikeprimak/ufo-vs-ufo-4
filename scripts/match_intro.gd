@@ -1,4 +1,9 @@
 extends Control
+## THE MATCH'S TWO COUNT CARDS — the count-in at the start and, since
+## 2026-08-01, the count-DOWN at the end (see THE OTHER END OF THE ROUND below).
+## One node draws both because they are the same card in the same place with the
+## same grammar; it is idle and drawing nothing for the ~110 seconds between.
+##
 ## THE MATCH-START BEAT (2026-08-01 — JUICE_SPEC §5's last row, "Match start /
 ## end | S + UI anticipation/overshoot animation", which was the one row on that
 ## table with nothing built against it at all). Before this the match simply…
@@ -48,27 +53,52 @@ const COUNT_AT := [0.215, 0.405, 0.595]   # "3", "2", "1"
 const GO_AT := 0.845
 const STEP_LIFE := 0.20     # how long one step is on screen, as a fraction of the span
 
-## ⚑ THE CARD LIVES IN THE LOWER-CENTRE BAND, AND THAT IS NOT AN AESTHETIC CALL —
-## it is the only part of the screen the HUD does not already own (§2: clarity
-## wins). The first version centred it in the upper third and a render convicted
-## it instantly: the header sat across the health bar, the subline collided with
-## the match clock, and the word covered both. Above is the full-width top strip
-## (panels + health + clock, to ~y 0.24); left is the leaderboard's tab column
-## and the big kill counter (bottom-left); dead centre is the crosshair, whose
-## height MOVES with the shot's landing point. What is left is the middle-bottom,
-## which is also where the player's own hull sits — text over your own saucer for
-## a few seconds is fine, and the outline carries it. The "much larger" size-up
-## spent its budget going BIG inside that band rather than escaping it.
-const HEAD_Y := 0.605       # of viewport height
-const COUNT_Y := 0.875      # the steps' baseline
+## ⚑ THE CARD SITS IN THE MIDDLE OF THE SCREEN (2026-08-01 user ruling: "on the
+## start screen, move the messages up a bit — 3,2,1 is near the bottom of the
+## screen, it should be centered"). It used to live in the LOWER-centre band, and
+## that placement had a real argument behind it: the top strip is the health bar
+## + clock, the bottom-left is the kill counter, dead centre is the crosshair
+## (whose height MOVES with the shot), so the low band was the one region the HUD
+## did not already own. What that argument missed is that the crosshair conflict
+## is not real DURING the count — nobody is aiming at 3·2·1, and the card is gone
+## by the time they are. Being unmissable beats being tidy for four seconds.
+## So the numerals are centred and the header rides above them, both still clear
+## of the top strip (which reaches ~y 0.24) and of the bottom item panels.
+const HEAD_Y := 0.40        # of viewport height
+const COUNT_Y := 0.60       # the steps' BASELINE — a 132px numeral drawn here has
+                            # its optical centre almost exactly on the half-line
 const HEAD_PX := 46
 const COUNT_PX := 132.0
 const GO_PX := 150.0
+
+## ⚑ THE OTHER END OF THE ROUND (2026-08-01 user ask: "game end should have a
+## warning 'ten seconds left!' or a timer starts getting bigger or something —
+## what do u recommend"). RECOMMENDATION, BUILT: do both, because they are one
+## beat at two intensities and neither works alone. A one-shot banner at 0:10 has
+## faded by 0:04, when the information actually matters; a clock that merely
+## swells is easy to miss when your eyes are on a saucer. So:
+##   · the HUD clock heats and GROWS continuously through the last ten seconds
+##     (combat_hud.gd — it is the clock's own job to say what the clock says);
+##   · a banner fires ONCE at the top of them, here;
+##   · and the last five seconds get the start card's own numerals back, in the
+##     same place, at the same size, with the same punch.
+## That last part is the reason this lives in the intro card rather than in a new
+## node: the round should CLOSE the way it OPENED. Reusing the card is also why
+## it costs nothing — the node, the font, the outline and the punch curve are all
+## already here, and it goes right back to drawing nothing when the window ends.
+## Red, not your identity colour: the start card is about you, this one is about
+## the clock.
+const WARN_TEXT := "SECONDS LEFT!"
+const WARN_BANNER_S := 2.0   # how long the one-shot banner stays up
+const WARN_PX := 62
+const WARN_TINT := Color(1.0, 0.34, 0.30)
 
 var _t := -1.0              # <0 = idle, nothing drawn
 var _first := false         # see _process: the arena-build frame's delta is not real time
 var _bold: FontVariation
 var _tint := Color(0.30, 0.78, 1.0)
+var _warn := -1.0           # <0 = not in the final window; else s since it opened
+var _warn_sec := -1         # last whole second we beeped on, so each numeral chimes once
 
 @onready var _font: Font = ThemeDB.fallback_font
 @onready var _player: Node3D = get_node("../../..")
@@ -96,6 +126,7 @@ func _on_match_started() -> void:
 
 func _process(delta: float) -> void:
 	if _t < 0.0:
+		_tick_warning(delta)
 		return
 	# THE FIRST FRAME'S DELTA IS A LIE. The card starts one idle frame after the
 	# arena populator's _ready, and building an arena takes the better part of a
@@ -113,6 +144,40 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## THE FINAL COUNTDOWN's clock. Driven straight off `GameState.match_time_left`
+## rather than off a timer of its own — nothing to start, nothing to reset, and
+## it cannot drift out of step with the number on the HUD. It only ever runs
+## while the intro is finished (the two cards share one canvas, and the intro is
+## the only one of the pair that can be interrupted).
+##
+## `match_clock_hold` is checked because at t=0 the round's clock is HELD at full
+## while the 3·2·1 plays: a short test match could otherwise satisfy "≤ 10s left"
+## during its own count-in and open both cards at once.
+func _tick_warning(delta: float) -> void:
+	var live: bool = GameState.match_running and not GameState.match_over \
+			and GameState.match_clock_hold <= 0.0 \
+			and GameState.match_time_left <= Tuning.match_warn_s
+	if not live:
+		if _warn >= 0.0:
+			_warn = -1.0
+			_warn_sec = -1
+			visible = false
+		return
+	if _warn < 0.0:
+		_warn = 0.0
+		visible = true
+		Sfx.play_flat("ui_select", 0.8)   # the "look up" — one hit, not an alarm
+	else:
+		_warn += delta
+	# one chime per numeral, on the second it lands (the same beat it punches in)
+	var sec := int(ceil(GameState.match_time_left))
+	if sec != _warn_sec:
+		_warn_sec = sec
+		if sec <= int(Tuning.match_warn_count_s) and sec > 0:
+			Sfx.play_flat("ui_move", 1.0 + 0.06 * float(6 - sec))  # rising: it is closing
+	queue_redraw()
+
+
 ## Overshoot ease (§4.4): runs past 1.0 and settles back. This is the difference
 ## between a UI element arriving and a UI element being placed.
 func _overshoot(u: float) -> float:
@@ -124,6 +189,8 @@ func _overshoot(u: float) -> float:
 
 func _draw() -> void:
 	if _t < 0.0:
+		if _warn >= 0.0:
+			_draw_warning()
 		return
 	var u: float = _t / Tuning.match_intro_s
 	var vp := get_viewport_rect().size
@@ -176,6 +243,48 @@ func _draw_step(cx: float, vp: Vector2, u: float, at: float, text: String,
 				Color(_tint.r, _tint.g, _tint.b, col.a * 0.5),
 				maxf(6.0 * (1.0 - k), 1.0), true)
 	_centred(text, at_px, int(base_px * scale), col, true)
+
+
+## THE LAST TEN SECONDS. Two pieces on the same canvas as the start card and in
+## the same two places, so the round closes the way it opened:
+##   · the BANNER — "10 SECONDS LEFT!" on the header line, punching in and
+##     fading out over WARN_BANNER_S. The number comes from Tuning.match_warn_s,
+##     so retuning the window retunes the words with it.
+##   · the NUMERALS — the last match_warn_count_s seconds on the count line,
+##     each one punching in oversized, cooling from white-hot and growing as it
+##     fades. Identical grammar to 3·2·1, deliberately: it is the same event.
+## The numeral's own clock is the FRACTIONAL part of the match clock, so it is
+## exact by construction — the numeral changes on the same frame the HUD clock
+## does, because both are reading one number.
+func _draw_warning() -> void:
+	var vp := get_viewport_rect().size
+	var cx := vp.x * 0.5
+	var left: float = GameState.match_time_left
+
+	if _warn < WARN_BANNER_S:
+		var b: float = _warn / WARN_BANNER_S
+		var punch: float = exp(-b * 7.0)
+		var col: Color = WARN_TINT.lerp(Color(1, 1, 1), punch * 0.85)
+		col.a = clampf(1.0 - b * b, 0.0, 1.0)
+		var text := "%d %s" % [int(round(Tuning.match_warn_s)), WARN_TEXT]
+		_centred(text, Vector2(cx, vp.y * HEAD_Y),
+				int(WARN_PX * (1.0 + 0.45 * punch)), col, true)
+
+	if left > Tuning.match_warn_count_s or left <= 0.0:
+		return
+	var sec := int(ceil(left))
+	var k: float = 1.0 - (left - float(sec - 1))   # 0 as the numeral lands → 1 as it expires
+	var punch2: float = exp(-k * 9.0)
+	var scale: float = 1.0 + 0.55 * punch2 + 0.5 * k * k
+	var nc: Color = WARN_TINT.lerp(Color(1, 1, 1), punch2 * 0.9)
+	nc.a = 1.0 - k * k
+	var at_px := Vector2(cx, vp.y * COUNT_Y)
+	# a ring thrown on every step, not just the last one: the round is ENDING,
+	# and unlike the start there is no GO to save the flourish for
+	draw_arc(at_px - Vector2(0.0, COUNT_PX * 0.34), COUNT_PX * (0.55 + 1.6 * k),
+			0.0, TAU, 48, Color(WARN_TINT.r, WARN_TINT.g, WARN_TINT.b, nc.a * 0.45),
+			maxf(5.0 * (1.0 - k), 1.0), true)
+	_centred(str(sec), at_px, int(COUNT_PX * scale), nc, true)
 
 
 ## Four-direction outline under a bright core — the round-7 reticle rule applied

@@ -2,6 +2,12 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> **⏳ UNPLAYED — THE FOUR DAMAGE STATES (2026-08-01, `saucer_damage.gd` + the `_shot_damage` / `_probe_damage` pair).** Lifted from the parked `ship-as-hud` branch **minus its hardpoint half** on Mike's call ("i didnt want those but i want the four health based looks"), so the branch's greeble cull did NOT come with it — the mast and dish stay and now carry the silhouette change themselves, per the same message's "add anything to the antannane and dish in terms of damage graphics". Ladder at 0.75 / 0.50 / 0.25 of health: **LIGHT** = two landing lights dead + first scorch · **HEAVY** = half the belt dead and blipping, beacon dead, **antenna bent 38°**, **dish seized mid-sweep and knocked askew**, dome cracks, thin wisp · **CRITICAL** = all landing lights dead, belt strobing, dome AND dish dead-grey, **antenna snapped to a 42% stub** (the beacon ball goes with it), heavy smoke, listing flight. Player and rivals both.
+>
+> **How to look at it:** `Godot_console --path . tests/_shot_damage.tscn -- <outdir> [res://tests/kansas_test.tscn]` renders all four states near + far in whichever arena you pass (defaults to Sector 51 / night). Logic side: `--headless --path . tests/_probe_damage.tscn` → 47/47, covering the heal, hull-rebuild and respawn restores. In game, just take damage — the states are on the same `health_changed` signal as everything else.
+>
+> **⚑ Left UNCOMMITTED on purpose.** A second session was working the same tree (the eight-note batch) when this landed; the edits are surgical and additive, but they share `saucer_hulls.gd`, `saucer_flair.gd`, `Tuning.gd` and the docs with that work, so the two change sets are interleaved in one working copy. Commit them together or separate them with `git add -p` — do not assume `git status` here maps one-to-one onto either.
+
 > **✅ THE PLAYTEST BACKLOG IS CLEARED (2026-08-01, Mike's blanket verdict: "assume everything from the backlog is tested and good").** Every banner below that said ⏳ UNPLAYED now says PLAYED & APPROVED — rounds 5, 6 and 7, the weapons batch and its three feedback rounds, Green River + Groom Lake, perf audit items 1-3, the HUD buildout, HUD round 2 and the juice pass. **Treat all of it as shipped and approved, not as pending.** The 6.4 event-SFX WAVs are covered by the same verdict; the four sounds added in the thirty-second sitting (17-20) are the only ones that have never been heard.
 >
 > **⚑ What this does NOT mean:** it is a blanket approval, not an item-by-item one. Nothing below was singled out for praise, so a future note that contradicts one of these batches is a normal retune, not a reversal of a considered verdict. Do not cite this banner as "the user specifically approved X".
@@ -14,7 +20,76 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01) — **HUD ROUND 3: CENTRAL BAND, ITEMS AT THE BOTTOM, THE AMMO COUNTER IS THE ITEM'S SHAPE**
+## ⚑ CURRENT (2026-08-01, parallel window) — **THE EIGHT-NOTE BATCH: sniper interrupt · final countdown · results polish · centred start card · swipe immunity · ram damage + FX · the antenna ball · UFOs-only targeting**
+
+⚠ **Three sessions were live in this tree at once** (this one, a SOUND pass, and a saucer damage-states pass). Files were kept apart on purpose; the one overlap was `saucer_hulls.gd` / `saucer_flair.gd`, where the damage-states session built ON TOP of the new two-ball beacon rather than against it. Nothing here touches `sfx.gd`, `machine_gun.gd`, `rival_gun.gd` or the arena spawn tables.
+
+**Mike's list, verbatim intent** — sniper focus should break on damage · the match end wants a warning ("what do u recommend") · results screen: stop the background action, smaller + brighter UFO with no clipping, bigger standings, KILLS as a column header · start card should be centred, not near the bottom · speed boost should make your abduction unstealable (you can still steal) · add ram damage and animations · the antenna ball is invisible when unlit · homing missiles must stop locking onto ground targets.
+
+### What changed
+- **Sniper interrupt** (`sniper_laser.gd`) — any damage cancels the charge, weapon retained. Subscribes to `GameState.damage_dealt`, the one hit-feedback chokepoint.
+- **The final countdown** (`match_intro.gd` + `combat_hud.gd`, dials `match_warn_s` 10 / `match_warn_count_s` 5 / `match_warn_clock_swell` 0.45). Recommendation was *all three at once*: HUD clock heats and GROWS continuously through the last ten seconds, a one-shot **"10 SECONDS LEFT!"** banner at the top of them, and the start card's own numerals back for the last five. It lives in the start card's node — the round closes the way it opened, and that card was idle for the middle 110 s.
+- **Results screen** (`match_result.gd`) — `_silence_arena()` stops every AudioStreamPlayer inside `current_scene` (the tree was ALREADY paused; the "action" that survived was sound); the portrait camera distance is **fitted to the hull's bounding sphere** × 1.35 so no profile clips; three brighter lamps; the plinth rebuilt as 24 discs drawn **outside-in** at constant alpha (the old 6 were drawn inside-out, which covered the bright core — flat and banded at once); standings rows 50→62 px with 34/42 px type; **KILLS once as a column header**.
+- **Start card centred** — `HEAD_Y` 0.605→0.40, `COUNT_Y` 0.875→0.60. (This is why `tests/_shot_saucer.gd` now warms up 340 frames instead of 60: the card used to be out of its way.)
+- **Star mode is swipe-proof** (`tractor_beam.gd`) — one-way; the thief half is untouched.
+- **Ram damage + FX** — `Tuning.ram_damage_for(frac, boosting)` 8→24 (boosted 30→55), plus new `scripts/ram_impact.gd`: chips + an additive shock ring at the contact point in the rammer's colour, the bang pitched down, `shake_ram_trauma` for the rammer. No hit-stop (JUICE §4.3).
+- **The antenna ball** — new `TipOff` hull-class sphere swaps with the `Tip` lamp, so the mast never ends in nothing. Geometry, not materials — see NUMBERS for why an in-place dim fights the paint pipeline.
+- **UFOs-only targeting** — new **`ufo_targets`** group (owned by `health.gd`, plus `drone.gd` / `decoy.gd`) scanned by `aim_system`, `gun_tracer`'s magnetism, `missile`'s homing + retarget and `sniper_laser`'s reticle. `targets` still means "can be hit", so a shotgunner still dies to a round that arrives.
+
+### Verified
+- Headless clean (no SCRIPT ERROR / ERROR) on `arena_test` over 4000 frames — long enough for rivals to ram each other and fire the new FX path.
+- `shell_probe` **14/14 PASS** · `crucible_probe` PASS · `population_probe` PASS · `_probe_items` PASS.
+- A throwaway `_probe_rules` harness (run, then deleted) asserted **15/15**: every shotgunner hittable-but-not-acquirable, all 6 saucers acquirable and nothing else in the group, the sniper charge starting and then breaking on 1 damage with the weapon retained, a thief committing to the pass unboosted and being refused while boosting, and the four points of the ram curve.
+- Pixels: `tests/_shot_beats.tscn` extended with a `warn_*` set (it now shoots the final countdown as well as the intro and the results assembly) — start card centred, banner + numeral + swollen red clock correct, results portrait fitted with air around it and the pool smooth. `_shot_saucer` re-run in NIGHT and BLUE for the beacon ball.
+
+### How to playtest
+- **Sniper:** start a charge in the open with a rival on you — one hit should drop you out of the scope with the round still in the slot.
+- **Last ten seconds:** let a round run out. Clock should grow and burn from 0:10, the banner fires once, and 5·4·3·2·1 land centre-screen with a rising chime.
+- **End screen:** the arena should go SILENT as well as still; your saucer should sit clear of every edge with air around it, on a bright smooth pool; standings bigger with KILLS at the top of the column only.
+- **Boost:** grab something, hold LB boost, and fly through a rival that dives for it — it should get nothing. Then do it to them without boost, and take theirs.
+- **Ram:** hit a rival at a crawl (bump, ~8) then flat out (~24, sparks + ring + thump + a camera kick). Boosted is 55 at speed — a real kill route.
+- **Targeting:** stand near a shotgunner and fire torpedoes at a saucer past it. Nothing should ever swap onto the man; shooting him directly should still kill him.
+
+### Suggested commit message
+`Sniper focus breaks on damage; final-10s countdown; results screen polish (silenced, fitted portrait, bigger board, KILLS header); centred start card; star mode blocks the swipe; speed-scaled ram damage + impact FX; antenna ball visible unlit; weapons acquire UFOs only`
+
+---
+
+## ⚑ CURRENT (2026-08-01, sound-consultant sitting) — **THE SFX PUNCH-UP + ENGINE BED/WARBLE TRIAL — ⏳ ALL VERDICTS PENDING, WAVs IN `Desktop\ufo_sfx_round5\`**
+
+**Mike's brief, verbatim intent:** *"punch up the sounds. add depth. multiple sounds per effect. beginnings, ends, variations. make it all sound cohesive, like it all comes from the same world… less MIDI 1980 beep boop, and more deep, real sounding."* Mid-sitting he added the engine: *"de emphasis the low end and emphasize the medium wobble. as a test/iteration."*
+
+### The diagnosis (why it read as beep-boop)
+1. 22 kHz bank + grit = nothing above ~5.5 kHz, where real "crack" lives; 2. every playback byte-identical (fixed seed, one buffer per sound); 3. clean sine stacks only — no resonance, no inharmonic metal; 4. sounds stopped dead — no world reply; 5. continuous actions had no beginnings or ends.
+
+### What changed (`scripts/sfx.gd` rebuilt; machine_gun/rival_gun/health wiring; Tuning; bench)
+- **44.1 kHz bank, grit preserved**: `GRIT` hold 4 at 44.1 kHz = the exact 11 kHz staircase the approved hold 2 made at 22 kHz — but it now applies to BODIES only. Every one-shot finishes as `_finish(body, air, drive, hold)`: crunch below, clean full-band AIR above (clicks, resonant `_bandpass` snaps, sparkle). Boot bake is menu-sounds-sync + worker thread for the rest (`play()` guards the sub-second window).
+- **VARIANTS** (`sfx.gd VARIANTS`): gun/hit ×4, deflect/voomp/boom/scatter ×3, sniper/torpedo/mine_drop/blast ×2 — seeded takes, drawn never-twice-running, ±1 dB level jitter in `play()`. Signatures (swipe, kill sting, shell sounds) deliberately single-take. Approved recipes kept their gestures; variants jitter seeds/detail only.
+- **BAKED SPACE** (`_slap`): outdoor bangs carry the arena's reply in their tails — delayed low-passed copies of the FRONT (sniper = rifle-in-a-valley triple slap; boom/blast/scatter/torpedo lighter). Zero runtime DSP, no reverb bus (potato doctrine).
+- **BEGINNINGS/ENDS**: `gun_start` (spin-up under the first round) + `gun_tail` (wind-down + last burst echoing back) — wired in machine_gun AND rival_gun via a stream timeout, so release/dry/stun/wreck all close the stream; `wreck_fall` (dying 84 Hz travel-bed sputter, decelerating stutter — wired in `health._die` under `defer_burst`): crash now reads engine failure → fall → BANG.
+- **DISTANCE**: `boom`/`blast` beyond `Tuning.sfx_far_distance` (70, NUMBERS) swap to baked `boom_far`/`blast_far` — no transient, rolling-thunder tails. Distant fights are weather, not clicks.
+- **Deflect rebuilt as modal metal** (inharmonic partials ×1/2.32/3.01/4.25, highs dying first) — the old clean detuned pairs read as an organ chord. Mine drop gains a clean two-blip arming chirp.
+- **THE WORLD DNA is documented in sfx.gd's header**: one grit chain, 42 Hz machinery vibrato as the saucer-tech signature, one 22–60 Hz sub language, one echo room, kill sting still the mix's only clean upward interval. The user-directed grammars (sustained abduction hum + voomp run, countdown-reads-the-card, banked grumble/whirr voices, slots 17-20) are untouched beyond the rate.
+- **ENGINE — ✅ SETTLED SAME SITTING**: Mike picked **70/30** from the level-matched candidates ("i ike the 70-30"). Live Tuning = `engine_master` 2.59 / `engine_bed_gain` 0.661 / `engine_warble_gain` 0.0905, superseding the original 90/10 (2.55 / 0.75 / 0.052). Recipe untouched; `tests/_render_engine_ab.tscn` kept for future rebalance asks.
+
+### Verified
+- `_render_sfx` + `_render_engine_ab` headless exit 0, zero ERROR lines; `arena_test`, `shell_probe` (14/14), `wreck_test`, `weapons_test` all exit 0.
+
+### ⚑ PARKED HERE (Mike: "ok doc this. i'll come back to sound later")
+After flying the punch-up Mike's verdict was **"it all still sounds very computer gamey"** and he asked how movies get their effects. Answer given (Star Wars = RECORDINGS of real objects — blaster is a hammered guy-wire, TIE is elephant+car — mangled but keeping the recording's physical chaos, which pure oscillators cannot have). **The fork he'll decide when he returns:**
+1. **Struck-wire synthesis demos are rendered and unheard**: `organic_blaster` / `organic_ricochet` / `organic_sniper` / `organic_debris_boom` in `Desktop\ufo_sfx_round5\` (`tests/_render_organic_demo.tscn`, standalone — NOT wired into the game). If he likes the language, rebuild the weapon family in it.
+2. **The Ben Burtt path**: he records foley (shopping list given: struck fence wire/long spring, dryer-door slam, shaken toolbox, vacuum spin-down, wine-glass rim, chip bag slowed) or pulls CC0 (freesound CC0 / Sonniss GDC — both ship commercially), drops files in `pasted_files/`, and the bank is rebuilt around real excitation. This would deliberately break sfx.gd's "no audio files" choice — that was licence hygiene, not a spec rule.
+The engine 70/30 verdict stands regardless. The punch-up bank below is LIVE in the tree either way and still awaits its own slot-by-number verdicts — "computer gamey" was a direction note, not a revert order.
+
+### How to judge (the by-ear workflow, verdicts by number)
+`Desktop\ufo_sfx_round5\`: **engine_current_90_10 / A_70_30 / B_50_50 / C_30_70** (30 s each, level-matched — pick the wobble balance; B is live in-game) · **sfx_sampler** (slots 1-20 unchanged numbering, 21 gun_start · 22 gun_tail · 23 wreck_fall · 24 boom_far · 25 blast_far) · **sfx_variants** (each multi-take sound's takes back to back — same weapon, different shot?) · **combat_demo** (the ONE-WORLD listen: a scripted skirmish at in-game balance) · sfx_mix_balance · voomp_run_demo. In game: hold RB and release (spin-up/wind-down), kill a saucer (sputter → bang), watch a far fight (rumble).
+
+### Suggested commit message
+`Sound punch-up: 44.1k bank with air-over-grit, per-sound variants, baked arena echoes, gun stream start/end, wreck sputter, far-boom variants; engine bed/warble 50/50 trial (candidate B live)`
+
+---
+
+## ⚑ PREVIOUS (2026-08-01) — **HUD ROUND 3: CENTRAL BAND, ITEMS AT THE BOTTOM, THE AMMO COUNTER IS THE ITEM'S SHAPE**
 
 **Mike's spec, verbatim intent:** everything more central, ≤50% screen width; item type easier to see by moving it central + bottom (def bottom-left, off bottom-right, health top); health bar smaller; ammo as 2-3 very large bars that go border-only when spent — then amended to: *the ammo counter IS the shape of the item; remove the larger item icon and use it as the counter.*
 

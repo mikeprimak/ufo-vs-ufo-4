@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/rival_ufo.gd" id="1_rival"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://scripts/gravity_well_item.gd" id="15_gravity"]
 [ext_resource type="Script" path="res://scripts/plasma_trail_item.gd" id="16_plasma"]
 [ext_resource type="Script" path="res://scripts/emp_item.gd" id="17_emp"]
+[ext_resource type="Script" path="res://scripts/saucer_damage.gd" id="18_damage"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -78,6 +79,9 @@ script = ExtResource("3_gun")
 
 [node name="ItemSlots" type="Node" parent="."]
 script = ExtResource("5_slots")
+
+[node name="DamageStates" type="Node3D" parent="."]
+script = ExtResource("18_damage")
 
 [node name="MissileLauncher" type="Node" parent="."]
 script = ExtResource("6_missiles")

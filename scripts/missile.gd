@@ -183,7 +183,7 @@ func _physics_process(delta: float) -> void:
 	# lazy pursuit: bend toward the target, capped at the (slow) turn rate.
 	# Protect this slowness — it's what makes watching the torpedo a moment.
 	# Targets contract: a dead target leaves the "targets" group -> fly straight.
-	if _swoop_t <= 0.0 and is_instance_valid(_target) and _target.is_in_group("targets"):
+	if _swoop_t <= 0.0 and is_instance_valid(_target) and _target.is_in_group("ufo_targets"):
 		var to_target := (_target.global_position - global_position).normalized()
 		var angle := _dir.angle_to(to_target)
 		var axis := _dir.cross(to_target)
@@ -221,13 +221,18 @@ func _physics_process(delta: float) -> void:
 ## better target (or the only one, if we lost/never had one) gets picked up
 ## mid-flight. The bias hysteresis stops flip-flopping between two marks.
 func _scan_nose_cone() -> void:
-	var have_current := is_instance_valid(_target) and _target.is_in_group("targets")
+	var have_current := is_instance_valid(_target) and _target.is_in_group("ufo_targets")
 	var current_dist := global_position.distance_to(_target.global_position) \
 			if have_current else INF
 	var cone_cos := cos(deg_to_rad(Tuning.missile_retarget_cone_deg))
 	var best: Node3D = null
 	var best_dist := INF
-	for t in get_tree().get_nodes_in_group("targets"):
+	# "ufo_targets", NOT "targets" (2026-08-01 user ruling: "sometimes homing
+	# missiles lock onto ground targets... none of the weapons should be targeting
+	# anything other than other ufos"). THIS was the reported bug: a torpedo flying
+	# past a shotgunner would opportunistically swap onto it and go kill a man
+	# instead of the saucer it was launched at. See health.gd's group header.
+	for t in get_tree().get_nodes_in_group("ufo_targets"):
 		var t3 := t as Node3D
 		if t3 == null or t3 == _target or t3 == _shooter:
 			continue

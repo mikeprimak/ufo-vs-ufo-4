@@ -26,6 +26,7 @@ var _flash_mat := StandardMaterial3D.new()
 
 func _ready() -> void:
 	add_to_group("targets")
+	add_to_group("ufo_targets")   # the harness dummy stands in for a saucer
 	_base_mat = _mesh.get_surface_override_material(0)
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.albedo_color = Color(1, 1, 1)
@@ -40,6 +41,7 @@ func take_hit(damage: float, _attacker: Node = null) -> void:
 	if health <= 0.0:
 		_down_left = respawn_s
 		remove_from_group("targets")  # missiles stop chasing a corpse (§5a)
+		remove_from_group("ufo_targets")
 		visible = false
 		_shape.set_deferred("disabled", true)
 
@@ -59,5 +61,6 @@ func _physics_process(delta: float) -> void:
 		if _down_left <= 0.0:
 			health = _max_health
 			add_to_group("targets")
+			add_to_group("ufo_targets")
 			visible = true
 			_shape.set_deferred("disabled", false)

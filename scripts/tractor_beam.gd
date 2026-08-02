@@ -32,6 +32,9 @@ var _hum_pitch := 0.0                 # base pitch rolled for THIS beam; 0 = non
 # null on rivals — they consume vehicles without gaining items until the
 # economy-aware AI lands at 3.6 (denial-by-eating is legitimate meanwhile)
 @onready var _slots: Node = get_node_or_null("../ItemSlots")
+# star mode makes our catch unstealable (see _try_swipe). Null on a decoy, which
+# has a beam but no items — such a body is simply never immune.
+@onready var _boost: Node = get_node_or_null("../SpeedBoostItem")
 
 
 func _ready() -> void:
@@ -168,7 +171,21 @@ func _roll_defensive(obj: Node3D) -> String:
 ## contact-trigger read as a collision). STEAL: when the committed thief
 ## passes inside swipe_radius (now beneath us), the loot transfers. A thief
 ## that is itself abducting never engages (§4.2 — normal collision instead).
+##
+## ⚑ STAR MODE IS SWIPE-PROOF (2026-08-01 user ruling: "if I have item 'speed
+## boost' on, no one can steal an abduction from me. I can still steal from
+## others"). The gate is HERE, at the top of the victim's own detector, and that
+## placement is the whole implementation: a boosting saucer never engages a
+## thief, so nobody is even sent on the dive-under, and a pass already committed
+## simply flies through and takes nothing. Deliberately ONE-WAY — the thief side
+## of the swipe is untouched, so a boosted saucer still robs everyone else. The
+## asymmetry is the point: star mode already out-runs and out-turns the field,
+## and making it the best stealing tool as well as the only safe carrying tool
+## would collapse the abduction economy onto one item.
 func _try_swipe() -> void:
+	if _boost != null and _boost.is_boosting():
+		_pending_thief = null   # a thief already committed to the pass just misses
+		return
 	var p := player.global_position
 	if _pending_thief != null:
 		_update_pending(p)

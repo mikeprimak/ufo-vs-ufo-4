@@ -23,7 +23,11 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 45.0
 	add_child(cam)
-	for i in 60:
+	# long enough for the START CARD to finish and clear. It used to be 60 frames,
+	# which was fine while the card lived at the bottom of the screen; since
+	# 2026-08-01 it is CENTRED (match_intro.gd) and sat straight across the craft
+	# this harness exists to look at.
+	for i in 340:
 		await get_tree().process_frame
 	var saucers := get_tree().get_nodes_in_group("player")
 	if saucers.is_empty():

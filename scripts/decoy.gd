@@ -114,6 +114,8 @@ func activate(at: Vector3, side: Vector3) -> void:
 	# collider, and the ram rules would read that as a full-speed hit
 	_shape.set_deferred("disabled", true)
 	add_to_group("targets")
+	# baiting a torpedo IS the item — it must stay acquirable (health.gd header)
+	add_to_group("ufo_targets")
 	set_physics_process(true)
 
 
@@ -186,6 +188,7 @@ func _deactivate() -> void:
 	_emerge_t = 0.0     # a recycled decoy must not resume someone else's emerge
 	_shape.set_deferred("disabled", true)
 	remove_from_group("targets")
+	remove_from_group("ufo_targets")
 	set_physics_process(false)
 
 

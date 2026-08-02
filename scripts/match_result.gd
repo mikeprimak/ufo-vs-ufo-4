@@ -82,9 +82,26 @@ const COL_SPLIT := 0.48     # portrait owns everything left of this
 const COL_MID := 0.24       # ...and the buttons centre on it
 const BOARD_L := 0.53
 const BOARD_R := 0.96
-const BOARD_TOP := 208.0
-const ROW_H := 50.0
-const ROW_GAP := 5.0
+## ⚑ THE BOARD IS BIGGER (2026-08-01 user ask: "make the standings a bit
+## bigger"). Row height, both faces and the kill number all step up together —
+## scaling only the type inside the old row just made the rows look cramped.
+## Six rows at 62+6 still land well clear of the bottom of a 720p screen.
+const BOARD_TOP := 200.0
+const ROW_H := 62.0
+const ROW_GAP := 6.0
+const ROW_PX := 34            # rank + name face
+const KILLS_PX := 42          # the number itself — the thing being compared
+
+## THE PORTRAIT'S FRAMING. The camera direction is fixed (a low three-quarter —
+## see _build_portrait); the DISTANCE is computed per match from the hull's own
+## bounding sphere, because "how big is the saucer" is not a constant: the roster
+## scales the Visual per profile, so a Mothership was overflowing a frame that a
+## baseline hull merely filled. 2026-08-01 user report: "make the ufo smaller, so
+## it fits in the side left of screen without clipping" — MARGIN is that "smaller"
+## (1.0 would touch the frame edge exactly; this leaves air all round).
+const PORTRAIT_DIR := Vector3(0.5470, 0.2454, 0.8404)   # the old (2.05, 0.92, 3.15), normalised
+const PORTRAIT_MARGIN := 1.35
+const PLINTH_RINGS := 24      # stacked discs behind the craft — see _draw_plinth
 
 var _verdict: Label
 var _headline: Label
@@ -101,8 +118,10 @@ var _tied := false        # shared that position with somebody
 var _bold: FontVariation
 var _port: SubViewport    # the 3D portrait's own little world
 var _port_pivot: Node3D
+var _port_cam: Camera3D   # kept: the distance is re-fitted to the hull at match end
 
-@onready var _font: Font = ThemeDB.fallback_font
+# (the plain face went with the per-row "KILLS" label — everything drawn here is
+# the bold face now, so there is nothing left to hold a regular Font for)
 
 
 func _ready() -> void:
@@ -181,7 +200,7 @@ func _build_portrait() -> void:
 	_port_pivot = Node3D.new()
 	_port.add_child(_port_pivot)
 
-	var cam := Camera3D.new()
+	_port_cam = Camera3D.new()
 	# THREE-QUARTERS AND SLIGHTLY ABOVE ("facing semi forward, so u can see it's
 	# 'face'"). A saucer has no face, so what the angle has to sell is its FORWARD
 	# TELL — the back-quarter flair reading as a cluttered back against a smooth
@@ -192,19 +211,33 @@ func _build_portrait() -> void:
 	# saucer's lower half and its canopy, none of which a top-down angle shows.
 	# From here the craft reads as a dark hull wearing your colour, which is what
 	# it looks like coming at you in the arena.
-	cam.position = Vector3(2.05, 0.92, 3.15)
-	cam.look_at_from_position(cam.position, Vector3(0.0, 0.02, 0.0), Vector3.UP)
-	cam.fov = 33.0
-	_port.add_child(cam)
+	# The DIRECTION is this constant; the distance is fitted at match end
+	# (_frame_portrait) so no profile can overflow the frame.
+	_port_cam.position = PORTRAIT_DIR * 3.9
+	_port_cam.look_at_from_position(_port_cam.position, Vector3(0.0, 0.02, 0.0), Vector3.UP)
+	_port_cam.fov = 33.0
+	_port.add_child(_port_cam)
 
+	# ⚑ BRIGHTER (2026-08-01 user report: "make it brighter, it is dark and dim").
+	# Three lamps rather than two, and all of them hotter — key, back-fill and a
+	# low bounce, so the underside of a disc lit from above is not a black band.
+	# This is the fix for BLUE and REAL, whose hulls are lit metal.
+	# It does NOTHING for NIGHT, whose saucer materials are unshaded by design
+	# (CLAUDE.md: night's toon look is approved and byte-identical) — a light
+	# cannot brighten a material that ignores lights. Night's half of "brighter"
+	# is the plinth behind the craft instead; see _draw_plinth.
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38.0, 34.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_energy = 2.1
 	_port.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-8.0, -150.0, 0.0)
-	fill.light_energy = 0.35
+	fill.light_energy = 0.85
 	_port.add_child(fill)
+	var bounce := DirectionalLight3D.new()
+	bounce.rotation_degrees = Vector3(52.0, 10.0, 0.0)   # up into the belly
+	bounce.light_energy = 0.55
+	_port.add_child(bounce)
 
 
 ## Copy the player's own hull in. Same trick the decoy and the drones use: the
@@ -229,7 +262,58 @@ func _fill_portrait(player: Node3D) -> void:
 			copy.remove_child(extra)
 			extra.free()
 	_show_all(copy)
+	# ...and one thing _show_all must NOT have switched on: the antenna beacon is
+	# a lit lamp and a dark ball sharing one spot, exactly one of which is ever
+	# visible (saucer_hulls._flair). A blanket "show everything" puts both there,
+	# co-located and z-fighting. The trophy shot wants the lamp lit.
+	var off := copy.get_node_or_null("Flair/TipOff") as Node3D
+	if off != null:
+		off.visible = false
+		var tip := copy.get_node_or_null("Flair/Tip") as Node3D
+		if tip != null:
+			tip.visible = true
 	_port_pivot.add_child(copy)
+	_frame_portrait(copy)
+
+
+## Pull the camera back until the whole hull fits, with air around it. The
+## direction is fixed; only the distance moves. Fitting to a BOUNDING SPHERE
+## rather than to the projected silhouette is deliberate — the pivot turns a few
+## degrees across the reveal, and a sphere is the one bound that cannot be
+## invalidated by rotating the thing inside it.
+func _frame_portrait(copy: Node3D) -> void:
+	if _port_cam == null or _port == null:
+		return
+	var r: float = maxf(_hull_radius(copy), 0.5)
+	var half_v: float = deg_to_rad(_port_cam.fov) * 0.5   # fov is VERTICAL (KEEP_HEIGHT)
+	var vp := Vector2(_port.size)
+	var aspect: float = (vp.x / vp.y) if vp.y > 1.0 else 1.6
+	var half: float = minf(half_v, atan(tan(half_v) * aspect))
+	_port_cam.position = PORTRAIT_DIR * (r * PORTRAIT_MARGIN / maxf(sin(half), 0.01))
+	_port_cam.look_at_from_position(_port_cam.position, Vector3(0.0, 0.02, 0.0), Vector3.UP)
+
+
+## Radius of the smallest sphere about the hull's own origin that contains every
+## visible mesh in it. Walked once, on a frozen screen, over ~20 tiny meshes.
+func _hull_radius(root: Node3D) -> float:
+	var inv := root.global_transform.affine_inverse()
+	var best := 0.0
+	for n in _all_meshes(root):
+		if n.mesh == null or not n.visible:
+			continue
+		var box: AABB = n.mesh.get_aabb()
+		var xf: Transform3D = inv * n.global_transform
+		for i in 8:
+			best = maxf(best, (xf * box.get_endpoint(i)).length())
+	return best
+
+
+func _all_meshes(node: Node, out: Array[MeshInstance3D] = []) -> Array[MeshInstance3D]:
+	if node is MeshInstance3D:
+		out.append(node)
+	for c in node.get_children():
+		_all_meshes(c, out)
+	return out
 
 
 ## A cloak hides the real parts and an EMP greys them; both are states the hull
@@ -319,9 +403,10 @@ func _on_match_ended(_winner: String, reason: String) -> void:
 	_anim = 0.0
 	_animate()            # frame one must already be the START of the animation,
 	queue_redraw()        # not one frame of the finished screen
-	Sfx.play_flat("match_end")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # you have buttons to press now
 	get_tree().paused = true                     # freeze the arena on the result
+	_silence_arena()                             # ...and shut it up (see below)
+	Sfx.play_flat("match_end")                   # AFTER the silence, or it is cut too
 	_again.grab_focus()   # gamepad users get focus for free; mouse users ignore it
 
 
@@ -453,6 +538,30 @@ func _animate() -> void:
 	_box.offset_bottom = BOX_BOTTOM + bd
 
 
+## ⚑ STOP THE ACTION IN THE BACKGROUND (2026-08-01 user ask). `get_tree().paused`
+## already froze every body, every brain and every particle — but pausing a node
+## does NOT stop an AudioStreamPlayer that is already running, so the arena went
+## silent-still and kept droning: six engine hums, any lit tractor beam, a
+## torpedo's whoosh mid-flight. A frozen picture over a live soundtrack is the
+## one thing that still reads as "the match is going on behind this screen".
+##
+## Only players inside the ARENA are stopped. Sfx's own pools live under the
+## autoload, outside `current_scene`, which is what lets the match_end sting (and
+## every UI click after it) play over the silence.
+func _silence_arena() -> void:
+	var scene := get_tree().current_scene
+	if scene != null:
+		_stop_audio(scene)
+
+
+func _stop_audio(node: Node) -> void:
+	if node is AudioStreamPlayer or node is AudioStreamPlayer3D \
+			or node is AudioStreamPlayer2D:
+		node.stop()
+	for c in node.get_children():
+		_stop_audio(c)
+
+
 ## The fight HUD has no job on a results screen, and it was visibly colliding
 ## with the verdict (the clock and the health bar sat right under "TIME UP" —
 ## caught in a render). Everything it was telling you is either over or
@@ -505,14 +614,31 @@ func _draw_plinth(vp: Vector2) -> void:
 	# Lightened because the job is contrast: a dark hull needs a light backdrop,
 	# and a pool in the same value as the craft would hide it just as well as the
 	# black wash did.
-	var pool: Color = _me.lerp(Color(1, 1, 1), 0.40)
-	for i in 5:                              # stacked discs = a cheap radial gradient
-		var t := float(i) / 4.0
-		_ellipse(c, vp.x * (0.070 + 0.160 * t), vp.y * (0.105 + 0.245 * t),
-				Color(pool.r, pool.g, pool.b, 0.22 * (1.0 - t) * k))
+	#
+	# ⚑ AND IT IS THE WHOLE OF "BRIGHTER" IN THE NIGHT PALETTE (2026-08-01 user
+	# report: "make it brighter, it is dark and dim"). The portrait's three lamps
+	# were turned up in the same pass, but night's saucer is UNSHADED — it cannot
+	# be lit, only backed. So the pool went up on both axes: whiter (0.40 → 0.58,
+	# so the backdrop is a genuinely higher value than any hull in front of it)
+	# and stronger (0.22 → 0.38 at the core), with a small hot centre added under
+	# the craft. It still reads as a pool of the player's own colour rather than
+	# as a light source, which is the line this must not cross: the CRAFT keeps
+	# exactly the colour it flies in.
+	var pool: Color = _me.lerp(Color(1, 1, 1), 0.58)
+	# OUTSIDE IN, constant alpha per disc. Both halves of that are the fix for a
+	# render that came out flat AND banded: the first version drew the small
+	# bright disc FIRST and then painted five progressively larger, dimmer ones
+	# straight over the top of it, so the core the gradient was built around was
+	# the most washed-out part of it and every ring edge showed. Drawn largest to
+	# smallest at one low alpha, the overlaps ACCUMULATE — the centre reaches
+	# ~0.7 while each individual step is too faint to see as an edge.
+	for i in PLINTH_RINGS:
+		var t: float = 1.0 - float(i) / float(PLINTH_RINGS - 1)   # 1 = outer, 0 = core
+		_ellipse(c, vp.x * (0.042 + 0.128 * t), vp.y * (0.065 + 0.200 * t),
+				Color(pool.r, pool.g, pool.b, 0.052 * k))
 	# the shadow it stands on — grounds the craft instead of floating it. Clear of
 	# the hull's own lower edge; overlapping it just read as a smudge on the disc.
-	_ellipse(c + Vector2(0.0, vp.y * 0.215), vp.x * 0.105, vp.y * 0.020,
+	_ellipse(c + Vector2(0.0, vp.y * 0.165), vp.x * 0.078, vp.y * 0.016,
 			Color(0.0, 0.0, 0.0, 0.32 * k))
 
 
@@ -535,9 +661,19 @@ func _draw_standings(vp: Vector2) -> void:
 	var x1: float = vp.x * BOARD_R
 	var head_a: float = _beat(B_BOARD, 0.20) if _anim >= 0.0 else 1.0
 	if head_a > 0.0:
+		var dim := Color(INK.r, INK.g, INK.b, 0.55 * head_a)
 		draw_string(_bold, Vector2(x0, BOARD_TOP - 22.0), "FINAL STANDINGS",
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
-				Color(INK.r, INK.g, INK.b, 0.55 * head_a))
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, dim)
+		# ⚑ "KILLS" IS A COLUMN HEADER NOW (2026-08-01 user ask: "put the word
+		# 'kill' as a column header, not in every row"). It used to be tucked in
+		# beside every row's number, which said the same word up to six times to
+		# label one column — and, because it was singularised per row, made the
+		# rows differ from each other for a reason that had nothing to do with the
+		# result. Once, at the top, over the numbers it names.
+		var kw: float = _bold.get_string_size(
+				"KILLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_string(_bold, Vector2(x1 - 24.0 - kw, BOARD_TOP - 22.0), "KILLS",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, dim)
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
 		# rows arrive one after another, top of the board first — a settling
@@ -560,17 +696,15 @@ func _draw_standings(vp: Vector2) -> void:
 		if mine:
 			draw_rect(body, Color(c.r, c.g, c.b, k), false, 3.0)
 		var ink := Color(INK.r, INK.g, INK.b, k)
-		var pos := Vector2(body.position.x + ROW_H * 0.30 + 16.0, y + ROW_H * 0.66)
-		draw_string(_bold, pos, _ordinal(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 30,
+		var pos := Vector2(body.position.x + ROW_H * 0.30 + 18.0, y + ROW_H * 0.66)
+		draw_string(_bold, pos, _ordinal(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, ROW_PX,
 				Color(c.r, c.g, c.b, k) if not mine else ink)
-		draw_string(_bold, pos + Vector2(78.0, 0.0), r.name,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 30, ink)
+		draw_string(_bold, pos + Vector2(90.0, 0.0), r.name,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, ROW_PX, ink)
+		# THE NUMBER ALONE. The word that used to sit beside it in every row is the
+		# column header now (2026-08-01 — see the head block above).
 		var kills := "%d" % r.kills
-		var kw: float = _bold.get_string_size(kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+		var kw: float = _bold.get_string_size(
+				kills, HORIZONTAL_ALIGNMENT_LEFT, -1, KILLS_PX).x
 		draw_string(_bold, Vector2(body.end.x - 24.0 - kw, y + ROW_H * 0.70), kills,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 36, ink)
-		var label := "KILLS" if r.kills != 1 else "KILL"
-		var lw: float = _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string(_font, Vector2(body.end.x - 24.0 - kw - lw - 10.0, y + ROW_H * 0.70),
-				label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
-				Color(INK.r, INK.g, INK.b, 0.5 * k))
+				HORIZONTAL_ALIGNMENT_LEFT, -1, KILLS_PX, ink)

@@ -134,7 +134,11 @@ func _physics_process(delta: float) -> void:
 func _capture_near_miss(next: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := Tuning.hit_capture_radius
-	for t in get_tree().get_nodes_in_group("targets"):
+	# "ufo_targets" since 2026-08-01 (see health.gd's group header): magnetism is
+	# targeting, so it obeys the same UFOs-only rule as the assist mark. A
+	# shotgunner is still killed by a round that physically arrives — it just no
+	# longer bends rounds off the saucer you were shooting at.
+	for t in get_tree().get_nodes_in_group("ufo_targets"):
 		var t3 := t as Node3D
 		if t3 == null or t3 == _shooter or t3.is_in_group("player"):
 			continue

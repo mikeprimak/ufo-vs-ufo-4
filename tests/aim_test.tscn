@@ -55,7 +55,7 @@ shape = SubResource("mound_shape_25")
 mesh = SubResource("mound_mesh_25")
 surface_material_override/0 = SubResource("mound_mat")
 
-[node name="Dummy1" type="StaticBody3D" parent="." groups=["targets"]]
+[node name="Dummy1" type="StaticBody3D" parent="." groups=["targets", "ufo_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 9, -15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Dummy1"]
@@ -65,7 +65,7 @@ shape = SubResource("dummy_shape")
 mesh = SubResource("dummy_mesh")
 surface_material_override/0 = SubResource("dummy_mat")
 
-[node name="Dummy2" type="StaticBody3D" parent="." groups=["targets"]]
+[node name="Dummy2" type="StaticBody3D" parent="." groups=["targets", "ufo_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 9, 30)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Dummy2"]
@@ -75,7 +75,7 @@ shape = SubResource("dummy_shape")
 mesh = SubResource("dummy_mesh")
 surface_material_override/0 = SubResource("dummy_mat")
 
-[node name="DummyFar" type="StaticBody3D" parent="." groups=["targets"]]
+[node name="DummyFar" type="StaticBody3D" parent="." groups=["targets", "ufo_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, -75)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="DummyFar"]

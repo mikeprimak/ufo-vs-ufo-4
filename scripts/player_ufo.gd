@@ -9,6 +9,7 @@ extends CharacterBody3D
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
+const RamImpact := preload("res://scripts/ram_impact.gd")
 const RAY_UP := 60.0                     # terrain probe span above/below the saucer
 const RAY_DOWN := 120.0
 const CONTACT_LINGER := 0.12             # s of no contact before an impact counts as fresh (debounce)
@@ -32,6 +33,7 @@ var _scrape_cooldown := 0.0              # s between repeated contact taxes whil
 var _hard_contact := false               # in a thud-tier contact — one hit per impact, not per tick
 var _contact_gap := 0.0                  # s since we last touched geometry
 var _ram_cooldown := 0.0                 # s between saucer-bump events
+var _ram_fx: Node3D = null               # RamImpact, built on the first ram this saucer lands
 var _mouse_delta := Vector2.ZERO         # buffered raw mouse motion (X steers; Y ignored)
 var _bob_time := 0.0
 var _bob_norm := 0.0                     # the bob as ±1 (top/bottom), published for the ENGINE HUM —
@@ -69,6 +71,7 @@ var _emp_dark := false                   # lights/dome currently blacked out
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
 @onready var _boost: Node = get_node_or_null("SpeedBoostItem")
 @onready var _cloak: Node = get_node_or_null("CloakItem")
+@onready var _damage: Node = get_node_or_null("DamageStates")
 
 
 func _ready() -> void:
@@ -432,7 +435,7 @@ func _handle_contacts(travel_dir: Vector3, speed: float, delta: float) -> void:
 		var col := get_slide_collision(i)
 		var other := col.get_collider()
 		if other and other.has_method("apply_shove"):
-			_try_ram(other, col.get_normal(), speed)
+			_try_ram(other, col.get_normal(), speed, col.get_position())
 		elif geometry == null:
 			geometry = col
 	if geometry == null or travel_dir == Vector3.ZERO:
@@ -486,7 +489,7 @@ func _deflect(normal: Vector3) -> void:
 ## nudge: creeping into a rival is not an attack. Mass equal in v1
 ## (saucer_mass); the rammer eats a reaction share, Newton-style, so a ram
 ## reads weighty on both ends.
-func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
+func _try_ram(other: Node, normal: Vector3, speed: float, at: Vector3) -> void:
 	if _ram_cooldown > 0.0:
 		return
 	# a swipe pass is NOT a collision (§4.2/§4.3): while either saucer is in
@@ -510,11 +513,38 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 												 # theirs comes via their take_hit
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		# boosted contact is a WEAPON (4.4, §3.2) — the mushroom's second use
-		var dmg := Tuning.boost_ram_damage \
-				if _boost and _boost.is_boosting() else Tuning.ram_damage
+		# boosted contact is a WEAPON (4.4, §3.2) — the mushroom's second use, and
+		# SPEED-SCALED since 2026-08-01 ("add ram damage"): the flat number made a
+		# full-speed broadside land exactly like a qualifying scrape, so nobody ever
+		# rammed on purpose. The curve lives in Tuning so the rival shares it.
+		var dmg: float = Tuning.ram_damage_for(frac,
+				_boost != null and _boost.is_boosting())
 		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
+	_ram_fx_at(at, normal, frac)
+
+
+## The ram's own feedback, at the point of contact (2026-08-01 "add ram damage
+## and animations"). Three things the collision had none of: sparks + a shock
+## ring in OUR identity colour (so a hit landing on you names who put it there,
+## exactly like every other thing a saucer emits), a real bang, and a camera kick
+## for the RAMMER — the victim's shake already comes free off `damage_dealt`, and
+## a hit you DEAL that your own camera ignores reads as a hit you didn't land.
+## Everything scales off `frac` on the same curve as the damage, so a qualifying
+## nudge and a full-speed slam are visibly different events.
+## The FX node is built on the first ram of this saucer's life and reused after.
+func _ram_fx_at(at: Vector3, normal: Vector3, frac: float) -> void:
+	var power: float = clampf((frac - Tuning.ram_min_speed_frac)
+			/ maxf(1.0 - Tuning.ram_min_speed_frac, 0.001), 0.0, 1.0)
+	if _ram_fx == null:
+		_ram_fx = RamImpact.new()
+		_ram_fx.name = "RamImpact"
+		add_child(_ram_fx)
+	_ram_fx.flash(at, normal, _identity, power)
+	# a body blow, not an explosion: the wreck bang, pitched well down
+	Sfx.play("boom", at, 0.72, 0.35 + 0.35 * power)
+	if is_in_group("player"):
+		Juice.add_trauma(Tuning.shake_ram_trauma * (0.35 + 0.65 * power))
 
 
 ## Death (real since 3.4) — THE WIPEOUT since 2026-07-27 (user call: "part of
@@ -684,7 +714,10 @@ func _update_visual(delta: float, flat_vel: Vector3) -> void:
 	# the EMP keel rides ON TOP of both, on its own eased clock — a dead saucer
 	# still rocks from whatever hits it, it just hangs over to one side while it does
 	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
+	# ...and so does the critical-health list (HUD_SPEC §2: "listing/wobbling
+	# flight" at the last state) — pitch/roll only, same rule as everything here
+	var dl: Vector3 = _damage.list_rot() if _damage != null else Vector3.ZERO
 	_visual.rotation = Vector3(
-			wob * cos(_wobble_axis) + _tumble_rot.x + keel * cos(_emp_axis),
+			wob * cos(_wobble_axis) + _tumble_rot.x + keel * cos(_emp_axis) + dl.x,
 			0.0,
-			wob * sin(_wobble_axis) + _tumble_rot.z + keel * sin(_emp_axis))
+			wob * sin(_wobble_axis) + _tumble_rot.z + keel * sin(_emp_axis) + dl.z)

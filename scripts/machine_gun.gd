@@ -17,6 +17,12 @@ const SPARK_POOL := 8
 
 var _firing := false
 var _cooldown := 0.0
+## The stream has a beginning and an end now (2026-08-01 sound punch-up): a
+## mechanical spin-up under the first round, a wind-down tail when the stream
+## dies — by release, dry slot, stun or wreck, all of which simply stop _fire
+## from running, which is exactly what the timeout below watches for.
+var _stream_open := false
+var _last_shot := -10.0
 ## Where the barrel is pointing INSIDE the spread cone, in radians off the aim
 ## line (x = yaw, y = pitch). 2026-07-28 user call: the old code re-rolled this
 ## from scratch every shot, so the stream jumped left-right-left like a machine
@@ -115,6 +121,9 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	if _stream_open and _now() - _last_shot > 1.2 / Tuning.gun_fire_rate:
+		_stream_open = false
+		Sfx.play("gun_tail", player.global_position)
 	# barrel settles back to the aim line between bursts, so a fresh trigger pull
 	# always opens near the centre instead of resuming a stale drift
 	if not _firing and _barrel != Vector2.ZERO:
@@ -164,6 +173,10 @@ func _fire() -> void:
 	# clear of the WIDEST saucer's collider (a Mothership's rim is 1.82u), because
 	# the bolt now grows forward from exactly here — see gun_tracer._make_bolt
 	var muzzle := player.global_position + dir * Tuning.gun_muzzle_offset
+	if not _stream_open:
+		_stream_open = true
+		Sfx.play("gun_start", muzzle)   # the spin-up, under the first round
+	_last_shot = _now()
 	Sfx.play("gun", muzzle, randf_range(0.94, 1.06))  # jitter or 10 rounds/s reads as a buzzer
 	var tracer := _next_tracer()
 	tracer.activate(muzzle, dir, player)
@@ -201,6 +214,10 @@ func _offset_dir(dir: Vector3, off: Vector2) -> Vector3:
 	right = right.normalized()
 	var up := right.cross(dir).normalized()
 	return dir.rotated(up, off.x).rotated(right, off.y).normalized()
+
+
+func _now() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
 
 
 func _next_tracer() -> Node3D:

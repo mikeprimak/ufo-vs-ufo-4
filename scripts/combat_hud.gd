@@ -306,9 +306,21 @@ func _draw_timer(cx: float, top: float) -> void:
 	elif t < LOW_TIME:
 		# the last thirty seconds throb — the clock IS the pressure
 		col = COL_HP_LO.lerp(Color(1, 1, 1), 0.3 + 0.3 * sin(_t * 10.0))
-	var r := Rect2(cx - TIMER_PANEL.x * 0.5, top, TIMER_PANEL.x, TIMER_PANEL.y)
+	# ⚑ AND THE LAST TEN GROW IT (2026-08-01 user ask: "game end should have a
+	# warning… or a timer starts getting bigger"). Continuous, not stepped: the
+	# panel and its face swell together from normal at match_warn_s to
+	# +match_warn_clock_swell at 0:00, so the clock is visibly bigger every time
+	# you glance back at it rather than only at the instant it changes. The
+	# banner and the big centred numerals are the loud half of the same beat
+	# (match_intro.gd); this is the half that is always on screen.
+	var swell := 1.0
+	if GameState.match_running and t < Tuning.match_warn_s:
+		var k: float = 1.0 - clampf(t / maxf(Tuning.match_warn_s, 0.001), 0.0, 1.0)
+		swell += Tuning.match_warn_clock_swell * k * k   # squared: it runs away at the end
+	var panel := TIMER_PANEL * swell
+	var r := Rect2(cx - panel.x * 0.5, top, panel.x, panel.y)
 	_panel(r, COL_BG, col.lerp(COL_BG, 0.45), 2, 10)
-	_text_centered(text, r, TIMER_PX, col, true, _bold)
+	_text_centered(text, r, int(TIMER_PX * swell), col, true, _bold)
 
 
 ## Your kills, HUGE in the bottom-left. 2026-08-01 verdict: NO container box —

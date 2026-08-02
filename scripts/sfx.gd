@@ -2,7 +2,8 @@ extends Node
 ## 6.4 EVENT SFX — every game sound except the travel hum, synthesised ONCE at
 ## boot into short PCM buffers (AudioStreamWAV) and played through two small
 ## player pools. NO audio files: licence-clean and potato-cheap — playback is
-## the mixer's job, synthesis is a one-time cost before the menu shows.
+## the mixer's job, synthesis is a one-time cost (menu sounds bake before the
+## menu shows; the rest bakes on a worker thread behind it).
 ##
 ## By-ear discipline (the travel-sound lesson): every recipe below is
 ## reproducible offline via tests/_render_sfx.tscn, which renders the numbered
@@ -12,18 +13,53 @@ extends Node
 ## (sfx_*_gain), one master (sfx_master, 0 = silence everything).
 ##
 ## ROUND 2 (2026-07-31, user: "crunchier. juicier. right now theyre fairly
-## one dimensional"): every one-shot is now LAYERED — a click/crack transient
-## on the front, a sub layer for chest, the voiced body, then tanh drive
-## (_sat — the crunch) and light sample-hold decimation (_decim — the grit)
-## before normalising. The two knobs of juice, applied per-recipe.
+## one dimensional"): every one-shot is LAYERED — a click/crack transient on
+## the front, a sub layer for chest, the voiced body, then tanh drive (_sat —
+## the crunch) and sample-hold decimation (_decim — the grit).
 ##
-## THE ABDUCTION SOUND IS SUSTAINED (same round, user: "the abducting sound is
+## ROUND 5, THE PUNCH-UP (2026-08-01, user: "add depth. multiple sounds per
+## effect. beginnings, ends, variations… less MIDI 1980 beep boop, more deep,
+## real sounding… make it all sound cohesive, like it all comes from the same
+## world"). Four moves, all bake-time — playback cost is unchanged:
+##   · 44.1 kHz bank. The old 22 kHz rate capped everything at 11 kHz and the
+##     grit halved that again — real "crack" lives at 5–15 kHz. The approved
+##     grit VOICE is preserved exactly (GRIT = hold 4 at 44.1 kHz is the same
+##     11 kHz sample-hold as hold 2 was at 22 kHz) but it now applies to the
+##     BODY only: every recipe finishes as _finish(body, air, drive, hold) —
+##     crunch below, clean full-band life above. That split is the whole
+##     "less beep boop" trick.
+##   · VARIANTS. Repetition is the loudest synthetic tell there is: combat
+##     sounds now bake 2–4 seeded variants (VARIANTS below) and play() draws
+##     round-robin-ish, never the same one twice running, plus ±1 dB of level
+##     life. Identity sounds (swipe, kill, the shell) stay single on purpose —
+##     a signature must not vary.
+##   · BAKED SPACE. Outdoor bangs carry the arena's reply baked into their
+##     tails (_slap): two or three delayed, low-passed, quieter copies of the
+##     sound's FRONT — a rifle crack answered by the far wall. Distant fights
+##     rumble instead: boom/blast beyond Tuning.sfx_far_distance swap to
+##     *_far variants with no transient and rolling-thunder tails, which is
+##     what distance actually does to a bang. Zero runtime DSP either way.
+##   · BEGINNINGS AND ENDS. The gun stream opens on a mechanical spin-up
+##     (gun_start) and closes on a wind-down + the last burst echoing back
+##     (gun_tail — wired in machine_gun/rival_gun, fires on release, dry OR
+##     stun: any way the stream dies). A dying saucer sputters through its
+##     tumble (wreck_fall, wired in health._die) so the crash reads
+##     engine-failure → fall → BANG instead of silence → BANG.
+##
+## THE WORLD DNA (what "same world" means here, kept in one place): every
+## body passes the same _sat→_decim(11 kHz) chain; 42 Hz machinery vibrato is
+## the saucer-tech signature (grumble, special, gun_tail's servo, wreck_fall's
+## dying bed — which falls from the travel sound's own 84 Hz); one sub
+## language, 22–60 Hz; one echo room (_slap) on everything that bangs
+## outdoors; and the kill sting stays the mix's ONLY clean upward interval.
+##
+## THE ABDUCTION SOUND IS SUSTAINED (round 2, user: "the abducting sound is
 ## a likke brrrp. it should be a sustained sound that runs while u are
 ## abducting"): the per-grab one-shot is GONE. While anything is in transit the
 ## beam's owner runs the BEAM_LOOP hum (tractor_beam.gd manages fade in/out);
 ## each capture COMPLETING plays the voomp — and the musical pentatonic run
-## (ECONOMY_V2 §11) now rides those completion voomps, per owner, resetting
-## when sfx_run_window lapses.
+## (ECONOMY_V2 §11) rides those completion voomps, per owner, resetting when
+## sfx_run_window lapses. That grammar is user-directed — untouched here.
 ##
 ## Two banked sounds are spent here, exactly where the user reserved them:
 ##   · the droid GRUMBLE phrase (2026-07-28 round 6, Mike on phrase 3: "this
@@ -40,21 +76,38 @@ extends Node
 ## autoload, never through this preload.
 const MatchIntro := preload("res://scripts/match_intro.gd")
 
-const MIX_RATE := 22050
+const MIX_RATE := 44100
+## Sample-hold length that reproduces the APPROVED grit voice: hold 4 at
+## 44.1 kHz steps at 11025 Hz — byte-for-byte the same staircase hold 2 made at
+## 22 kHz. Change MIX_RATE and this must move with it.
+const GRIT := 4
 const POOL_3D := 12                     # simultaneous positional sounds (oldest stolen)
 const POOL_FLAT := 4                    # non-positional (your own ship's voice)
 const RUN_STEPS := [0, 3, 5, 7, 10, 12, 15, 17]  # semitones — minor pentatonic climb
 const HIT_GAP_S := 0.08                 # impact ticks rate-limited (10 rounds/s ≠ 10 ticks/s)
 const GRUMBLE_GAP_S := 1.4              # the hurt voice complains, it doesn't babble
 
+## How many seeded takes each sound bakes. Anything not listed bakes one.
+## Combat repeats constantly → variants; signatures never vary (see header).
+const VARIANTS := {
+	"gun": 4, "hit": 4, "deflect": 3, "voomp": 3, "boom": 3, "scatter": 3,
+	"torpedo": 2, "sniper": 2, "mine_drop": 2, "blast": 2,
+}
+
+## Menu sounds bake synchronously in _ready (the menu is the first thing that
+## can make a sound); everything else bakes on the worker thread behind it.
+const MENU_SOUNDS := ["ui_move", "ui_select", "match_start", "match_end"]
+
 ## Per-sound base level (relative balance, set by ear against each other).
 ## Families map to the Tuning dials so a verdict like "weapons too loud"
 ## is one number.
 const LEVELS := {
 	"beam_loop": 0.4, "voomp": 0.8, "swipe": 0.9,
-	"gun": 0.3, "sniper": 0.8, "torpedo": 0.55, "mine_drop": 0.5, "deflect": 0.5,
+	"gun": 0.3, "gun_start": 0.3, "gun_tail": 0.28,
+	"sniper": 0.8, "torpedo": 0.55, "mine_drop": 0.5, "deflect": 0.5,
 	"scatter": 0.8,
-	"blast": 0.9, "boom": 1.0, "hit": 0.35,
+	"blast": 0.9, "blast_far": 0.6, "boom": 1.0, "boom_far": 0.75, "hit": 0.35,
+	"wreck_fall": 0.6,
 	"grumble": 0.6, "special": 0.5, "whoosh": 0.25, "kill": 0.7,
 	# the shell's own voice (2026-08-01): the two match beats sit up with the
 	# kill sting because they ARE the headline moments; the cursor tick is the
@@ -64,27 +117,38 @@ const LEVELS := {
 }
 const FAMILY := {
 	"beam_loop": "beam", "voomp": "beam", "swipe": "beam",
-	"gun": "weapon", "sniper": "weapon", "torpedo": "weapon",
+	"gun": "weapon", "gun_start": "weapon", "gun_tail": "weapon",
+	"sniper": "weapon", "torpedo": "weapon",
 	"mine_drop": "weapon", "deflect": "weapon", "whoosh": "weapon",
 	"scatter": "weapon",
-	"blast": "boom", "boom": "boom", "hit": "boom",
+	"blast": "boom", "blast_far": "boom", "boom": "boom", "boom_far": "boom",
+	"hit": "boom", "wreck_fall": "boom",
 	"grumble": "voice", "special": "voice", "kill": "voice",
 	"match_start": "ui", "match_end": "ui", "ui_move": "ui", "ui_select": "ui",
 }
 
-var _bank := {}                         # name -> AudioStreamWAV
+var _bank := {}                         # name -> Array[AudioStreamWAV] (variants)
 var _pool: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _pi := 0
 var _fi := 0
 var _runs := {}                         # beam owner -> Vector2(step, last_time_s)
+var _last_v := {}                       # sound -> variant played last (never twice running)
 var _hit_at := -10.0
 var _grumble_at := -10.0
+var _bake_thread: Thread = null
 
 
 func _ready() -> void:
-	for n in synth_names():
-		_bank[n] = _to_wav(synth(n), n == "whoosh" or n == "beam_loop")
+	# the menu can speak the moment it exists…
+	for n in MENU_SOUNDS:
+		_bank[n] = _bake(n)
+	# …and the arena's whole voice bakes behind it (44.1 kHz × variants is real
+	# work now — ~1 s of main-thread stall on the target laptop if done here).
+	# _bank is only ever written on the main thread: the worker builds a local
+	# dict and hands it over via call_deferred.
+	_bake_thread = Thread.new()
+	_bake_thread.start(_bake_rest)
 	for i in POOL_3D:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = Tuning.sfx_unit_size
@@ -99,15 +163,51 @@ func _ready() -> void:
 	GameState.kill_scored.connect(_on_kill)
 
 
+func _bake(sound: String) -> Array:
+	var arr := []
+	for v in int(VARIANTS.get(sound, 1)):
+		arr.append(_to_wav(synth_v(sound, v), sound == "whoosh" or sound == "beam_loop"))
+	return arr
+
+
+func _bake_rest() -> void:
+	var built := {}
+	for n in synth_names():
+		if not MENU_SOUNDS.has(n):
+			built[n] = _bake(n)
+	call_deferred("_adopt_bank", built)
+
+
+func _adopt_bank(built: Dictionary) -> void:
+	for k in built:
+		_bank[k] = built[k]
+	if _bake_thread != null:
+		_bake_thread.wait_to_finish()   # instant: the worker's last act was this call
+		_bake_thread = null
+
+
+func _exit_tree() -> void:
+	if _bake_thread != null:
+		_bake_thread.wait_to_finish()
+		_bake_thread = null
+
+
 ## Positional one-shot. Round-robin steal: with 12 voices the victim of a steal
 ## is always the oldest sound, which is the one you've already heard.
+## A boom/blast farther than sfx_far_distance from the camera plays its baked
+## DISTANT variant instead — a rumble with no transient, which is what distance
+## does to a bang; the 3D attenuation then only has to do level.
 func play(sound: String, at: Vector3, pitch := 1.0, gain := 1.0) -> void:
-	var db := _db(sound, gain)
+	if (sound == "boom" or sound == "blast") and _is_far(at):
+		sound += "_far"
+	if not _bank.has(sound):
+		return                          # boot-thread window only — sub-second
+	var db := _db(sound, gain * randf_range(0.89, 1.12))   # ±1 dB of life
 	if db <= -79.0:
 		return
 	var p := _pool[_pi]
 	_pi = (_pi + 1) % POOL_3D
-	p.stream = _bank[sound]
+	p.stream = _pick(sound)
 	p.global_position = at
 	p.pitch_scale = pitch
 	p.volume_db = db
@@ -116,15 +216,34 @@ func play(sound: String, at: Vector3, pitch := 1.0, gain := 1.0) -> void:
 
 ## Non-positional — your own ship's voice sits under everything, like the hum.
 func play_flat(sound: String, pitch := 1.0, gain := 1.0) -> void:
+	if not _bank.has(sound):
+		return
 	var db := _db(sound, gain)
 	if db <= -79.0:
 		return
 	var p := _flat[_fi]
 	_fi = (_fi + 1) % POOL_FLAT
-	p.stream = _bank[sound]
+	p.stream = _pick(sound)
 	p.pitch_scale = pitch
 	p.volume_db = db
 	p.play()
+
+
+func _pick(sound: String) -> AudioStreamWAV:
+	var arr: Array = _bank[sound]
+	if arr.size() == 1:
+		return arr[0]
+	var vi := randi() % arr.size()
+	if vi == int(_last_v.get(sound, -1)):
+		vi = (vi + 1) % arr.size()
+	_last_v[sound] = vi
+	return arr[vi]
+
+
+func _is_far(at: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null \
+			and cam.global_position.distance_to(at) > Tuning.sfx_far_distance
 
 
 ## The completion voomp, with the pitch run (header). `owner` is the beam's
@@ -144,9 +263,13 @@ func voomp(owner: Node, at: Vector3) -> void:
 
 ## A ready-configured looping 3D player (missile whoosh, beam hum). Doppler
 ## rides the physics step — the camera opts in on its side (chase_camera).
+## Loops are load-bearing for their owners, so a not-yet-baked loop bakes on
+## the spot (main thread; worst case a few ms, boot window only).
 func attach_loop(parent: Node, sound: String) -> AudioStreamPlayer3D:
+	if not _bank.has(sound):
+		_bank[sound] = _bake(sound)
 	var p := AudioStreamPlayer3D.new()
-	p.stream = _bank[sound]
+	p.stream = (_bank[sound] as Array)[0]
 	p.unit_size = Tuning.sfx_unit_size
 	p.max_distance = Tuning.sfx_max_distance
 	p.volume_db = _db(sound, 1.0)
@@ -207,34 +330,47 @@ func _db(sound: String, gain: float) -> float:
 
 # ═══════════════════ SYNTHESIS (static — shared with the render bench) ═══════
 # Every func returns mono float samples at MIX_RATE, peak-normalised to 0.95.
-# Noise uses a FIXED seed per sound: the sampler and the game are byte-equal.
-# The round-2 juice grammar: transient CLICK on the front + SUB underneath the
-# body + _sat (tanh drive = crunch) + _decim (sample-hold = grit) at the end.
+# Noise uses a FIXED seed per sound (+101 per variant): the sampler and the
+# game are byte-equal, and variant v of a sound is the same take forever.
+# The finishing grammar: BODY through _sat (tanh drive = crunch) and _decim
+# (11 kHz sample-hold = grit), then the AIR layer — clean full-band clicks,
+# resonant snaps, sparkle — mixed on top UNprocessed. Crunch below, life above.
 
 static func synth_names() -> Array:
 	return ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 			"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
 			"special", "whoosh", "scatter", "kill",
-			"match_start", "match_end", "ui_move", "ui_select"]
+			"match_start", "match_end", "ui_move", "ui_select",
+			"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far"]
 
 
+## Variant 0 of everything — the canonical take the numbered sampler renders.
 static func synth(sound: String) -> PackedFloat32Array:
+	return synth_v(sound, 0)
+
+
+static func synth_v(sound: String, v: int) -> PackedFloat32Array:
 	match sound:
 		"beam_loop": return _beam_loop()
-		"voomp": return _voomp()
+		"voomp": return _voomp(v)
 		"swipe": return _swipe()
-		"gun": return _gun()
-		"sniper": return _sniper()
-		"torpedo": return _torpedo()
-		"mine_drop": return _mine_drop()
-		"deflect": return _deflect()
-		"scatter": return _scatter()
-		"blast": return _blast()
-		"boom": return _boom()
-		"hit": return _hit()
+		"gun": return _gun(v)
+		"gun_start": return _gun_start()
+		"gun_tail": return _gun_tail()
+		"sniper": return _sniper(v)
+		"torpedo": return _torpedo(v)
+		"mine_drop": return _mine_drop(v)
+		"deflect": return _deflect(v)
+		"scatter": return _scatter(v)
+		"blast": return _blast(v)
+		"blast_far": return _blast_far()
+		"boom": return _boom(v)
+		"boom_far": return _boom_far()
+		"hit": return _hit(v)
 		"grumble": return _grumble()
 		"special": return _special()
 		"kill": return _kill_sting()
+		"wreck_fall": return _wreck_fall()
 		"match_start": return _match_start()
 		"match_end": return _match_end()
 		"ui_move": return _ui_move()
@@ -249,8 +385,8 @@ static func _sat(buf: PackedFloat32Array, drive: float) -> PackedFloat32Array:
 	return buf
 
 
-## Sample-hold decimation — THE grit (hold 2 ≈ an 11 kHz voice in a 22 kHz
-## world; deliberately audible, this is a game about a flying saucer).
+## Sample-hold decimation — THE grit (see GRIT). Deliberately audible: this is
+## a game about a flying saucer. Applied to bodies only, never to air.
 static func _decim(buf: PackedFloat32Array, hold: int) -> PackedFloat32Array:
 	if hold <= 1:
 		return buf
@@ -262,10 +398,80 @@ static func _decim(buf: PackedFloat32Array, hold: int) -> PackedFloat32Array:
 	return buf
 
 
+## Mix `add` into `buf` starting at sample `at`, growing buf as needed.
+static func _mix_into(buf: PackedFloat32Array, add: PackedFloat32Array,
+		at := 0) -> PackedFloat32Array:
+	var need := at + add.size()
+	if buf.size() < need:
+		var old := buf.size()
+		buf.resize(need)
+		for i in range(old, need):
+			buf[i] = 0.0
+	for i in add.size():
+		buf[at + i] += add[i]
+	return buf
+
+
+## The finishing grammar in one call: crunch+grit the body, lay the clean air
+## on top, normalise. Every one-shot ends its recipe here.
+static func _finish(body: PackedFloat32Array, air: PackedFloat32Array,
+		drive: float, hold: int) -> PackedFloat32Array:
+	return _norm(_mix_into(_decim(_sat(body, drive), hold), air))
+
+
+## One-pole low-pass over a whole buffer (echo muffling, distance).
+static func _lowpass(buf: PackedFloat32Array, fc: float) -> PackedFloat32Array:
+	var k := 1.0 - exp(-TAU * fc / MIX_RATE)
+	var lp := 0.0
+	for i in buf.size():
+		lp += k * (buf[i] - lp)
+		buf[i] = lp
+	return buf
+
+
+## Two-pole resonant band-pass (Chamberlin SVF, band output) over a buffer —
+## the "mechanical snap" maker: white noise through this at q 4–6 is a real
+## impact where a raw click is a beep.
+static func _bandpass(buf: PackedFloat32Array, fc: float,
+		q: float) -> PackedFloat32Array:
+	var f := clampf(2.0 * sin(PI * fc / MIX_RATE), 0.0, 0.9)
+	var q1 := 1.0 / maxf(q, 0.5)
+	var low := 0.0
+	var band := 0.0
+	for i in buf.size():
+		low += f * band
+		var high := buf[i] - low - q1 * band
+		band += f * high
+		buf[i] = band
+	return buf
+
+
+## THE ARENA'S REPLY, baked: each tap is a delayed, low-passed, quieter copy of
+## the sound's FRONT (real slapback echoes the transient, not the tail) mixed
+## into an extended tail. taps = [[delay_s, gain, lp_fc], …]. Bake-time only —
+## this is the whole "outdoor world" for the cost of a longer buffer.
+static func _slap(buf: PackedFloat32Array, head_s: float,
+		taps: Array) -> PackedFloat32Array:
+	var head := buf.slice(0, mini(int(head_s * MIX_RATE), buf.size()))
+	for t in taps:
+		var echo := _lowpass(head.duplicate(), t[2])
+		var m := echo.size()
+		for i in m:
+			var w := minf(float(i) / (0.004 * MIX_RATE), 1.0)
+			var rem := float(m - i) / float(m)
+			if rem < 0.3:
+				w *= rem / 0.3           # no click where the echo copy ends
+			echo[i] *= t[1] * w
+		buf = _mix_into(buf, echo, int(t[0] * MIX_RATE))
+	return _norm(buf)
+
+
 ## THE SUSTAINED ABDUCTION HUM — loops while anything is in transit (0.5 s,
 ## exactly periodic: every sine is a multiple of 2 Hz, both AMs divide evenly,
 ## and the noise air is crossfaded). A working machine: low beating pair +
 ## fifth above it throbbing at 8 Hz + a beating shimmer + air.
+## (Recipe user-approved in round 2 — untouched by the punch-up beyond the
+## rate; 0.5 s stays sample-exact at 44.1 kHz.)
 static func _beam_loop() -> PackedFloat32Array:
 	var n := int(0.5 * MIX_RATE)
 	var xf := int(0.06 * MIX_RATE)
@@ -311,12 +517,15 @@ static func _beam_loop() -> PackedFloat32Array:
 ## The capture COMPLETING — a fat swallow: pop transient, detuned body diving
 ## 340→85 Hz with a little throat flutter, sub thump under it, and an upward
 ## flick right at the end (the "gulp!"). Plays the pentatonic run.
-static func _voomp() -> PackedFloat32Array:
+## Variants jitter only the throat flutter and the pop — the dive itself is the
+## run's ladder and must stay put.
+static func _voomp(v: int) -> PackedFloat32Array:
 	var n := int(0.42 * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 67
+	rng.seed = 67 + v * 101
+	var flut := rng.randf_range(23.0, 31.0)
 	var p1 := 0.0; var p2 := 0.0; var ps := 0.0; var pb := 0.0
 	for i in n:
 		var u := float(i) / float(n)
@@ -324,30 +533,32 @@ static func _voomp() -> PackedFloat32Array:
 		var f := 340.0 * pow(85.0 / 340.0, minf(u / 0.9, 1.0))
 		if u > 0.9:                          # the end flick — up a fifth and out
 			f *= 1.0 + 0.5 * (u - 0.9) / 0.1
-		f *= 1.0 + 0.10 * sin(TAU * 27.0 * t)
+		f *= 1.0 + 0.10 * sin(TAU * flut * t)
 		p1 = fmod(p1 + TAU * f * 1.011 / MIX_RATE, TAU)
 		p2 = fmod(p2 + TAU * f * 0.989 / MIX_RATE, TAU)
 		ps = fmod(ps + TAU * 70.0 * pow(0.6, u) / MIX_RATE, TAU)
 		var a := minf(float(i) / (0.006 * MIX_RATE), 1.0) * pow(1.0 - u, 1.1)
-		var v := ((sin(p1) + sin(p2)) * 0.5 + 0.45 * sin(2.0 * p1)) * a
-		v += sin(ps) * 0.7 * pow(1.0 - u, 2.2)          # the sub thump
+		var w := ((sin(p1) + sin(p2)) * 0.5 + 0.45 * sin(2.0 * p1)) * a
+		w += sin(ps) * 0.7 * pow(1.0 - u, 2.2)          # the sub thump
 		if u < 0.03:                                     # the wet pop on the front
 			pb = fmod(pb + TAU * 900.0 / MIX_RATE, TAU)
-			v += (sin(pb) * 0.7 + rng.randf_range(-1.0, 1.0) * 0.5) * (1.0 - u / 0.03)
-		out[i] = v
+			w += (sin(pb) * 0.7 + rng.randf_range(-1.0, 1.0) * 0.5) * (1.0 - u / 0.03)
+		out[i] = w
 	return _norm(_sat(out, 1.9))
 
 
 ## THE SWIPE (WEAPONS_SPEC §4.4 — "distinct sound cue", the signature move):
 ## a gritty rising whoosh-and-sweep with a bright two-note "got it" on top.
-## Nothing else in the mix rises like this, which is the point.
+## Nothing else in the mix rises like this, which is the point. Single take —
+## a signature must not vary. The "got it" notes ride in the AIR layer now so
+## they ring clean above the grit.
 static func _swipe() -> PackedFloat32Array:
 	var n := int(0.55 * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	var ph := 0.0; var psub := 0.0; var lp := 0.0; var b1 := 0.0; var b2 := 0.0
+	var ph := 0.0; var psub := 0.0; var lp := 0.0
 	for i in n:
 		var u := float(i) / float(n)
 		var t := float(i) / float(MIX_RATE)
@@ -357,191 +568,333 @@ static func _swipe() -> PackedFloat32Array:
 		var fc := 400.0 * pow(3600.0 / 400.0, u)
 		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
 		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
-		var v := (sin(ph) + 0.4 * sin(2.0 * ph)) * 0.6 * sin(PI * minf(u * 1.2, 1.0)) \
+		out[i] = (sin(ph) + 0.4 * sin(2.0 * ph)) * 0.6 * sin(PI * minf(u * 1.2, 1.0)) \
 				+ sin(psub) * 0.35 * sin(PI * minf(u * 1.2, 1.0)) \
 				+ lp * 0.6 * u
+	var air := PackedFloat32Array()
+	air.resize(n)
+	var b1 := 0.0; var b2 := 0.0
+	for i in n:
+		var u := float(i) / float(n)
 		b1 = fmod(b1 + TAU * 1400.0 / MIX_RATE, TAU)
 		b2 = fmod(b2 + TAU * 1870.0 / MIX_RATE, TAU)
 		if u >= 0.58 and u < 0.67:
-			v += sin(b1) * sin(PI * (u - 0.58) / 0.09) * 0.9
+			air[i] += (sin(b1) + 0.3 * sin(2.0 * b1)) * sin(PI * (u - 0.58) / 0.09) * 0.75
 		if u >= 0.72 and u < 0.83:
-			v += sin(b2) * sin(PI * (u - 0.72) / 0.11) * 0.9
-		out[i] = v
-	return _norm(_decim(_sat(out, 1.7), 2))
+			air[i] += (sin(b2) + 0.3 * sin(2.0 * b2)) * sin(PI * (u - 0.72) / 0.11) * 0.75
+	return _finish(out, air, 1.7, GRIT)
 
 
 ## One machine-gun round: click transient, noise crack, a fast falling zap and
-## a body thump under it — driven hard and decimated. Short: it fires at 10/s.
-static func _gun() -> PackedFloat32Array:
+## a body thump under it — driven hard and decimated, with a clean resonant
+## SNAP in the air layer (the part the old 11 kHz voice physically couldn't
+## say). Short: it fires at 10/s. Four takes, round-robin.
+static func _gun(v: int) -> PackedFloat32Array:
 	var n := int(0.085 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+	rng.seed = 7 + v * 101
+	var fz := rng.randf_range(1150.0, 1400.0)
+	var ft := rng.randf_range(175.0, 205.0)
 	var ph := 0.0; var pt := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var f := 1250.0 * pow(600.0 / 1250.0, u)
+		var f := fz * pow(600.0 / fz, u)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
-		pt = fmod(pt + TAU * 190.0 * pow(120.0 / 190.0, u) / MIX_RATE, TAU)
-		var v := (sin(ph) + 0.4 * sin(2.0 * ph)) * exp(-6.0 * u)
-		v += sin(pt) * 0.6 * exp(-4.0 * u)               # the thump under the zap
-		if i < int(0.003 * MIX_RATE):                    # the click on the very front
-			v += rng.randf_range(-1.0, 1.0)
-		elif u < 0.25:
-			v += rng.randf_range(-1.0, 1.0) * 0.6 * (1.0 - u / 0.25)
-		out[i] = v
-	return _norm(_decim(_sat(out, 2.2), 2))
+		pt = fmod(pt + TAU * ft * pow(120.0 / ft, u) / MIX_RATE, TAU)
+		var w := (sin(ph) + 0.4 * sin(2.0 * ph)) * exp(-6.0 * u)
+		w += sin(pt) * 0.6 * exp(-4.0 * u)               # the thump under the zap
+		if u < 0.25:
+			w += rng.randf_range(-1.0, 1.0) * 0.6 * (1.0 - u / 0.25)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.002 * MIX_RATE):                      # the click, now full-band
+		air[i] += rng.randf_range(-1.0, 1.0) * 0.9 * (1.0 - float(i) / (0.002 * MIX_RATE))
+	var snap := PackedFloat32Array()
+	snap.resize(int(0.014 * MIX_RATE))
+	for i in snap.size():
+		snap[i] = rng.randf_range(-1.0, 1.0)
+	snap = _bandpass(snap, rng.randf_range(2300.0, 3200.0), 5.0)
+	for i in snap.size():
+		snap[i] *= 0.5 * exp(-8.0 * float(i) / float(snap.size()))
+	air = _mix_into(air, snap, 0)
+	return _finish(body, air, 2.2, GRIT)
+
+
+## THE STREAM OPENING (punch-up round — beginnings): a low mechanical knock,
+## a double latch click and a rising servo whirr (42 Hz machinery vibrato —
+## house signature) layered under the first round. ~0.1 s: felt, not heard.
+static func _gun_start() -> PackedFloat32Array:
+	var n := int(0.1 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 83
+	var ph := 0.0; var psv := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var t := float(i) / float(MIX_RATE)
+		var f := 130.0 * pow(70.0 / 130.0, u)
+		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
+		var w := sin(ph) * pow(1.0 - u, 1.8) * 1.1       # the knock
+		if u > 0.15:                                     # the servo spinning up
+			var us := (u - 0.15) / 0.85
+			var fs := 300.0 * pow(560.0 / 300.0, us) * (1.0 + 0.08 * sin(TAU * 42.0 * t))
+			psv = fmod(psv + TAU * fs / MIX_RATE, TAU)
+			w += sin(psv) * 0.25 * sin(PI * us)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for c in 2:                                          # the double latch
+		var at := int(float(c) * 0.018 * MIX_RATE)
+		for j in int(0.002 * MIX_RATE):
+			air[at + j] += rng.randf_range(-1.0, 1.0) * (0.8 - 0.3 * float(c)) \
+					* (1.0 - float(j) / (0.002 * MIX_RATE))
+	return _finish(body, air, 1.8, GRIT)
+
+
+## THE STREAM CLOSING (punch-up round — ends): release thunk, the turret servo
+## spinning DOWN (42 Hz vibrato again), a gas hiss falling away — and the last
+## burst coming back off the arena as two faint mid-band echoes. Fires from
+## machine_gun/rival_gun whenever the stream dies: release, dry, stun, wreck.
+static func _gun_tail() -> PackedFloat32Array:
+	var n := int(0.5 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 89
+	var ph := 0.0; var psv := 0.0; var lp := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var t := float(i) / float(MIX_RATE)
+		var w := 0.0
+		if u < 0.2:                                      # the release thunk
+			var ut := u / 0.2
+			ph = fmod(ph + TAU * (150.0 * pow(80.0 / 150.0, ut)) / MIX_RATE, TAU)
+			w += sin(ph) * pow(1.0 - ut, 1.6)
+		var fs := 520.0 * pow(170.0 / 520.0, u) * (1.0 + 0.10 * sin(TAU * 42.0 * t))
+		psv = fmod(psv + TAU * fs / MIX_RATE, TAU)
+		w += (sin(psv) + 0.2 * sin(2.0 * psv)) * 0.35 * pow(1.0 - u, 1.2)
+		var fc := 1800.0 * pow(400.0 / 1800.0, u)        # the gas hiss settling
+		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
+		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
+		w += lp * 0.3 * pow(1.0 - u, 1.6)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.002 * MIX_RATE):
+		air[i] += rng.randf_range(-1.0, 1.0) * 0.7 * (1.0 - float(i) / (0.002 * MIX_RATE))
+	# the last rounds answered by the far wall — the same room _slap bakes
+	for e in [[0.16, 0.22], [0.31, 0.12]]:
+		var blip := PackedFloat32Array()
+		blip.resize(int(0.018 * MIX_RATE))
+		for i in blip.size():
+			blip[i] = rng.randf_range(-1.0, 1.0)
+		blip = _bandpass(blip, 1400.0, 3.0)
+		for i in blip.size():
+			blip[i] *= e[1] * exp(-6.0 * float(i) / float(blip.size()))
+		air = _mix_into(air, blip, int(e[0] * MIX_RATE))
+	return _finish(body, air, 1.8, GRIT)
 
 
 ## The sniper shot: crack, sub punch in the chest, a bright bolt falling four
-## octaves, and a thin shimmer hanging where the beam was.
-static func _sniper() -> PackedFloat32Array:
+## octaves, a thin shimmer hanging where the beam was — and now the arena
+## answering: three low-passed slaps walking away, the rifle-in-a-valley tell.
+static func _sniper(v: int) -> PackedFloat32Array:
 	var n := int(0.5 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 13
+	rng.seed = 13 + v * 101
+	var fsh := rng.randf_range(2100.0, 2350.0)
 	var ph := 0.0; var psub := 0.0; var s1 := 0.0; var s2 := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var v := 0.0
+		var w := 0.0
 		if u < 0.022:
-			v += rng.randf_range(-1.0, 1.0) * (1.0 - u / 0.022) * 1.2
+			w += rng.randf_range(-1.0, 1.0) * (1.0 - u / 0.022) * 0.8
 		if u < 0.24:                                     # the chest punch
-			psub = fmod(psub + TAU * 90.0 * pow(50.0 / 90.0, u / 0.24) / MIX_RATE, TAU)
-			v += sin(psub) * pow(1.0 - u / 0.24, 1.5) * 0.9
+			psub = fmod(psub + TAU * 90.0 * pow(46.0 / 90.0, u / 0.24) / MIX_RATE, TAU)
+			w += sin(psub) * pow(1.0 - u / 0.24, 1.5) * 1.0
 		var us := minf(u / 0.7, 1.0)
 		var f := 1700.0 * pow(175.0 / 1700.0, us)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
-		v += (sin(ph) + 0.45 * sin(2.0 * ph) + 0.18 * sin(3.0 * ph)) \
+		w += (sin(ph) + 0.45 * sin(2.0 * ph) + 0.18 * sin(3.0 * ph)) \
 				* pow(1.0 - u, 1.2) * 0.8
-		s1 = fmod(s1 + TAU * 2200.0 * 1.003 / MIX_RATE, TAU)
-		s2 = fmod(s2 + TAU * 2200.0 * 0.997 / MIX_RATE, TAU)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.003 * MIX_RATE):                      # the crack, full-band now
+		air[i] += rng.randf_range(-1.0, 1.0) * 1.1 * (1.0 - float(i) / (0.003 * MIX_RATE))
+	var ping := PackedFloat32Array()
+	ping.resize(int(0.012 * MIX_RATE))
+	for i in ping.size():
+		ping[i] = rng.randf_range(-1.0, 1.0)
+	ping = _bandpass(ping, 3600.0, 6.0)
+	for i in ping.size():
+		ping[i] *= 0.5 * exp(-7.0 * float(i) / float(ping.size()))
+	air = _mix_into(air, ping, 0)
+	for i in n:                                          # the hanging shimmer, clean
+		var u := float(i) / float(n)
+		s1 = fmod(s1 + TAU * fsh * 1.003 / MIX_RATE, TAU)
+		s2 = fmod(s2 + TAU * fsh * 0.997 / MIX_RATE, TAU)
 		if u > 0.25:
-			v += (sin(s1) + sin(s2)) * 0.5 * 0.16 * sin(PI * (u - 0.25) / 0.75)
-		out[i] = v
-	return _norm(_decim(_sat(out, 1.9), 2))
+			air[i] += (sin(s1) + sin(s2)) * 0.5 * 0.14 * sin(PI * (u - 0.25) / 0.75)
+	var out := _finish(body, air, 1.9, GRIT)
+	return _slap(out, 0.08, [[0.14, 0.28, 1400.0], [0.27, 0.15, 900.0],
+			[0.43, 0.08, 550.0]])
 
 
 ## Torpedo launch: a driven chest thump, gritty exhaust noise swelling as it
-## leaves, crackle sparks, and a low rumble under all of it.
-static func _torpedo() -> PackedFloat32Array:
+## leaves, an intake chuff and clean crackle sparks in the air, a low rumble
+## under all of it — and one soft slap off the nearest structure.
+static func _torpedo(v: int) -> PackedFloat32Array:
 	var n := int(0.55 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 23
+	rng.seed = 23 + v * 101
 	var ph := 0.0; var pr := 0.0; var lp := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var v := 0.0
+		var w := 0.0
 		if u < 0.3:
 			var ut := u / 0.3
-			var f := 85.0 * pow(40.0 / 85.0, ut)
+			var f := 85.0 * pow(38.0 / 85.0, ut)
 			ph = fmod(ph + TAU * f / MIX_RATE, TAU)
-			v += sin(ph) * pow(1.0 - ut, 1.8) * 1.3
+			w += sin(ph) * pow(1.0 - ut, 1.8) * 1.3
 		var fc := 500.0 * pow(2600.0 / 500.0, u)
 		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
 		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
-		v += lp * pow(sin(PI * minf(u * 1.2, 1.0)), 1.5) * 0.9
+		w += lp * pow(sin(PI * minf(u * 1.2, 1.0)), 1.5) * 0.9
 		pr = fmod(pr + TAU * 168.0 / MIX_RATE, TAU)
-		v += sin(pr) * 0.18 * (1.0 - u)
-		out[i] = v
-	# exhaust crackle — a few sparks as it clears the tube
-	for c in 6:
+		w += sin(pr) * 0.18 * (1.0 - u)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	var chuff := PackedFloat32Array()
+	chuff.resize(int(0.08 * MIX_RATE))
+	for i in chuff.size():
+		chuff[i] = rng.randf_range(-1.0, 1.0)
+	chuff = _bandpass(chuff, 900.0, 2.0)
+	for i in chuff.size():
+		chuff[i] *= 0.4 * sin(PI * float(i) / float(chuff.size()))
+	air = _mix_into(air, chuff, 0)
+	for c in 6:                                          # sparks clear the tube, clean
 		var at := int(rng.randf_range(0.08, 0.4) * MIX_RATE)
 		var amp := rng.randf_range(0.2, 0.4)
 		for j in int(0.012 * MIX_RATE):
 			if at + j < n:
-				out[at + j] += rng.randf_range(-1.0, 1.0) * amp \
+				air[at + j] += rng.randf_range(-1.0, 1.0) * amp \
 						* exp(-10.0 * float(j) / (0.012 * MIX_RATE))
-	return _norm(_decim(_sat(out, 2.0), 2))
+	var out := _finish(body, air, 2.0, GRIT)
+	return _slap(out, 0.12, [[0.18, 0.18, 700.0], [0.33, 0.09, 450.0]])
 
 
-## Mine hitting the dirt: click, low mechanical thunk, and a short metallic
-## ring so it sounds ARMED, not dropped.
-static func _mine_drop() -> PackedFloat32Array:
-	var n := int(0.2 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+## Mine hitting the dirt: click, low mechanical thunk, a short metallic ring —
+## and then a clean two-blip arming chirp, so it sounds ARMED, not dropped.
+static func _mine_drop(v: int) -> PackedFloat32Array:
+	var n := int(0.24 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 29
+	rng.seed = 29 + v * 101
+	var f0 := rng.randf_range(160.0, 190.0)
 	var ph := 0.0; var pm := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var f := 175.0 * pow(85.0 / 175.0, u)
+		var f := f0 * pow(85.0 / f0, u)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
 		pm = fmod(pm + TAU * 620.0 / MIX_RATE, TAU)
-		var v := sin(ph) * pow(1.0 - u, 2.0) * 1.1
-		v += sin(pm) * 0.35 * exp(-6.0 * u)              # the metallic ring
+		var w := sin(ph) * pow(1.0 - u, 2.0) * 1.1
+		w += sin(pm) * 0.35 * exp(-6.0 * u)              # the metallic ring
 		if u < 0.04:
-			v += rng.randf_range(-1.0, 1.0) * 0.7 * (1.0 - u / 0.04)
-		out[i] = v
-	return _norm(_sat(out, 1.8))
+			w += rng.randf_range(-1.0, 1.0) * 0.7 * (1.0 - u / 0.04)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for c in 2:                                          # armed: blip-blip, electronics-clean
+		var at := int((0.11 + 0.045 * float(c)) * MIX_RATE)
+		var m := int(0.03 * MIX_RATE)
+		var p := 0.0
+		for j in m:
+			if at + j >= n:
+				break
+			var uj := float(j) / float(m)
+			p = fmod(p + TAU * (980.0 + 340.0 * uj + 180.0 * float(c)) / MIX_RATE, TAU)
+			air[at + j] += sin(p) * (0.3 - 0.05 * float(c)) * sin(PI * uj)
+	return _finish(body, air, 1.8, 1)
 
 
-## A shot glancing off a shield: a hard ping transient into two glassy detuned
-## pairs ringing briefly — unmistakably "bounced", not "landed".
-static func _deflect() -> PackedFloat32Array:
-	var n := int(0.18 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+## A shot glancing off a shield — rebuilt as MODAL METAL (punch-up round): the
+## old clean detuned pairs read as an organ chord; real struck metal rings
+## INHARMONIC partials with the high ones dying first. Hard ping transient in
+## the air, three takes at different strike points. Unmistakably "bounced".
+static func _deflect(v: int) -> PackedFloat32Array:
+	var n := int(0.22 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
-	var p := [0.0, 0.0, 0.0, 0.0]
-	var fs := [1750.0 * 1.004, 1750.0 * 0.996, 2640.0 * 1.004, 2640.0 * 0.996]
-	var amps := [1.0, 1.0, 0.6, 0.6]
+	rng.seed = 31 + v * 101
+	var base: float = [1520.0, 1680.0, 1840.0][v % 3]
+	var ratios := [1.0, 2.32, 3.01, 4.25]
+	var amps := [1.0, 0.55, 0.4, 0.22]
+	var p := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	for i in n:
 		var u := float(i) / float(n)
-		var v := 0.0
+		var w := 0.0
 		for j in 4:
-			p[j] = fmod(p[j] + TAU * fs[j] / MIX_RATE, TAU)
-			v += sin(p[j]) * amps[j]
-		v *= 0.3 * exp(-5.0 * u)
-		if i < int(0.002 * MIX_RATE):
-			v += rng.randf_range(-1.0, 1.0) * 1.0
-		elif u < 0.05:
-			v += rng.randf_range(-1.0, 1.0) * 0.4 * (1.0 - u / 0.05)
-		out[i] = v
-	return _norm(_sat(out, 1.4))
+			var fj: float = base * ratios[j]
+			p[j * 2] = fmod(p[j * 2] + TAU * fj * 1.0025 / MIX_RATE, TAU)
+			p[j * 2 + 1] = fmod(p[j * 2 + 1] + TAU * fj * 0.9975 / MIX_RATE, TAU)
+			w += (sin(p[j * 2]) + sin(p[j * 2 + 1])) * 0.5 * amps[j] \
+					* exp(-(4.0 + 4.0 * float(j)) * u)
+		body[i] = w * 0.4
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.002 * MIX_RATE):                      # the ping, full-band
+		air[i] += rng.randf_range(-1.0, 1.0) * 1.0 * (1.0 - float(i) / (0.002 * MIX_RATE))
+	var spark := PackedFloat32Array()
+	spark.resize(int(0.01 * MIX_RATE))
+	for i in spark.size():
+		spark[i] = rng.randf_range(-1.0, 1.0)
+	spark = _bandpass(spark, base * 4.1, 5.0)
+	for i in spark.size():
+		spark[i] *= 0.4 * exp(-8.0 * float(i) / float(spark.size()))
+	air = _mix_into(air, spark, 0)
+	return _finish(body, air, 1.4, 1)
 
 
 ## THE SCATTER BEAM — its OWN voice since 2026-07-31 round 4 (user: "I dont
-## like the sound. Try again with the sound effect"). It had none: the weapon
-## borrowed the radial blast pitched up plus one machine-gun round, so the thing
-## that throws twenty-five separate beams arrived as a single generic thump.
-##
-## The recipe is the weapon's own construction. Twenty micro-ZAPS, each a
-## falling sweep with its own pitch, length and level, scattered over the first
-## 70 ms so they fuse into ONE ragged rip rather than a clean bang — the same
-## trick the cone itself plays with geometry. Under them a short sub kick for
-## the shoulder, a hard crack on the very front for the barrel, and a filtered
-## noise wash falling away behind, which is the spray dispersing. Deliberately
-## NOT a boom: nothing else in the mix rips, and this weapon should be
-## identifiable from the next district without looking.
-static func _scatter() -> PackedFloat32Array:
+## like the sound. Try again with the sound effect"). The recipe is the
+## weapon's own construction: twenty micro-ZAPS, each with its own pitch,
+## length and level, scattered over the first 70 ms so they fuse into ONE
+## ragged rip rather than a clean bang — the same trick the cone plays with
+## geometry. Sub kick for the shoulder, barrel crack and spray hiss in the
+## air, and the arena slaps back. Three takes: every volley is a new scatter,
+## which is exactly what the weapon does.
+static func _scatter(v: int) -> PackedFloat32Array:
 	var n := int(0.4 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 71
+	rng.seed = 71 + v * 101
 	var ph := 0.0; var lp := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var v := 0.0
+		var w := 0.0
 		if u < 0.35:                                    # the shoulder kick
 			var uk := u / 0.35
 			var f := 130.0 * pow(45.0 / 130.0, uk)
 			ph = fmod(ph + TAU * f / MIX_RATE, TAU)
-			v += sin(ph) * pow(1.0 - uk, 2.0) * 1.1
+			w += sin(ph) * pow(1.0 - uk, 2.0) * 1.1
 		var fc := 5200.0 * pow(420.0 / 5200.0, u)       # the spray dispersing
 		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
 		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
-		v += lp * exp(-4.5 * u) * 0.85
-		if i < int(0.0025 * MIX_RATE):                  # the crack off the barrel
-			v += rng.randf_range(-1.0, 1.0) * 1.5
-		out[i] = v
+		w += lp * exp(-4.5 * u) * 0.85
+		body[i] = w
 	# THE TWENTY BOLTS — each its own start, pitch, length and level
 	for b in 20:
 		var at := int(rng.randf_range(0.0, 0.07) * MIX_RATE)
@@ -555,23 +908,37 @@ static func _scatter() -> PackedFloat32Array:
 				break
 			var uj := float(j) / float(m)
 			p = fmod(p + TAU * (f0 * pow(f1 / f0, uj)) / MIX_RATE, TAU)
-			out[at + j] += (sin(p) + 0.35 * sin(2.0 * p)) * amp * pow(1.0 - uj, 1.6)
-	return _norm(_decim(_sat(out, 2.1), 2))
+			body[at + j] += (sin(p) + 0.35 * sin(2.0 * p)) * amp * pow(1.0 - uj, 1.6)
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.0025 * MIX_RATE):                    # the crack off the barrel
+		air[i] += rng.randf_range(-1.0, 1.0) * 1.4 * (1.0 - float(i) / (0.0025 * MIX_RATE))
+	var spray := PackedFloat32Array()
+	spray.resize(int(0.06 * MIX_RATE))
+	for i in spray.size():
+		spray[i] = rng.randf_range(-1.0, 1.0)
+	spray = _bandpass(spray, 4200.0, 1.5)
+	for i in spray.size():
+		spray[i] *= 0.4 * exp(-4.0 * float(i) / float(spray.size()))
+	air = _mix_into(air, spray, 0)
+	var out := _finish(body, air, 2.1, GRIT)
+	return _slap(out, 0.1, [[0.16, 0.2, 900.0], [0.29, 0.1, 550.0]])
 
 
 ## The radial blast: a full-band crack, a deep driven boom and an energy-wave
-## ring modulation riding the middle — pressure, not shrapnel.
-static func _blast() -> PackedFloat32Array:
+## ring modulation riding the middle — pressure, not shrapnel. The sub now
+## dives to 24 Hz (the new rate holds it) and the wave answers off the arena.
+static func _blast(v: int) -> PackedFloat32Array:
 	var n := int(0.85 * MIX_RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
+	var body := PackedFloat32Array()
+	body.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 37
+	rng.seed = 37 + v * 101
 	var ph := 0.0; var pr := 0.0; var lp := 0.0
 	for i in n:
 		var u := float(i) / float(n)
 		var t := float(i) / float(MIX_RATE)
-		var f := 52.0 * pow(28.0 / 52.0, u)
+		var f := 48.0 * pow(24.0 / 48.0, u)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
 		var fc := 3000.0 * pow(280.0 / 3000.0, u)
 		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
@@ -579,72 +946,135 @@ static func _blast() -> PackedFloat32Array:
 		pr = fmod(pr + TAU * 340.0 / MIX_RATE, TAU)
 		var ring := sin(pr) * (0.5 + 0.5 * sin(TAU * 47.0 * t)) * 0.3 \
 				* sin(PI * minf(u / 0.6, 1.0))
-		var v := sin(ph) * 1.3 + lp * 0.8 + ring
-		if i < int(0.01 * MIX_RATE):                     # the crack
-			v += rng.randf_range(-1.0, 1.0) * 1.5 * (1.0 - float(i) / (0.01 * MIX_RATE))
-		out[i] = v * minf(float(i) / (0.004 * MIX_RATE), 1.0) * pow(1.0 - u, 1.6)
-	return _norm(_decim(_sat(out, 2.0), 2))
+		var w := sin(ph) * 1.3 + lp * 0.8 + ring
+		body[i] = w * minf(float(i) / (0.004 * MIX_RATE), 1.0) * pow(1.0 - u, 1.6)
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.01 * MIX_RATE):                       # the crack
+		air[i] += rng.randf_range(-1.0, 1.0) * 1.3 * (1.0 - float(i) / (0.01 * MIX_RATE))
+	var out := _finish(body, air, 2.0, GRIT)
+	return _slap(out, 0.14, [[0.19, 0.22, 600.0], [0.34, 0.12, 400.0]])
 
 
-## THE explosion — wrecks, torpedo impacts, mines (pitched/scaled per use):
-## crack, a hard-driven sub, a falling noise wash, an AM growl in the tail and
-## plenty of crackle.
-static func _boom() -> PackedFloat32Array:
-	var n := int(1.25 * MIX_RATE)
+## The radial blast heard from ACROSS the arena: no crack (distance ate it),
+## slow bloom, the 340 Hz wave as a memory, rolling away. Swapped in by play()
+## beyond sfx_far_distance.
+static func _blast_far() -> PackedFloat32Array:
+	var n := int(1.1 * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 43
+	rng.seed = 97
+	var ph := 0.0; var pr := 0.0; var lp := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var t := float(i) / float(MIX_RATE)
+		var f := 40.0 * pow(22.0 / 40.0, u)
+		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
+		var fc := 500.0 * pow(160.0 / 500.0, u)
+		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
+		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
+		pr = fmod(pr + TAU * 340.0 / MIX_RATE, TAU)
+		var w := sin(ph) * 1.1 * pow(1.0 - u, 1.2) + lp * exp(-2.5 * u) \
+				+ sin(pr) * 0.12 * exp(-4.0 * u) * (0.5 + 0.5 * sin(TAU * 11.0 * t))
+		out[i] = w * minf(u / 0.035, 1.0)                # distance rounds the attack off
+	return _norm(_sat(out, 1.8))
+
+
+## THE explosion — wrecks, torpedo impacts, mines (pitched/scaled per use):
+## crack, a hard-driven sub diving to 24 Hz, a falling noise wash, an AM growl
+## in the tail, clean debris crackle in the air — and the arena's triple reply
+## walking away behind it. Three takes.
+static func _boom(v: int) -> PackedFloat32Array:
+	var n := int(1.3 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 43 + v * 101
+	var f0 := rng.randf_range(60.0, 70.0)
 	var ph := 0.0; var lp := 0.0
 	for i in n:
 		var u := float(i) / float(n)
 		var t := float(i) / float(MIX_RATE)
-		var f := 70.0 * pow(26.0 / 70.0, u)
+		var f := f0 * pow(24.0 / f0, u)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
 		var fc := 2600.0 * pow(200.0 / 2600.0, u)
 		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
 		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
 		var growl := 1.0 + 0.25 * sin(TAU * 13.0 * t) * u   # the tail rolls
-		var v := sin(ph) * pow(1.0 - u, 1.4) * 1.5 + lp * exp(-3.6 * u) * growl
-		if i < int(0.008 * MIX_RATE):                    # the crack
-			v += rng.randf_range(-1.0, 1.0) * 1.6 * (1.0 - float(i) / (0.008 * MIX_RATE))
-		out[i] = v * minf(float(i) / (0.003 * MIX_RATE), 1.0)
-	# crackle: debris ticks scattered through the first ~0.8s
-	for c in 18:
+		var w := sin(ph) * pow(1.0 - u, 1.4) * 1.5 + lp * exp(-3.6 * u) * growl
+		body[i] = w * minf(float(i) / (0.003 * MIX_RATE), 1.0)
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.008 * MIX_RATE):                      # the crack
+		air[i] += rng.randf_range(-1.0, 1.0) * 1.4 * (1.0 - float(i) / (0.008 * MIX_RATE))
+	for c in 18:                                         # debris, clean and bright now
 		var at := int(rng.randf_range(0.03, 0.8) * MIX_RATE)
-		var amp := rng.randf_range(0.3, 0.6) * (1.0 - float(at) / float(n))
+		var amp := rng.randf_range(0.25, 0.5) * (1.0 - float(at) / float(n))
 		for j in int(0.03 * MIX_RATE):
 			if at + j < n:
-				out[at + j] += rng.randf_range(-1.0, 1.0) * amp \
+				air[at + j] += rng.randf_range(-1.0, 1.0) * amp \
 						* exp(-7.0 * float(j) / (0.03 * MIX_RATE))
-	return _norm(_decim(_sat(out, 2.5), 2))
+	var out := _finish(body, air, 2.5, GRIT)
+	return _slap(out, 0.15, [[0.22, 0.25, 500.0], [0.41, 0.14, 350.0],
+			[0.63, 0.08, 250.0]])
 
 
-## The impact tick — one per damage event (rate-limited), small but with a
-## knuckle: click + falling knock, driven.
-static func _hit() -> PackedFloat32Array:
-	var n := int(0.07 * MIX_RATE)
+## A wreck going up on the FAR side of the arena: pure rolling thunder — no
+## crack, no debris, a 30 Hz floor and a long airy roll. Swapped in by play()
+## beyond sfx_far_distance; distant battles should be weather, not clicks.
+static func _boom_far() -> PackedFloat32Array:
+	var n := int(1.7 * MIX_RATE)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 47
+	rng.seed = 101
+	var ph := 0.0; var lp := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var t := float(i) / float(MIX_RATE)
+		var f := 34.0 * pow(22.0 / 34.0, u)
+		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
+		var fc := 420.0 * pow(150.0 / 420.0, u)
+		var k := 1.0 - exp(-TAU * fc / MIX_RATE)
+		lp += k * (rng.randf_range(-1.0, 1.0) - lp)
+		var roll := 1.0 + 0.3 * u * sin(TAU * 9.0 * t)
+		var w := sin(ph) * 1.2 * pow(1.0 - u, 1.3) + lp * exp(-2.2 * u) * roll
+		out[i] = w * minf(u / 0.04, 1.0)                 # the attack arrives rounded
+	var shaped := _norm(_sat(out, 1.8))
+	return _slap(shaped, 0.3, [[0.35, 0.3, 300.0], [0.7, 0.18, 220.0],
+			[1.05, 0.1, 180.0]])
+
+
+## The impact tick — one per damage event (rate-limited), small but with a
+## knuckle: click + falling knock, driven. Four takes so a stream of hits
+## reads as hammering, not a metronome.
+static func _hit(v: int) -> PackedFloat32Array:
+	var n := int(0.07 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 47 + v * 101
+	var f0 := rng.randf_range(235.0, 295.0)
 	var ph := 0.0
 	for i in n:
 		var u := float(i) / float(n)
-		var f := 260.0 * pow(110.0 / 260.0, u)
+		var f := f0 * pow(110.0 / f0, u)
 		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
-		var v := (sin(ph) + 0.35 * sin(2.0 * ph)) * exp(-6.0 * u)
-		if i < int(0.002 * MIX_RATE):
-			v += rng.randf_range(-1.0, 1.0) * 1.0
-		else:
-			v += rng.randf_range(-1.0, 1.0) * 0.2 * exp(-9.0 * u)
-		out[i] = v
-	return _norm(_sat(out, 2.0))
+		var w := (sin(ph) + 0.35 * sin(2.0 * ph)) * exp(-6.0 * u)
+		w += rng.randf_range(-1.0, 1.0) * 0.2 * exp(-9.0 * u)
+		body[i] = w
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for i in int(0.002 * MIX_RATE):
+		air[i] += rng.randf_range(-1.0, 1.0) * 0.9 * (1.0 - float(i) / (0.002 * MIX_RATE))
+	return _finish(body, air, 2.0, 1)
 
 
 ## The hurt voice — the banked droid GRUMBLE, from tests/_render_scapes.gd
 ## phrase 3 (340→215 Hz, 42 Hz whirr, harmonic body, 6ms/10ms fades) — now
 ## with a sub-octave under it and a little drive so it lands in the chest.
+## (User-picked voice — untouched by the punch-up beyond the rate.)
 static func _grumble() -> PackedFloat32Array:
 	var n := int(0.35 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -663,11 +1093,54 @@ static func _grumble() -> PackedFloat32Array:
 	return _norm(_sat(out, 1.4))
 
 
+## THE DYING SAUCER (punch-up round — the wreck's beginning): the travel bed's
+## own 84 Hz falling to nothing with a decelerating, deepening stutter — the
+## engine cutting out — a thin falling whistle over it and sparks spitting in
+## the air. Plays at death and hands over to the boom when the tumble lands:
+## engine failure → fall → BANG, three sounds where there was one.
+static func _wreck_fall() -> PackedFloat32Array:
+	var n := int(1.1 * MIX_RATE)
+	var body := PackedFloat32Array()
+	body.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 103
+	var p1 := 0.0; var p2 := 0.0; var ps := 0.0; var pw := 0.0
+	var am_ph := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var f := 84.0 * pow(38.0 / 84.0, pow(u, 1.2))
+		p1 = fmod(p1 + TAU * f * 1.004 / MIX_RATE, TAU)
+		p2 = fmod(p2 + TAU * f * 0.996 / MIX_RATE, TAU)
+		ps = fmod(ps + TAU * f * 0.5 / MIX_RATE, TAU)
+		# the stutter: 13 Hz easing to 6 Hz and biting deeper — accumulated
+		# phase so the deceleration is continuous, not stepped
+		am_ph = fmod(am_ph + TAU * (13.0 - 7.0 * u) / MIX_RATE, TAU)
+		var depth := 0.35 + 0.55 * u
+		var gate := 1.0 - depth * (0.5 + 0.5 * sin(am_ph))
+		var w := ((sin(p1) + sin(p2)) * 0.5 + 0.3 * sin(ps)) * gate
+		var fw := 950.0 * pow(280.0 / 950.0, u)          # the fall itself
+		pw = fmod(pw + TAU * fw / MIX_RATE, TAU)
+		w += sin(pw) * 0.16 * sin(PI * minf(u * 1.15, 1.0))
+		var env := minf(float(i) / (0.02 * MIX_RATE), 1.0) * minf((1.0 - u) / 0.08, 1.0)
+		body[i] = w * clampf(env, 0.0, 1.0)
+	var air := PackedFloat32Array()
+	air.resize(n)
+	for c in 8:                                          # electrics spitting
+		var at := int(rng.randf_range(0.1, 0.9) * float(n))
+		var amp := rng.randf_range(0.2, 0.45)
+		for j in int(0.008 * MIX_RATE):
+			if at + j < n:
+				air[at + j] += rng.randf_range(-1.0, 1.0) * amp \
+						* exp(-9.0 * float(j) / (0.008 * MIX_RATE))
+	return _finish(body, air, 1.9, GRIT)
+
+
 ## THE KILL STING — a clean upward confirm, and deliberately the ONLY clean
 ## upward interval in the mix (the swipe rises but gritty and long; nothing
 ## else resolves UP). Sub thump for the chest, then two detuned-pair notes a
 ## fourth apart — short "ta", longer "DA" with an octave sparkle on top —
 ## lightly driven, house decimation. ~0.5s: a stamp, not a jingle.
+## ⏳ Recipe unplayed (sampler slot 16) — untouched beyond the rate.
 static func _kill_sting() -> PackedFloat32Array:
 	var n := int(0.5 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -698,7 +1171,7 @@ static func _kill_sting() -> PackedFloat32Array:
 			po = fmod(po + TAU * 1568.0 / MIX_RATE, TAU)
 			v += sin(po) * 0.22 * env
 		out[i] = v
-	return _norm(_decim(_sat(out, 1.7), 2))
+	return _norm(_decim(_sat(out, 1.7), GRIT))
 
 
 ## THE COUNTDOWN CUE (2026-08-01 — JUICE §3's "match start/end" line; rebuilt the
@@ -717,7 +1190,7 @@ static func _kill_sting() -> PackedFloat32Array:
 ## on the digits, then the hit at GO: transient, sub kick, and an open fifth +
 ## octave stack that rings out. Open fifths on purpose, no third, so it reads as
 ## a call to attention rather than as happy or sad; the results screen is where a
-## verdict gets a mood.
+## verdict gets a mood. ⏳ Unplayed (slot 17) — untouched beyond the rate.
 static func _match_start() -> PackedFloat32Array:
 	var span: float = Tuning.match_intro_s
 	var go: float = MatchIntro.GO_AT * span
@@ -772,7 +1245,7 @@ static func _match_start() -> PackedFloat32Array:
 			v += (sin(p[3]) * 0.6 + sin(p[4]) * 0.45
 					+ sin(p[3] * 2.0) * 0.25) * env * 0.9
 		out[i] = v
-	return _norm(_decim(_sat(out, 1.6), 2))
+	return _norm(_decim(_sat(out, 1.6), GRIT))
 
 
 ## THE MATCH-END STING. The deliberate inverse of the kill sting: that one is the
@@ -780,6 +1253,7 @@ static func _match_start() -> PackedFloat32Array:
 ## under a soft sub, with a long air tail that settles rather than stops. It has
 ## to work over a win and over a loss (the screen's colour carries which), so it
 ## is a full stop rather than a fanfare or a fail buzz.
+## ⏳ Unplayed (slot 18) — untouched beyond the rate.
 static func _match_end() -> PackedFloat32Array:
 	var n := int(1.5 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -813,6 +1287,7 @@ static func _match_end() -> PackedFloat32Array:
 ## UI CURSOR TICK — the smallest sound in the game (55 ms). §3's "no silent
 ## actions" reaches the menus too, and three screens were completely silent.
 ## A short blip that falls, so moving the cursor is felt but never announced.
+## ⏳ Unplayed (slot 19) — untouched beyond the rate.
 static func _ui_move() -> PackedFloat32Array:
 	var n := int(0.055 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -828,6 +1303,7 @@ static func _ui_move() -> PackedFloat32Array:
 ## UI SELECT — the cursor tick's bigger sibling, and it RISES where the move
 ## falls: the pair has to be distinguishable with your eyes on the screen rather
 ## than on the cursor. Two quick notes, a fourth apart, plus a little air.
+## ⏳ Unplayed (slot 20) — untouched beyond the rate.
 static func _ui_select() -> PackedFloat32Array:
 	var n := int(0.20 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -847,12 +1323,13 @@ static func _ui_select() -> PackedFloat32Array:
 				else (minf((u - 0.34) / 0.04, 1.0) * pow(1.0 - (u - 0.34) / 0.66, 1.4))
 		v += (sin(p[0]) + 0.28 * sin(p[1])) * env
 		out[i] = v
-	return _norm(_decim(_sat(out, 1.6), 2))
+	return _norm(_decim(_sat(out, 1.6), GRIT))
 
 
 ## Special-state activation (shield / cloak / boost — the states the glass
 ## whirr was reserved for): the GLASSTEM shimmer — 504 Hz + fifth + octave,
 ## detuned pairs, motor vibrato — swelling in and out over ~a second.
+## (User-reserved voice — untouched by the punch-up beyond the rate.)
 static func _special() -> PackedFloat32Array:
 	var n := int(0.9 * MIX_RATE)
 	var out := PackedFloat32Array()
@@ -883,7 +1360,7 @@ static func _whoosh() -> PackedFloat32Array:
 	var raw := PackedFloat32Array()
 	raw.resize(n + xf)
 	var lp := 0.0
-	var hp_in := 0.0; var hp := 0.0
+	var hp := 0.0
 	var k := 1.0 - exp(-TAU * 1400.0 / MIX_RATE)
 	var kh := 1.0 - exp(-TAU * 2800.0 / MIX_RATE)
 	for i in n + xf:

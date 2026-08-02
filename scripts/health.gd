@@ -7,6 +7,24 @@ extends Node
 ## relocates on respawn (the parent handles placement via `regenerated`).
 ## Owns the §5a "targets" group contract for its parent entity: in while
 ## alive, out while wrecked — missiles stop chasing a corpse and fly straight.
+##
+## ⚑ AND THE "ufo_targets" CONTRACT ALONGSIDE IT (2026-08-01 user ruling:
+## "sometimes homing missiles lock onto ground targets… none of the weapons
+## should be targeting anything other than other ufos"). The two groups answer
+## two different questions that had been sharing one answer since 1.9:
+##   · "targets"     — CAN THIS BE HIT? Damage delivery. A shotgunner is in it,
+##                     so a bullet that physically arrives still kills it.
+##   · "ufo_targets" — CAN THIS BE ACQUIRED? Aim assist, bullet magnetism,
+##                     torpedo homing and the sniper reticle scan THIS one, and
+##                     only saucer-class craft are ever in it.
+## The old conflation is a relic of 1.9, when tanks and fighter jets shot back
+## and "or ground target" was a real clause in AIMING_SPEC §6a. Those were CUT
+## in 2026-07-27 ("nothing in the arena shoots you but another saucer"), which
+## left exactly one ground member — the shotgunner — quietly stealing torpedo
+## locks from the saucer you were actually fighting.
+## Membership is: this component's entity (every saucer), plus the two things a
+## saucer EMITS that are legitimate marks — drones (drone.gd) and the decoy
+## (decoy.gd, whose entire job is baiting a torpedo).
 ## NO auto-heal (retired at 3.4): health comes ONLY from abducting
 ## humans/livestock (ECONOMY_V2 §2). heal() is the beam's entry point.
 
@@ -41,6 +59,7 @@ func _ready() -> void:
 	max_health = Tuning.max_health
 	health = max_health
 	entity.add_to_group("targets")
+	entity.add_to_group("ufo_targets")   # acquirable — see the header
 	_burst = _make_burst()
 	add_child(_burst)
 	_trail = _make_trail()
@@ -108,9 +127,13 @@ func _die(killer: Node) -> void:
 	wrecked = true
 	_regen_left = Tuning.respawn_delay
 	entity.remove_from_group("targets")
+	entity.remove_from_group("ufo_targets")
 	if defer_burst:
 		_trail.global_position = entity.global_position
 		_trail.emitting = true   # the wreck streams sparks through its tumble
+		# the dying-engine sputter (2026-08-01 sound punch-up): the crash now
+		# reads engine failure → fall → BANG instead of silence → BANG
+		Sfx.play("wreck_fall", entity.global_position)
 	else:
 		explode()
 	# EVERY saucer that did real work on this life gets the kill (2026-07-28,
@@ -190,6 +213,7 @@ func _regen() -> void:
 	wrecked = false
 	health = max_health
 	entity.add_to_group("targets")
+	entity.add_to_group("ufo_targets")
 	health_changed.emit(health)
 	regenerated.emit()
 

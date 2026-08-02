@@ -36,15 +36,38 @@ var flair_beacon_on_s := 0.14            # s each flash lasts — short, like an
 var flair_beacon_swell := 1.4            # extra scale on the beacon at a full engine accent (0 = size never changes, only the blink couples)
 var flair_dish_spin_deg := 24.0          # °/s the scanner dish sweeps — slow enough to read as scanning, not as spinning
 var boost_lamp_blink_hz := 8.0           # alternation rate of the rim belt during star mode (one flip per half-cycle)
+
+# ---- Damage states (2026-08-01, HUD_SPEC §2 — the ship IS the health bar) ----
+# Four discrete states off the health FRACTION; each threshold is "at or below".
+var damage_light_frac := 0.75            # ≤ this = LIGHT: two landing lights dead + first scorch
+var damage_heavy_frac := 0.50            # ≤ this = HEAVY: half the belt dead, beacon dead, ANTENNA BENT, DISH SEIZED + askew, dome cracks, thin smoke
+var damage_critical_frac := 0.25         # ≤ this = CRITICAL: dome dark, belt strobing, ANTENNA SNAPPED, DISH DEAD + hanging, heavy smoke, listing flight
+var damage_blink_period_s := 1.1         # HEAVY: mean s between the surviving belt's dropout blips
+var damage_blink_off_s := 0.12           # HEAVY: mean s each dark blip lasts
+var damage_flicker_hz := 11.0            # CRITICAL: base rate of the unstable belt strobe
+var damage_flicker_duty := 0.55          # CRITICAL: fraction of each strobe cycle the belt is lit
+var damage_mast_bend_deg := 38.0         # HEAVY: how far the antenna mast is knocked over (HUD_SPEC §2's "bent antenna")
+var damage_mast_stub := 0.42             # CRITICAL: what fraction of the mast survives once the top snaps off (the beacon ball goes with it)
+var damage_dish_askew_deg := 34.0        # HEAVY: extra tilt on the seized scanner dish — a sweep that stopped mid-arc
+var damage_dish_droop_deg := 62.0        # CRITICAL: the dish hanging off its post, dead grey
+var damage_list_deg := 8.0               # CRITICAL: peak lean of the listing flight (visual only, never yaw)
+var damage_list_lerp := 1.6              # /s ease into the list and back out on heal/respawn
+var damage_smoke_wisp := 7               # particles in the HEAVY wisp (build-time; potato cap)
+var damage_smoke_heavy := 16             # particles in the CRITICAL column
 # ---- THE TRAVEL SOUND (2026-07-28, converged BY EAR over eight rounds —
 # ---- supersedes the bob-synced hum; see ufo_engine.gd header). Constant
 # ---- car-like presence: pulsing deep bed + 252 Hz warble + sparse accents.
 # ---- The reference render is travel_mix_v4; retune by EAR via the bench
 # ---- (tests/sound_lab.tscn), never by prose. NO pitch coupling to anything.
-var engine_master := 2.55                # overall level into the tanh soft ceiling (calibrated to the approved render)
-var engine_bed_gain := 0.75              # deep hum level within the mix (the v3 "turn it down a bit")
+# ---- BED/WARBLE AT 70/30 — USER VERDICT 2026-08-01 ("i ike the 70-30"), from
+# ---- the level-matched A/B/C set rendered by tests/_render_engine_ab.tscn
+# ---- after his ask to de-emphasise the low hum and emphasise the medium
+# ---- wobble. Supersedes the original 90/10 balance (master 2.55 / bed 0.75 /
+# ---- warble 0.052). The recipe underneath is the converged v4, untouched.
+var engine_master := 2.59                # overall level into the tanh soft ceiling (recalibrated for 70/30)
+var engine_bed_gain := 0.661             # deep hum level within the mix (90/10 value: 0.75)
 var engine_bed_pulse := 0.55             # slow-throb depth — the "hum-HUM-hum" (v3: deepened 0.38 → 0.55)
-var engine_warble_gain := 0.052          # the UFO wobble layer (v2: "slightly more")
+var engine_warble_gain := 0.0905         # the UFO wobble layer (90/10 value: 0.052)
 var engine_accent_gain := 1.0            # master on all three accents (v4 set their ratio; halve/boost together)
 var engine_pulse_period := 54.0          # s mean between pulse accents (v4: halved occurrence)
 var engine_trill_period := 62.0          # s mean between trills
@@ -70,6 +93,7 @@ var sfx_run_window := 1.8                # s — captures inside this window cli
 var sfx_beam_pitch_jitter := 0.13         # ± pitch rolled ONCE each time the abduction hum starts (2026-07-31 user ask: a repeated sound reads as monotonous if it is byte-identical every time). NEVER varies within one beam — the roll happens at play(), not per frame
 var sfx_unit_size := 12.0                # 3D attenuation knee (bigger = carries further)
 var sfx_max_distance := 160.0            # beyond this a positional sound is culled
+var sfx_far_distance := 70.0             # beyond this booms/blasts swap to their baked distant variant (rumble, no crack)
 var sfx_grumble_min_damage := 4.0        # wall grazes (1-3) don't trigger the hurt voice
 var cam_breath_fov_deg := 0.6            # idle camera FOV breathing, barely-there
 var cam_breath_hz := 0.06                # one breath ~17 s; fades out in action
@@ -213,6 +237,21 @@ func item_full_ammo(id: String) -> int:
 		"mothership": return item_strike_rounds
 	return 1
 
+
+## THE RAM CURVE (2026-08-01 user ask: "add ram damage and animations"). `frac`
+## is the rammer's speed as a fraction of ITS OWN max, so a slow profile hitting
+## flat out still lands a full ram — the test is commitment, not raw velocity.
+## Contact below ram_min_speed_frac is a nudge and never reaches here, so the
+## curve starts AT the threshold: 0 = you barely qualified, 1 = flat out.
+## One function, both bodies (player_ufo and rival_ufo call it) — the flat
+## number they each hard-read before was the same value twice by coincidence.
+func ram_damage_for(frac: float, boosting: bool) -> float:
+	var k: float = clampf((frac - ram_min_speed_frac)
+			/ maxf(1.0 - ram_min_speed_frac, 0.001), 0.0, 1.0)
+	if boosting:
+		return lerpf(boost_ram_damage, boost_ram_damage_max, k)
+	return lerpf(ram_damage, ram_damage_max, k)
+
 # ---- Radial blast (4.2 — WEAPONS_SPEC §2.4: the panic button. Instant,
 # ---- no aim — damages + propels outward every saucer in the ring; the whole
 # ---- skill is WHEN. LOS-gated per target: a wall between you blocks it) ----
@@ -310,7 +349,15 @@ var item_boost_s := 8.0                  # was 3.0 — you get to PLAY with it, 
 var boost_speed_mult := 1.35             # was 1.6 — lower peak, far longer (a sustained edge, not a launch)
 var boost_accel_mult := 1.7              # the handling half: you reach that speed and change it much faster
 var boost_turn_mult := 1.35              # turn IS aim (§3), so star mode out-aims as well as out-runs
-var boost_ram_damage := 30.0             # boosted CONTACT hits this hard (§3.2 — escape or ram, your choice; normal ram is 5)
+var boost_ram_damage := 30.0             # boosted CONTACT floor, at ram_min_speed_frac (§3.2 — escape or ram, your choice)
+var boost_ram_damage_max := 55.0         # ...and at full speed. Star mode keeps its own, harder curve — see ram_damage_for
+# ⚑ STAR MODE ALSO MAKES YOUR CATCH UNSTEALABLE (2026-08-01 user ruling: "if I
+# have item 'speed boost' on, no one can steal an abduction from me. I can still
+# steal from others"). One-way, on purpose: the swipe (WEAPONS_SPEC §4) is the
+# signature mechanic and a boosted saucer already out-runs and out-turns
+# everyone, so the buff that lets you HOLD loot must not also be the buff that
+# lets you take it more easily — that would make one item the whole economy.
+# Enforced victim-side in tractor_beam.gd, which is where the steal is resolved.
 var mine_pool := 3                       # live mines per owner — a 4th deploy recycles the oldest
 # MINE IS A TIMED BOMB NOW (2026-07-31 user rework — supersedes the proximity
 # model outright: no arm delay, no trigger radius). Dropped as a glowing ball in
@@ -429,6 +476,17 @@ var match_clock_hold_s := 3.55           # s the match CLOCK is held at full bef
                                          # underway. Set to where GO lands. Movement and fire are NOT gated
                                          # (see match_intro.gd): everyone spawns unarmed and districts apart
 var match_end_anim_s := 1.05             # s for the results screen to assemble (wash → headline → verdict → board → buttons)
+# ⚑ THE FINAL COUNTDOWN (2026-08-01 user ask: "game end should have a warning
+# 'ten seconds left!' or a timer starts getting bigger or something"). Both,
+# because they are the same beat at two intensities and neither works alone: a
+# one-shot banner at 10s is gone by the time it matters, and a clock that merely
+# swells is easy to miss when you are looking at a saucer. So the LAST TEN
+# SECONDS heat and grow the HUD clock continuously, the banner fires once at the
+# top of them, and the LAST FIVE get the start card's own 3-2-1 numerals back —
+# the same grammar closing the round that opened it.
+var match_warn_s := 10.0                 # s left when the warning fires and the clock starts growing
+var match_warn_count_s := 5.0            # s left when the big centred numerals take over (≤ match_warn_s)
+var match_warn_clock_swell := 0.45       # extra scale on the HUD clock at 0:00 (0.45 = 145% of its normal face)
 # KILL CREDIT IS **SHARED** (2026-07-28, third pass — both halves of the unfair
 # feeling reported, one rule that answers them together). Whoever a saucer's
 # damage ledger says did real work on it gets a kill: the finisher ALWAYS, and
@@ -655,12 +713,22 @@ var wall_scrape_speed_loss := 0.08
 var scrape_tax_cooldown := 0.3           # s between repeated contact taxes while grinding
 var saucer_mass := 1.0                   # equal v1; exposed for future
 var ram_knockback := 12.0                # units/s impulse
-var ram_damage := 5.0                    # direct; kills come from wall/ground shoves
+# ⚑ RAM DAMAGE SCALES WITH THE IMPACT (2026-08-01 user ask: "add ram damage and
+# animations"). It was a FLAT 5 for every contact above the threshold, which
+# made charging someone strictly worse than shooting them and made a full-speed
+# broadside feel identical to a scrape. Now a ram at the threshold is a bump and
+# a ram at full speed is a weapon; the curve is in ram_damage_for() below so the
+# player and the rival cannot drift apart. Kills still mostly come from the
+# wall/ground shove — this just stops the hit itself reading as nothing.
+var ram_damage := 8.0                    # at ram_min_speed_frac — the bump floor (was a flat 5)
+var ram_damage_max := 24.0               # at FULL speed, the same hit as a heavy weapon round
 var ram_wall_damage := 30.0              # to the rammed rival
 var ram_cooldown := 0.5                  # s between saucer-bump events
 var ram_kill_window := 0.6               # s after a shove in which wall contact = rammed kill
 var ram_min_speed_frac := 0.35           # below this fraction of max speed, contact = nudge, not ram
 var ram_reaction_frac := 0.5             # rammer's share of the knockback (equal mass v1)
+var shake_ram_trauma := 0.45             # camera kick the RAMMER feels landing a full-speed ram (the victim's
+                                         # shake already comes off damage_dealt — this is the other half)
 var knockback_decay := 3.0               # /s exponential decay of shove velocity
 var missile_stagger := 6.0               # units/s impulse on missile hit — never control loss
 

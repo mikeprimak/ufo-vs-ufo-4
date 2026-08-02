@@ -107,6 +107,7 @@ func activate(at: Vector3) -> void:
 	visible = true
 	_shape.set_deferred("disabled", false)
 	add_to_group("targets")
+	add_to_group("ufo_targets")   # a saucer's own craft IS an acquirable mark (health.gd header)
 	set_physics_process(true)
 
 
@@ -122,6 +123,7 @@ func die() -> void:
 	_beam.visible = false
 	_shape.set_deferred("disabled", true)
 	remove_from_group("targets")
+	remove_from_group("ufo_targets")
 	set_physics_process(false)
 
 

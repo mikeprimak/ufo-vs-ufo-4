@@ -85,9 +85,9 @@ func _shot_landing_point(aim_point: Vector3) -> Vector3:
 
 
 ## The assist mark: smallest horizontal bearing off the nose wins, inside the
-## assist cone + range. Bearing is HORIZONTAL on purpose — a shotgunner on the
-## deck below marks the same as a saucer at your height, and the weapons layer
-## supplies the elevation. One LOS ray gates the winner: no line of sight, no mark.
+## assist cone + range. Bearing is HORIZONTAL on purpose — a saucer hovering low
+## marks the same as one at your height, and the weapons layer supplies the
+## elevation. One LOS ray gates the winner: no line of sight, no mark.
 ##
 ## `assist_max_pitch_deg` is the one elevation rule (2026-07-26): a target
 ## almost directly underneath you has a horizontal bearing of ~0°, so it BEAT
@@ -96,7 +96,11 @@ func _shot_landing_point(aim_point: Vector3) -> Vector3:
 func _update_highlight() -> void:
 	var best: Node3D = null
 	var best_bearing := deg_to_rad(Tuning.assist_cone_deg)
-	for t in get_tree().get_nodes_in_group("targets"):
+	# "ufo_targets", NOT "targets" (2026-08-01 — see health.gd's group header):
+	# the assist mark is what the torpedo launches at and what the crosshair
+	# elevates onto, so a shotgunner in the group meant your homing missile could
+	# be dispatched at a man with a shotgun. Only saucer-class craft here now.
+	for t in get_tree().get_nodes_in_group("ufo_targets"):
 		if not is_instance_valid(t):
 			continue  # freed this frame but still listed (drones/decoys die mid-frame)
 		var t3 := t as Node3D

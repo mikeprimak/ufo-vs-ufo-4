@@ -24,6 +24,7 @@ enum State { HUNT, FIGHT, FLEE }
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
+const RamImpact := preload("res://scripts/ram_impact.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -48,6 +49,7 @@ var _flat := Vector3.ZERO           # intent velocity (knockback rides separatel
 var _knockback := Vector3.ZERO
 var _ram_window := 0.0              # s in which a wall contact = slammed (1.7 rule)
 var _ram_hit_cd := 0.0              # s between rams WE deal (mirror of player's)
+var _ram_fx: Node3D = null          # RamImpact, built on the first ram this saucer lands
 var _swipe_dive_t := 0.0            # counts down; > 0 = auto dive-under mid-swipe-pass (3.2)
 var _swipe_dive_len := 1.0          # this dive's full arc duration (fitted to the pass)
 var _avoid_sign := 1.0              # preferred dodge side — sticky so whiskers don't jitter
@@ -83,6 +85,7 @@ var _emp_dark := false
 @onready var _sniper: Node = get_node_or_null("SniperLaser")
 @onready var _boost: Node = get_node_or_null("SpeedBoostItem")
 @onready var _cloak: Node = get_node_or_null("CloakItem")
+@onready var _damage: Node = get_node_or_null("DamageStates")
 @onready var _scatter: Node = get_node_or_null("ScatterBeam")
 @onready var _strike: Node = get_node_or_null("MothershipStrike")
 
@@ -665,7 +668,7 @@ func _handle_contacts(speed: float) -> void:
 		var col := get_slide_collision(i)
 		var other := col.get_collider()
 		if other and other.has_method("apply_shove"):
-			_try_ram(other, col.get_normal(), speed)
+			_try_ram(other, col.get_normal(), speed, col.get_position())
 		elif _ram_window > 0.0 and absf(col.get_normal().y) < 0.5:
 			_ram_window = 0.0
 			# slammed into a wall — the hardest knock in the game (2026-07-27)
@@ -674,7 +677,7 @@ func _handle_contacts(speed: float) -> void:
 			return
 
 
-func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
+func _try_ram(other: Node, normal: Vector3, speed: float, at: Vector3) -> void:
 	if _ram_hit_cd > 0.0:
 		return
 	# a swipe pass is NOT a collision (§4.2/§4.3) — mirror of the player's guard
@@ -695,11 +698,29 @@ func _try_ram(other: Node, normal: Vector3, speed: float) -> void:
 	_kick_tumble(frac * Tuning.tumble_ram_kick)
 	other.apply_shove(dir * Tuning.ram_knockback * frac)
 	if other.has_method("take_hit"):
-		# boosted contact hits like a weapon (4.4, §3.2) — same as the player
-		var dmg := Tuning.boost_ram_damage \
-				if _boost and _boost.is_boosting() else Tuning.ram_damage
+		# boosted contact hits like a weapon (4.4, §3.2) — and since 2026-08-01 so
+		# does an unboosted one at speed: same shared curve as the player uses.
+		var dmg: float = Tuning.ram_damage_for(frac,
+				_boost != null and _boost.is_boosting())
 		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
+	_ram_fx_at(at, normal, frac)
+
+
+## Mirror of player_ufo._ram_fx_at (2026-08-01 "add ram damage and animations"):
+## sparks + a shock ring at the contact point in OUR identity colour, and the
+## body-blow bang. No camera trauma here — Juice's shake is the PLAYER's camera,
+## and a rival bouncing off another rival across the arena is not its business
+## (JUICE §2: juice punctuates, it does not fill).
+func _ram_fx_at(at: Vector3, normal: Vector3, frac: float) -> void:
+	var power: float = clampf((frac - Tuning.ram_min_speed_frac)
+			/ maxf(1.0 - Tuning.ram_min_speed_frac, 0.001), 0.0, 1.0)
+	if _ram_fx == null:
+		_ram_fx = RamImpact.new()
+		_ram_fx.name = "RamImpact"
+		add_child(_ram_fx)
+	_ram_fx.flash(at, normal, _identity, power)
+	Sfx.play("boom", at, 0.72, 0.35 + 0.35 * power)
 
 
 ## Death wipeout — the mirror of the player's (2026-07-27): pop, flip, fall,
@@ -772,10 +793,12 @@ func _settle_tumble(delta: float) -> void:
 	_tumble_rot.z = clampf(_tumble_rot.z, -cap, cap)
 	# the EMP keel rides on top, on its own eased clock (player_ufo._update_visual)
 	var keel := deg_to_rad(Tuning.emp_tilt_deg) * _emp_lean
+	# critical-health list (HUD_SPEC §2) — same compose as the player's
+	var dl: Vector3 = _damage.list_rot() if _damage != null else Vector3.ZERO
 	_visual.rotation = Vector3(
-			_tumble_rot.x + keel * cos(_emp_axis),
+			_tumble_rot.x + keel * cos(_emp_axis) + dl.x,
 			0.0,
-			_tumble_rot.z + keel * sin(_emp_axis))
+			_tumble_rot.z + keel * sin(_emp_axis) + dl.z)
 
 
 func _reset_tumble() -> void:

@@ -1,6 +1,7 @@
 extends Node
-## Windowed render harness for the two MATCH BEATS (2026-08-01) — the start card
-## and the results-screen assembly. Run WINDOWED: headless never calls `_draw`,
+## Windowed render harness for the MATCH BEATS (2026-08-01) — the start card,
+## the FINAL COUNTDOWN (added the same day the warning was built) and the
+## results-screen assembly. Run WINDOWED: headless never calls `_draw`,
 ## so this is the only way either beat's pixels get looked at rather than
 ## assumed. PNGs land in the dir given as the first user arg.
 ##
@@ -14,6 +15,10 @@ extends Node
 ## then the tail. The countdown beats live in match_intro.gd as fractions.
 const INTRO_SHOTS := [0.25, 0.98, 1.78, 2.58, 3.62, 4.05]
 const END_SHOTS := [0.02, 0.16, 0.40, 0.72, 1.30]           # seconds into the results screen
+## The final countdown is driven straight off GameState.match_time_left, so the
+## harness just parks the clock at each interesting value and shoots: the banner
+## landing at 10, the clock mid-swell, and two of the big numerals.
+const WARN_SHOTS := [10.0, 9.6, 7.2, 4.85, 2.6, 1.2]
 
 var _dir := "."
 
@@ -27,6 +32,7 @@ func _ready() -> void:
 	for i in 120:
 		await get_tree().process_frame
 	await _intro()
+	await _warning()
 	await _results()
 	get_tree().quit()
 
@@ -41,6 +47,25 @@ func _intro() -> void:
 		if t >= INTRO_SHOTS[next]:
 			await _shot("intro_%02d" % next)
 			next += 1
+
+
+## THE LAST TEN SECONDS. `match_clock_hold` has to be cleared by hand — the real
+## clock is still holding at full while the intro plays, and match_intro.gd
+## refuses to open the warning card during the count-in on purpose.
+func _warning() -> void:
+	# let the start card finish first — one canvas, and the intro owns it while
+	# it is up (a real match can never have both, the round is 2 minutes long)
+	for i in 40:
+		await get_tree().process_frame
+	GameState.match_clock_hold = 0.0
+	for i in WARN_SHOTS.size():
+		GameState.match_time_left = WARN_SHOTS[i]
+		GameState.changed.emit()
+		# two frames: one for the card to notice the window, one to draw it
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await _shot("warn_%02d" % i)
+	GameState.match_time_left = 60.0          # out of the window before the results run
 
 
 func _results() -> void:

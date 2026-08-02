@@ -84,6 +84,30 @@ func _ready() -> void:
 	add_child(_burst)
 	# the on-screen 3-2-1 numeral is GONE (2026-07-27): the scope's countdown
 	# ring around the reticle is the timer now — see sniper_scope.gd
+	GameState.damage_dealt.connect(_on_damage)
+
+
+## ⚑ TAKING A HIT BREAKS THE FOCUS (2026-08-01 user ruling: "someone in sniper
+## rifle focus who takes damage should lose focus").
+##
+## The sniper is the game's one COMMITMENT weapon — two seconds of ~40% speed,
+## with a beam painting your victim the whole time so they can see it coming
+## (§2.5's fairness). Until now the only things that could end that commitment
+## early were your own trigger, an EMP and death, which meant the telegraph's
+## counter-play was incomplete: the victim (or anyone else who noticed the line)
+## could pour fire into the sniper and it changed nothing — they ate the chip
+## damage and fired on schedule. Now any damage at all drops the charge, so
+## interrupting a sniper is a real answer to being painted by one, and standing
+## still for two seconds in the open costs what it looks like it should.
+##
+## The weapon is RETAINED, exactly like a tap-cancel: you lose the two seconds,
+## not the round. It hangs off `GameState.damage_dealt` because that is where ALL
+## hit feedback hangs (CLAUDE.md) — this needs no knowledge of what hit us, and
+## wiring it weapon-by-weapon is the thing that rule exists to prevent.
+func _on_damage(_attacker: Node, victim: Node, amount: float, _lethal: bool) -> void:
+	if _charge_t <= 0.0 or victim != body or amount <= 0.0:
+		return
+	_cancel()
 
 
 func _make_beam(mat: StandardMaterial3D, width: float) -> MeshInstance3D:
@@ -228,7 +252,7 @@ func _cancel() -> void:
 func _update_telegraph() -> void:
 	var from := _muzzle()
 	var dir := _fwd()
-	if is_instance_valid(_target) and _target.is_in_group("targets"):
+	if is_instance_valid(_target) and _target.is_in_group("ufo_targets"):
 		var to_t := _target.global_position - from
 		if to_t.length() > 0.5:
 			dir = to_t.normalized()
@@ -320,7 +344,11 @@ func _best_in_reticle() -> Node3D:
 	var elev_cone := deg_to_rad(Tuning.weapon_elev_cone_deg)
 	var best: Node3D = null
 	var best_bearing := cone
-	for t in get_tree().get_nodes_in_group("targets"):
+	# "ufo_targets" since 2026-08-01 (see health.gd's group header): the reticle
+	# is an acquisition test, so it sees saucer-class craft only. A bystander
+	# standing in the beam LINE is still hit — that path is unchanged, and a
+	# straight laser is a straight laser.
+	for t in get_tree().get_nodes_in_group("ufo_targets"):
 		if not is_instance_valid(t):
 			continue
 		var t3 := t as Node3D
