@@ -186,11 +186,32 @@ var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abduc
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
-# ---- RB fires offensive, LB deploys defensive, replace-on-abduct, empty = nothing) ----
+# ---- RB fires offensive, LB deploys defensive, empty = nothing).
+# ---- RANDOM YIELD + REFILL (2026-08-01 user ruling, supersedes the full-slot
+# ---- lock): a vehicle grants a RANDOM item of its category into an empty
+# ---- slot, or REFILLS the held item to full if the slot is occupied — spend
+# ---- freely and gamble on the roll, or hoard and keep what you like. Every
+# ---- item carries ≥2 rounds so the choice exists (tractor_beam.gd rolls). ----
 var yield_health_human := 15.0           # hp per abducted human/shotgunner — health comes ONLY from abduction once auto-heal dies at 3.4
 var yield_health_livestock := 30.0       # a cow is a full meal — the wash is the health district
 var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
-var item_missile_rounds := 3             # missile grant — scarce on purpose (weapons are a prize, ECONOMY §9)
+var item_missile_rounds := 2             # missile grant (2026-08-01 random-yield economy: was 3)
+var item_defensive_charges := 2          # EVERY defensive item deploys twice per grant (2026-08-01 — the defensive slot has ammo now)
+
+
+## THE one id → full-magazine map (2026-08-01 refill economy): the beam's grant,
+## the beam's refill, and the HUD's pip denominator all read this, so a retune
+## can never desync them. Unknown/empty id = 1 (the HUD's single-use fallback).
+func item_full_ammo(id: String) -> int:
+	match id:
+		"machine_gun": return item_mg_rounds
+		"missile": return item_missile_rounds
+		"radial": return item_radial_charges
+		"drone_swarm": return item_drone_charges
+		"sniper": return item_sniper_rounds
+		"scatter": return item_scatter_rounds
+		"mothership": return item_strike_rounds
+	return 1
 
 # ---- Radial blast (4.2 — WEAPONS_SPEC §2.4: the panic button. Instant,
 # ---- no aim — damages + propels outward every saucer in the ring; the whole
@@ -200,7 +221,7 @@ var radial_damage := 30.0                # per saucer caught AT THE CENTRE — a
 var radial_falloff_min := 0.4            # ...falling linearly to this fraction at the rim (round 4: "less damage the further out")
 var radial_knockback := 40.0             # outward shove, u/s — a STRONG push (user retune: was 26), the escape half of the weapon
 var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
-var item_radial_charges := 2             # per military-vehicle grant
+var item_radial_charges := 3             # per grant (2026-08-01 random-yield economy: was 2)
 # FX shape (2026-07-27 user call): the VERTICAL half is gone — no shock sphere,
 # no spherical debris. What's left is a fat horizontal slab that spreads along
 # the ground plane: thicker band, wider reach, deeper vertical bite.
@@ -213,7 +234,7 @@ var radial_ring_reach := 1.15            # ring grows to this fraction past the 
 # ---- retune: the ~15s lifetime is DEAD — the shot budget bounds them now).
 # ---- Still the most expensive weapon on integrated graphics — the global
 # ---- holder cap + the shot budget are the two entity controls) ----
-var item_drone_charges := 1              # one deploy per grant
+var item_drone_charges := 2              # deploys per grant (2026-08-01 random-yield economy: was 1 — every item carries ≥2)
 var drone_count := 4                     # per swarm (§2.3)
 var drone_lifetime_s := 6.0              # 2026-07-31 user ruling: drones die 6s after release — a lifetime is
                                          # BACK (partially supersedes the 2026-07-24 "shot budget bounds them"
@@ -278,7 +299,7 @@ var sniper_turn_settle := 20.0           # /s ease of the turn rate WHILE SCOPED
                                          # the scope wants the turn to ANSWER, not wind up; this is the "starts
                                          # slow" fix's other half
 var sniper_scope_dim := 0.78             # opacity of the blackout outside the scope circle
-var item_sniper_rounds := 1              # one shot per grant — an execution, not a magazine
+var item_sniper_rounds := 2              # shots per grant (2026-08-01 random-yield economy: was 1 — every item carries ≥2)
 
 # ---- Defensive set (4.4 — WEAPONS_SPEC §3: LB deploys, slot empties on
 # ---- deploy (§3.1), vans cycle the whole set. Shield built at 3.3) ----
@@ -375,7 +396,7 @@ var strike_s := 5.0                      # s the beam burns once it lands
 var strike_creep := 8.0                  # u/s it crawls along the firer's aim line (round 3: "a bit faster" — was 6)
 var strike_tick_damage := 7.0            # per tick standing in it...
 var strike_tick_interval := 0.2          # ...at this cadence (35 dps — outrunnable, lethal to campers)
-var item_strike_rounds := 1              # one call-down per grant — an execution, not a magazine
+var item_strike_rounds := 2              # call-downs per grant (2026-08-01 random-yield economy: was 1 — every item carries ≥2)
 
 # ---- Abduction swipe (3.2 — WEAPONS_SPEC §4: the signature steal. A saucer
 # ---- passing under a mid-transit saucer takes the in-transit catch) ----

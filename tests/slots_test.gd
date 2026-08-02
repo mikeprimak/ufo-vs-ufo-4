@@ -7,8 +7,9 @@ extends Node3D
 
 func _ready() -> void:
 	print("[slots_test] ready — you start EMPTY: RB and LB do nothing. ",
-			"Hoover an olive MILITARY vehicle -> RB becomes GUN or MSL (ammo-limited, ",
-			"slot empties at zero). Hoover a white VAN -> LB SHIELD; press LB to ",
-			"deploy (slot empties; bubble stays until a missile-class hit pops it). ",
-			"Humans +%d hp, cows +%d hp. Abduct with a full slot to REPLACE it." %
-			[int(Tuning.yield_health_human), int(Tuning.yield_health_livestock)])
+			"Hoover an olive MILITARY vehicle -> RB becomes a RANDOM weapon (ammo-",
+			"limited, slot empties at zero); hoover another while still stocked and ",
+			"it REFILLS what you hold instead. White VAN -> LB random defensive, ",
+			"%d deploys; same refill rule. Humans +%d hp, cows +%d hp." %
+			[Tuning.item_defensive_charges, int(Tuning.yield_health_human),
+			int(Tuning.yield_health_livestock)])

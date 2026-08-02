@@ -93,11 +93,24 @@ func _grab(obj: Node3D) -> void:
 	_pulse = maxf(_pulse, 0.6)  # capture flash — one blink per object, reads on a strafing run
 
 
+## THE RANDOM-YIELD POOLS (2026-08-01 user ruling — supersedes vehicle-decides:
+## "any tank can give the player any weapon"). A vehicle's item_id no longer
+## picks the grant; the roll below does, at abduction time. The vehicle's id
+## survives as its model dressing and as the sandbox's weapon picker.
+const OFFENSIVE_POOL: Array[String] = ["machine_gun", "missile", "radial",
+		"drone_swarm", "sniper", "scatter", "mothership"]
+const DEFENSIVE_POOL: Array[String] = ["shield", "boost", "mine", "cloak",
+		"decoy", "gravity_well", "plasma_trail", "emp"]
+
+
 ## The voomp lands — route the yield by category (3.3, ECONOMY_V2 §5):
 ## humans/livestock → health · military vehicle → offensive slot · civilian
-## vehicle → defensive slot. Replace-on-abduct is the slot's rule; a stolen
-## in-transit vehicle yields to the THIEF because this fires on whoever's beam
-## finishes the draw-up.
+## vehicle → defensive slot. RANDOM YIELD + REFILL (2026-08-01): an empty slot
+## takes a random roll from the category's pool; an occupied slot is topped
+## back up to full for the item it already holds. Spend and gamble, or hoard
+## and stay stocked — that fork IS the mechanic. A stolen in-transit vehicle
+## yields to the THIEF because this fires on whoever's beam finishes the
+## draw-up (the thief's own slots decide grant vs refill).
 func _on_abducted(obj: Node3D) -> void:
 	_transit.erase(obj)
 	_pulse = 1.0
@@ -107,26 +120,44 @@ func _on_abducted(obj: Node3D) -> void:
 	match obj.yield_kind():
 		"offensive":
 			if _slots:
-				var id: String = obj.item_id
-				var ammo: int = obj.item_ammo()
-				# drone entity budget (4.2 — WEAPONS_SPEC §2.3): while two other
-				# saucers already own drones (held unfired OR flying), the swarm
-				# "cannot be granted by any pickup" — the vehicle yields its
-				# machine gun instead of nothing (an empty grant would punish
-				# the abduction itself)
-				if id == "drone_swarm" \
-						and GameState.drone_owners(player) >= Tuning.drone_cap:
-					id = "machine_gun"
-					ammo = Tuning.item_mg_rounds
-				_slots.grant_offensive(id, ammo)
+				if _slots.slot_free("offensive"):
+					var id := _roll_offensive(obj)
+					_slots.grant_offensive(id, Tuning.item_full_ammo(id))
+				else:
+					_slots.refill_offensive()
 		"defensive":
 			if _slots:
-				_slots.grant_defensive(obj.item_id)
+				if _slots.slot_free("defensive"):
+					_slots.grant_defensive(_roll_defensive(obj))
+				else:
+					_slots.refill_defensive()
 		_:  # health (all humans yield health — §5 forbids sub-type splits)
 			if player.has_method("heal"):
 				player.heal(obj.yield_amount())
 			if obj.pool_tracked():
 				carried += 1  # feeds the drop-on-wreck spill; scoring is kills-only since 3.4
+
+
+## Roll the offensive grant. Sandbox (dev_infinite_items) keeps the OLD
+## deterministic yield — the parked vehicles ARE the weapon picker there, and
+## a random roll would break "fly over any jeep to swap weapons".
+func _roll_offensive(obj: Node3D) -> String:
+	if Tuning.dev_infinite_items and obj.item_id != "":
+		return obj.item_id
+	var pool := OFFENSIVE_POOL.duplicate()
+	# drone entity budget (4.2 — WEAPONS_SPEC §2.3): while two other saucers
+	# already own drones (held unfired OR flying), the swarm "cannot be granted
+	# by any pickup" — it simply leaves the pool, so the roll stays fair across
+	# the rest instead of collapsing to a machine-gun fallback
+	if GameState.drone_owners(player) >= Tuning.drone_cap:
+		pool.erase("drone_swarm")
+	return pool.pick_random()
+
+
+func _roll_defensive(obj: Node3D) -> String:
+	if Tuning.dev_infinite_items and obj.item_id != "":
+		return obj.item_id
+	return DEFENSIVE_POOL.pick_random()
 
 
 ## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected
@@ -323,23 +354,24 @@ func _find_captures() -> Array[Node3D]:
 		if a3 == null or a3.global_position.y > p.y - 1.0:
 			continue
 		if not _wants(a3):
-			continue  # slot already full — leave it parked (2026-07-27 ruling)
+			continue  # slot full AND topped up — leave it parked (2026-08-01 economy)
 		var d := Vector2(a3.global_position.x - p.x, a3.global_position.z - p.z).length()
 		if d <= radius:
 			caught.append(a3)
 	return caught
 
 
-## USE IT BEFORE YOU REFILL IT (2026-07-27 user ruling). A vehicle whose slot is
-## already occupied is simply NOT picked up: the beam flies straight over it and
-## it stays in the world for later. Eating it into a locked slot would destroy
-## loot for nothing, which is the opposite of what the ruling is for. Health is
-## never refused (heal clamps at the pool), and a body with no slots at all —
-## a decoy — behaves exactly as it did before.
+## Worth stopping for? (2026-08-01 random-yield economy — supersedes the
+## full-slot lock.) A vehicle is picked up when its category's slot is empty
+## (random grant) OR holds an item below full ammo (refill). Only a slot that
+## is full AND topped up leaves the vehicle parked — eating it then would
+## change nothing, which keeps the 2026-07-27 "never destroy loot for nothing"
+## spirit alive. Health is never refused (heal clamps at the pool), and a body
+## with no slots at all — a decoy — behaves exactly as it did before.
 func _wants(obj: Node3D) -> bool:
 	if _slots == null or not obj.has_method("yield_kind"):
 		return true
-	return _slots.slot_free(obj.yield_kind())
+	return _slots.slot_wants(obj.yield_kind())
 
 
 ## Saucer roster (Phase 5): the vacuum swathe is a character stat — read the

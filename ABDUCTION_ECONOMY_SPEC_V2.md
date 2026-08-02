@@ -99,14 +99,18 @@ The player carries **two items simultaneously**:
 
 ~~Abducting a military vehicle replaces the current offensive weapon. Abducting a civilian vehicle replaces the current defensive item.~~ There is no inventory beyond these two slots.
 
-**[AMENDED 2026-07-27, USER RULING — A FULL SLOT IS LOCKED. Supersedes replace-on-abduct.]**
+~~**[AMENDED 2026-07-27, USER RULING — A FULL SLOT IS LOCKED. Supersedes replace-on-abduct.]**~~ **SUPERSEDED 2026-08-01 — see RANDOM YIELD + REFILL below.**
 "Abducting a new item should not replace the one you have if you already have one (offensive and defensive). You have to use the item to clear your slot before it can refill."
 
-- A grant into an occupied slot is **rejected**; what you hold is untouched.
-- **The beam will not even pick the vehicle up** while the matching slot is full — it flies straight over and the jeep/van **stays parked for later**. Eating loot into a locked slot would destroy it for nothing, which is the opposite of what the ruling is for.
-- Health is never refused (the heal clamps at the pool).
-- Rivals live under the identical rule.
-- **Design consequence:** the slot decision moved from *pickup* to *spend*. You can no longer drive over a better weapon to upgrade — you must first commit the one you're carrying, which makes a held item a real cost and makes "what do I want to be holding when I turn this corner" a question. It also removes the old feel-bad of losing a sniper round to an accidental machine-gun jeep.
+**[AMENDED 2026-08-01, USER RULING — RANDOM YIELD + REFILL. ⚠ EXPERIMENT ON TRIAL: the user has said "we may change the ammo system yet again" — treat as provisional, playtest verdict pending. Supersedes both the full-slot lock and vehicle-decides-the-item.]**
+"Weapon pickups should now be random — any tank can give the player any weapon. If a player has depleted their ammo, abducting a new tank gives them a random weapon. If they have not depleted their ammo, it refills their ammo for the current weapon. Same with defensive items and civilian vehicles."
+
+- **The vehicle's type no longer picks the item.** Abducting any military vehicle into an EMPTY offensive slot grants a **random** weapon from the full offensive set; any civilian vehicle into an empty defensive slot grants a **random** defensive item. The roll happens at abduction time (`tractor_beam._on_abducted`); a vehicle's `item_id` survives only as its model dressing and as the dev sandbox's deterministic picker.
+- **An OCCUPIED slot is refilled, not replaced:** the vehicle tops the item you already hold back up to full ammo. What you hold never changes unless you emptied it first.
+- **The intended choice:** spend freely and gamble on the roll, or hoard the item you like and every vehicle just keeps it stocked. For the fork to exist, **every item carries at least 2 ammo** (machine gun 150 · missile 2 · radial 3 · drones 2 · sniper 2 · scatter 3 · mothership 2).
+- **The defensive slot has ammo now too** — every defensive item grants **2 deploys** and the slot empties on the last one (supersedes §3.1's empty-on-deploy for the slot; the deployed effect's own lifetime is unchanged).
+- The lock's one surviving rule: the beam still won't pick a vehicle up when its slot is full **and** already topped up — eating it would change nothing, and loot is never destroyed for nothing.
+- Health is never refused (the heal clamps at the pool). Rivals live under the identical rules.
 
 **Defensive item examples:** shield, chaff/flare (breaks homing), proximity mine, smoke/scrambler, deflector, **drone swarm** (deploys harassing drones), **cloak** (brief invisibility).
 

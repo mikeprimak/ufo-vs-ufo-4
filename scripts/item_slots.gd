@@ -4,14 +4,20 @@ extends Node
 ## LB ("defensive"). Slots fill ONLY by abduction — military vehicle →
 ## offensive, civilian vehicle → defensive. Empty slot = nothing.
 ##
-## A FULL SLOT IS LOCKED (2026-07-27 user ruling, SUPERSEDES §7's
-## replace-on-abduct): abducting the matching type while you already hold one
-## does NOT swap it — you must SPEND what you have before the slot can refill.
-## The beam enforces the other half of that ruling: it will not even pick a
-## vehicle up while the matching slot is full, so the jeep stays parked and
-## grabbable instead of being eaten for nothing (tractor_beam._find_captures).
-## There is no default weapon anymore: the machine gun is a regular ammo item
-## like everything else. The firing engines (MachineGun/MissileLauncher) stay
+## RANDOM YIELD + REFILL (2026-08-01 user ruling — SUPERSEDES the 2026-07-27
+## full-slot lock): a vehicle grants a RANDOM item of its category into an
+## EMPTY slot; into an occupied slot it REFILLS the held item to full instead.
+## The gamble is the mechanic — spend freely and take what the roll gives, or
+## hoard the item you like and every vehicle just keeps it topped up. The roll
+## lives in tractor_beam._on_abducted (the one grant site, shared with rivals);
+## this node only banks what it's told. The beam still skips a vehicle that
+## would do NOTHING (slot full AND ammo already full — slot_wants below), so
+## loot is never destroyed for zero gain.
+## The DEFENSIVE slot carries ammo too now (Tuning.item_defensive_charges
+## deploys per grant) — it empties when the last charge is spent, not on the
+## first deploy.
+## There is no default weapon: the machine gun is a regular ammo item like
+## everything else. The firing engines (MachineGun/MissileLauncher) stay
 ## separate components — they ask this node who owns the trigger and pay ammo
 ## per shot. Input buffered in _process; consumed in _physics_process.
 
@@ -20,6 +26,7 @@ signal changed
 var offensive_id := ""       # "" = empty; placeholder set: "machine_gun" / "missile"
 var offensive_ammo := 0
 var defensive_id := ""       # "" = empty; placeholder set: "shield"
+var defensive_ammo := 0      # deploys left — the defensive slot is a magazine too since 2026-08-01
 
 var _deploy_queued := false
 
@@ -37,12 +44,11 @@ func _physics_process(_delta: float) -> void:
 		_deploy_defensive()
 
 
-## USE IT BEFORE YOU REFILL IT (2026-07-27 ruling): a full slot rejects the
-## grant outright. Returns whether the item actually landed — the caller (the
-## beam) uses that to decide whether the pickup was legal in the first place.
+## Bank a fresh (rolled) item into an EMPTY slot. An occupied slot still
+## rejects the grant — the beam routes that case to refill_offensive instead.
+## (dev_infinite_items sandbox: grants REPLACE, and the beam grants the
+## vehicle's own item_id there, so parked jeeps stay a weapon picker.)
 func grant_offensive(id: String, ammo: int) -> bool:
-	# dev_infinite_items (2026-07-31 sandbox): grants REPLACE — fly over any
-	# jeep to swap weapons; the full-slot lock is a live-economy rule
 	if offensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	offensive_id = id
@@ -55,12 +61,28 @@ func grant_defensive(id: String) -> bool:
 	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
+	defensive_ammo = Tuning.item_defensive_charges
 	changed.emit()
 	return true
 
 
-## The beam's pre-check: is this kind of loot worth stopping for? (Also what
-## keeps a full-slot player from vacuuming a jeep into nothing.)
+## The occupied-slot half of the 2026-08-01 economy: the vehicle tops the HELD
+## item back up to full instead of granting anything new.
+func refill_offensive() -> void:
+	if offensive_id == "":
+		return
+	offensive_ammo = Tuning.item_full_ammo(offensive_id)
+	changed.emit()
+
+
+func refill_defensive() -> void:
+	if defensive_id == "":
+		return
+	defensive_ammo = Tuning.item_defensive_charges
+	changed.emit()
+
+
+## Empty check — the beam uses this to pick grant vs refill.
 func slot_free(kind: String) -> bool:
 	if Tuning.dev_infinite_items:
 		return true  # sandbox: the beam grabs everything, grants replace
@@ -70,6 +92,24 @@ func slot_free(kind: String) -> bool:
 		"defensive":
 			return defensive_id == ""
 	return true  # health always fits — heal() clamps at the pool
+
+
+## The beam's pre-check: is this kind of loot worth stopping for? Empty slot →
+## yes (random grant) · held item below full → yes (refill) · held item at
+## full ammo → NO — the vehicle stays parked, because eating it would change
+## nothing (the surviving spirit of the 2026-07-27 "never destroy loot for
+## nothing" ruling).
+func slot_wants(kind: String) -> bool:
+	if Tuning.dev_infinite_items:
+		return true
+	match kind:
+		"offensive":
+			return offensive_id == "" \
+					or offensive_ammo < Tuning.item_full_ammo(offensive_id)
+		"defensive":
+			return defensive_id == "" \
+					or defensive_ammo < Tuning.item_defensive_charges
+	return true  # health always fits
 
 
 ## Trigger arbitration: does `id` own RB right now?
@@ -114,9 +154,12 @@ func _deploy_defensive() -> void:
 		var item := get_node_or_null("../" + DEFENSIVE_NODES[defensive_id])
 		if item:
 			item.activate()
-	# the slot empties on DEPLOY (WEAPONS_SPEC §3.1) — you can pick up another
-	# defensive item while the deployed one is still working. In the sandbox the
-	# slot stays loaded: LB again re-deploys the same item forever.
+	# deploy pays ONE charge (2026-08-01 — supersedes §3.1's empty-on-deploy):
+	# the slot empties when the LAST charge goes. In the sandbox the slot stays
+	# loaded: LB again re-deploys the same item forever.
 	if not Tuning.dev_infinite_items:
-		defensive_id = ""
+		defensive_ammo -= 1
+		if defensive_ammo <= 0:
+			defensive_id = ""
+			defensive_ammo = 0
 	changed.emit()

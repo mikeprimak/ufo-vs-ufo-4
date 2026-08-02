@@ -10,11 +10,12 @@ extends Node
 var offensive_id := ""       # "" = empty; "machine_gun" / "missile"
 var offensive_ammo := 0
 var defensive_id := ""       # "" = empty; "shield"
+var defensive_ammo := 0      # deploys left — mirrors item_slots (2026-08-01)
 
 
-## USE IT BEFORE YOU REFILL IT (2026-07-27 ruling — same rule the player lives
-## under, item_slots.gd): a full slot rejects the grant. Rivals get no exception,
-## so "spend it or you can't restock" is a pressure they feel too.
+## RANDOM YIELD + REFILL (2026-08-01 — same economy the player lives under,
+## item_slots.gd): empty slot takes the beam's rolled grant; occupied slot gets
+## refilled to full by the beam instead. Rivals get no exception.
 func grant_offensive(id: String, ammo: int) -> bool:
 	if offensive_id != "" and not Tuning.dev_infinite_items:
 		return false  # sandbox mirror of the player's slots: grants replace
@@ -27,7 +28,18 @@ func grant_defensive(id: String) -> bool:
 	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
+	defensive_ammo = Tuning.item_defensive_charges
 	return true
+
+
+func refill_offensive() -> void:
+	if offensive_id != "":
+		offensive_ammo = Tuning.item_full_ammo(offensive_id)
+
+
+func refill_defensive() -> void:
+	if defensive_id != "":
+		defensive_ammo = Tuning.item_defensive_charges
 
 
 func slot_free(kind: String) -> bool:
@@ -38,6 +50,21 @@ func slot_free(kind: String) -> bool:
 			return offensive_id == ""
 		"defensive":
 			return defensive_id == ""
+	return true
+
+
+## Pickup gate, mirroring item_slots.slot_wants: empty or below full = worth
+## grabbing; held-and-full = leave the vehicle parked.
+func slot_wants(kind: String) -> bool:
+	if Tuning.dev_infinite_items:
+		return true
+	match kind:
+		"offensive":
+			return offensive_id == "" \
+					or offensive_ammo < Tuning.item_full_ammo(offensive_id)
+		"defensive":
+			return defensive_id == "" \
+					or defensive_ammo < Tuning.item_defensive_charges
 	return true
 
 
@@ -62,10 +89,14 @@ func consume_offensive() -> void:
 		cloak.notify_fire()
 
 
-## Deploy consumes the slot (WEAPONS_SPEC §3.1) — returns what was held.
+## Deploy pays ONE charge (2026-08-01 — supersedes §3.1's empty-on-deploy);
+## the slot empties on the last one. Returns what was held.
 ## Sandbox: the slot stays loaded, same as the player's.
 func take_defensive() -> String:
 	var d := defensive_id
 	if not Tuning.dev_infinite_items:
-		defensive_id = ""
+		defensive_ammo -= 1
+		if defensive_ammo <= 0:
+			defensive_id = ""
+			defensive_ammo = 0
 	return d

@@ -8,7 +8,10 @@ extends "res://scripts/human.gd"
 ## Category legibility is silhouette + color (§5) — the scenes carry that.
 
 @export_enum("military", "civilian", "livestock") var category := "military"
-@export var item_id := ""   # what the slot receives: "machine_gun" / "missile" / "radial" / "drone_swarm" / "shield"
+# 2026-08-01 RANDOM YIELD: item_id no longer decides the grant — the beam rolls
+# a random item of the category at abduction (tractor_beam.gd). The id survives
+# as the model dressing (ModelLib) and as the sandbox's deterministic picker.
+@export var item_id := ""   # "machine_gun" / "missile" / "radial" / "drone_swarm" / "shield" / ...
 
 
 func _ready() -> void:
@@ -31,25 +34,6 @@ func yield_kind() -> String:
 
 func yield_amount() -> float:
 	return Tuning.yield_health_livestock
-
-
-## Ammo the offensive slot is granted with (per WEAPONS item; scarcity is the
-## balancing lever — ECONOMY §9).
-func item_ammo() -> int:
-	match item_id:
-		"missile":
-			return Tuning.item_missile_rounds
-		"radial":
-			return Tuning.item_radial_charges
-		"drone_swarm":
-			return Tuning.item_drone_charges
-		"sniper":
-			return Tuning.item_sniper_rounds
-		"scatter":
-			return Tuning.item_scatter_rounds
-		"mothership":
-			return Tuning.item_strike_rounds
-	return Tuning.item_mg_rounds
 
 
 func pool_tracked() -> bool:
