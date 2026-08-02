@@ -1,9 +1,9 @@
 extends Control
-## The top-of-screen combat readout (replaces the three small bottom-left
-## labels): a big health bar flanked by two SQUARE item slots — LB defensive on
-## the left, RB offensive on the right, matching the bumpers on the pad.
+## The combat readout: a central band (never wider than half the screen) with a
+## slim health bar at the top and the two item panels at the bottom — LB
+## defensive bottom-left, RB offensive bottom-right, matching the bumpers.
 ##
-## Each square carries a drawn icon of what you're holding, so "what does my
+## Each panel's AMMO COUNTER is drawn as repeated item icons, so "what does my
 ## trigger do" is a glance and not a read. Icons are IMMEDIATE-MODE VECTOR art
 ## (no textures, no atlas, no imports): the game is still at primitive stage per
 ## CLAUDE.md §3, and PERFORMANCE.md wants nothing new streamed on integrated
@@ -45,25 +45,39 @@ extends Control
 ## (the cyan-green read as a style choice, not "health"), with the clock moved
 ## BELOW it. The kill count lost its container box: a doubled, italic number
 ## straight on the glass, "KILLS" tucked under its right end.
+##
+## 2026-08-01 ROUND 3 (user spec): the HUD pulls CENTRAL — everything lives in
+## a middle band capped at HALF the screen width. Health bar top-centre and
+## SMALLER; the item panels drop to the BOTTOM of the screen (def bottom-left
+## of the band, off bottom-right) so item type sits near where you're looking.
+## The big item icon and the pip row are BOTH gone, merged: the ammo counter
+## IS the item's shape — one large drawn icon per charge (three missiles are
+## three missiles), and a spent charge stays as a hollow ghost of the same
+## shape. Deep magazines (the machine gun) read as little vertical laser bars
+## instead — ONE per round, stacked into BAR_ROWS half-height rows (2026-08-01
+## follow-ups: "100 little vertical laser bars", then "no make it 150 bars each
+## half ish height so its two rows") — plus a small numeric count by the name.
 const TIMER_PX := 54
 const TIMER_PANEL := Vector2(178.0, 58.0)
 const LOW_TIME := 30.0      # clock turns red and pulses under this
 
-const MARGIN := 18.0        # strip inset from the screen edges
-const STRIP_TOP := 12.0     # the whole strip's top edge
-const PANEL_H := 164.0      # item panels AND health bar — tall enough for the 2× icon
-const PANEL_FRAC := 0.26    # item panel width, as a fraction of screen width
+const MARGIN := 18.0        # HUD inset from the screen edges
+const STRIP_TOP := 12.0     # health bar's top edge
+const HUD_FRAC := 0.5       # the whole HUD lives inside this central band (hard cap)
+const BAR_FRAC := 0.62      # health bar width inside the band — the "smaller" bar
+const BAR_H := 46.0         # health bar height — slimmed from the old 164 strip
+const PANEL_H := 150.0      # item panels — role band + name line + icon-ammo row
 const HEADER_H := 24.0      # the role band across a panel's top
-const GAP := 18.0           # panel ↔ health bar breathing room
+const GAP := 18.0           # gap between the two bottom panels
 const HP_PER_TICK := 50.0   # bar segment ticks — a 210 hp Mothership reads longer
 const FLASH_TIME := 0.5     # new-item highlight on a slot
 const GHOST_HOLD := 0.35    # damage trail: pause, then drain
 const GHOST_DRAIN := 70.0
 
-# ---- ammo pips (2026-08-01: "large and visual" — the count drawn as bars)
-const PIP_H := 22.0         # pip row height
-const PIP_GROUP := 3        # rounds per pip once a magazine is deeper than...
-const PIP_GROUP_MIN := 12   # ...this — only the machine gun qualifies today
+# ---- icon-ammo (2026-08-01 round 3: the counter is the item's shape)
+const CELL_GAP := 10.0      # breathing room between ammo icons
+const BAR_MAG_MIN := 20     # magazines this deep read as laser bars, not shapes:
+const BAR_ROWS := 2         # ONE bar per round, stacked into this many rows
 
 # ---- the big bottom-left kill count (boxless since 2026-08-01)
 const KILLS_PX := 192                    # the number's base face — doubled
@@ -113,6 +127,7 @@ var _hp_max := 0.0
 var _off_id := ""
 var _off_ammo := 0
 var _def_id := ""
+var _def_ammo := 0       # the defensive slot is a magazine too since 2026-08-01
 var _drones_out := 0     # drones of yours still in the world — the RB slot reports them
 var _clock := -1         # whole seconds shown — repaint only when it ticks
 var _kills := -1
@@ -193,6 +208,9 @@ func _poll() -> bool:
 			if _def_id != "":
 				_def_flash = FLASH_TIME
 			dirty = true
+		if _slots.defensive_ammo != _def_ammo:
+			_def_ammo = _slots.defensive_ammo
+			dirty = true
 	var out: int = _swarm.live_count() if _swarm else 0
 	if out != _drones_out:
 		_drones_out = out
@@ -211,16 +229,24 @@ func _poll() -> bool:
 
 
 func _draw() -> void:
-	var pw := size.x * PANEL_FRAC
-	var left := Rect2(MARGIN, STRIP_TOP, pw, PANEL_H)
-	var right := Rect2(size.x - MARGIN - pw, STRIP_TOP, pw, PANEL_H)
-	var bar := Rect2(left.end.x + GAP, STRIP_TOP,
-			right.position.x - left.end.x - GAP * 2.0, PANEL_H)
+	# the central band — nothing here reaches outside it
+	var bw := size.x * HUD_FRAC
+	var bx := (size.x - bw) * 0.5
 	_draw_kill_block()
-	_draw_slot(left, "LB", COL_DEF, "DEFENSIVE", _def_id,
-			DEF_NAMES.get(_def_id, ""), -1, 1, _def_flash, true)
+	# health bar top-centre, slimmed; clock stays below it (2026-08-01 ruling)
+	var hw := bw * BAR_FRAC
+	var bar := Rect2(bx + (bw - hw) * 0.5, STRIP_TOP, hw, BAR_H)
 	_draw_bar(bar)
-	_draw_timer(size.x * 0.5, bar.end.y + 10.0)
+	_draw_timer(size.x * 0.5, bar.end.y + 8.0)
+	# item panels at the band's bottom corners — LB left, RB right
+	var pw := (bw - GAP) * 0.5
+	var py := size.y - MARGIN - PANEL_H
+	var left := Rect2(bx, py, pw, PANEL_H)
+	var right := Rect2(bx + bw - pw, py, pw, PANEL_H)
+	# defensive carries charges since 2026-08-01 — same icon-ammo row as RB
+	_draw_slot(left, "LB", COL_DEF, "DEFENSIVE", _def_id,
+			DEF_NAMES.get(_def_id, ""), _def_ammo,
+			Tuning.item_defensive_charges, _def_flash)
 	# The slot empties the instant you deploy drones, and until 2026-07-29 that
 	# was the last the HUD ever said about them — so the four seconds of hull
 	# release + muster before the swarm engages read as the press doing nothing.
@@ -230,25 +256,17 @@ func _draw() -> void:
 	# trigger is genuinely empty and the dim edge says so.
 	if _off_id == "" and _drones_out > 0:
 		_draw_slot(right, "RB", COL_OFF.lerp(COL_BG, 0.45), "OFFENSIVE",
-				"drone_swarm", "DRONES OUT", _drones_out, Tuning.drone_count, 0.0, false)
+				"drone_swarm", "DRONES OUT", _drones_out, Tuning.drone_count, 0.0)
 	else:
 		_draw_slot(right, "RB", COL_OFF, "OFFENSIVE", _off_id,
-				OFF_NAMES.get(_off_id, ""), _off_ammo, _ammo_max(_off_id), _off_flash, false)
+				OFF_NAMES.get(_off_id, ""), _off_ammo, _ammo_max(_off_id), _off_flash)
 
 
-## Full magazine size per offensive grant — the pip row's denominator. These are
-## the same Tuning numbers the beam hands grant_offensive, read at draw time so
-## a retune never desyncs the bar.
+## Full magazine size per offensive grant — the pip row's denominator. Reads
+## the SAME map the beam grants/refills from (Tuning.item_full_ammo), read at
+## draw time so a retune never desyncs the bar.
 func _ammo_max(id: String) -> int:
-	match id:
-		"machine_gun": return Tuning.item_mg_rounds
-		"missile": return Tuning.item_missile_rounds
-		"radial": return Tuning.item_radial_charges
-		"drone_swarm": return Tuning.item_drone_charges
-		"sniper": return Tuning.item_sniper_rounds
-		"scatter": return Tuning.item_scatter_rounds
-		"mothership": return Tuning.item_strike_rounds
-	return 1
+	return Tuning.item_full_ammo(id)
 
 
 ## Rounded panel painter — one shared StyleBoxFlat, mutated per call (StyleBox
@@ -376,27 +394,26 @@ func _draw_bar(r: Rect2) -> void:
 				draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y),
 					Color(0, 0, 0, 0.45), 2.0)
 
-	# meter label top-left, big number in the middle — both outlined, they
-	# sit on the fill edge and must survive crossing it
-	_text("HEALTH", Vector2(inner.position.x + 12.0, inner.position.y + 24.0), 17,
+	# meter label left, number centred — both outlined, they sit on the fill
+	# edge and must survive crossing it; faces sized for the slim bar
+	_text("HEALTH", Vector2(inner.position.x + 10.0, inner.get_center().y + 6.0), 15,
 			COL_TEXT, true, _bold)
 	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(_hp_max)]
-	_text_centered(label, r, 42, COL_TEXT, true, _bold)
+	_text_centered(label, r, 26, COL_TEXT, true, _bold)
 
 
 # ---------------------------------------------------------------- item panel
 
 ## One panel: a permanent ROLE band across the top (bumper key + DEFENSIVE /
-## OFFENSIVE in the key colour), then the drawn icon — DOUBLED and riding the
-## panel's INNER edge since 2026-08-01 ("4 times larger... located on the
-## inside of their respective bars"): `mirror` true puts it on the RIGHT (the
-## defensive panel sits screen-left, so its inner edge is its right). The other
-## column stacks the item's FULL name, the big count, and the PIP ROW — ammo as
-## bars, one pip per round (per PIP_GROUP rounds for deep magazines: the
-## machine gun's 150 is fifty small bars). `ammo` < 0 = single-use, shows
-## READY over one full-width pip.
+## OFFENSIVE in the key colour), the item's FULL name under it, then the
+## ICON-AMMO ROW (2026-08-01 round 3): the big icon and the pip bars are merged
+## — one drawn item icon PER CHARGE, spent charges left as hollow ghosts of the
+## same shape, so what you're holding and how many are one glance. Deep
+## magazines (the machine gun) draw one little vertical laser bar per round in
+## BAR_ROWS rows, with the exact count on the name line. `ammo` < 0 =
+## single-use, drawn as one full icon.
 func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
-		label: String, ammo: int, ammo_max: int, flash: float, mirror: bool) -> void:
+		label: String, ammo: int, ammo_max: int, flash: float) -> void:
 	var live := id != ""
 	var edge := accent if live else accent.lerp(COL_DIM, 0.65)
 	_panel(r, COL_BG, edge, 2, 10)
@@ -413,62 +430,80 @@ func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
 		_panel(r.grow(-3.0), Color(accent.r, accent.g, accent.b, 0.28 * flash / FLASH_TIME),
 				Color(0, 0, 0, 0), 0, 8)
 
-	var body := Rect2(r.position.x, head.end.y + 2.0, r.size.x, r.end.y - head.end.y - 2.0)
-	var icon_s := body.size.y - 12.0     # the 2× face — full body height
-	var ibox: Rect2
-	if mirror:
-		ibox = Rect2(body.end.x - 10.0 - icon_s, body.position.y + 6.0, icon_s, icon_s)
-	else:
-		ibox = Rect2(body.position.x + 10.0, body.position.y + 6.0, icon_s, icon_s)
-	# the text column takes whatever the icon left over
-	var tx0 := (body.position.x + 16.0) if mirror else (ibox.end.x + 16.0)
-	var tx1 := (ibox.position.x - 16.0) if mirror else (body.end.x - 14.0)
+	var body := Rect2(r.position.x + 14.0, head.end.y + 4.0,
+			r.size.x - 28.0, r.end.y - head.end.y - 14.0)
 	if not live:
-		var c := ibox.get_center()
-		draw_line(Vector2(c.x - 22.0, c.y), Vector2(c.x + 22.0, c.y), COL_DIM, 6.0)
+		var c := body.get_center()
+		draw_line(Vector2(c.x - 22.0, c.y - 8.0), Vector2(c.x + 22.0, c.y - 8.0), COL_DIM, 6.0)
 		var epx := 20
 		var ew := _bold.get_string_size("EMPTY", HORIZONTAL_ALIGNMENT_LEFT, -1, epx).x
-		_text("EMPTY", Vector2((tx0 + tx1 - ew) * 0.5, body.get_center().y + 7.0),
-				epx, COL_DIM, false, _bold)
+		_text("EMPTY", Vector2(c.x - ew * 0.5, c.y + 24.0), epx, COL_DIM, false, _bold)
 		return
-	_draw_icon(id, ibox, accent)
 
-	# name at the top of the column, fitted
-	var npx := _fit_px(label, tx1 - tx0, 24, 14)
-	_text(label, Vector2(tx0, body.position.y + 30.0), npx, COL_TEXT, true, _bold)
-
-	# pip row along the column's bottom — the count you can read at speed
-	var pr := Rect2(tx0, body.end.y - 10.0 - PIP_H, tx1 - tx0, PIP_H)
-	var per := PIP_GROUP if ammo_max > PIP_GROUP_MIN else 1
-	var total := int(ceil(float(maxi(ammo_max, 1)) / per))
-	var filled := total if ammo < 0 else int(ceil(float(maxi(ammo, 0)) / per))
-	_draw_pips(pr, filled, total, accent)
-
-	# the big count between name and pips — or READY for single-use items
-	if ammo >= 0:
-		_text(str("AMMO"), Vector2(tx0, pr.position.y - 16.0), 12,
-				Color(accent.r, accent.g, accent.b, 0.75))
-		_text_right(str(ammo), Vector2(tx1, pr.position.y - 12.0), 54,
+	# deep magazines: the exact count rides the name line's right end
+	var deep := ammo_max >= BAR_MAG_MIN
+	var name_w := body.size.x
+	if deep and ammo >= 0:
+		_text_right(str(ammo), Vector2(body.end.x, body.position.y + 22.0), 26,
 				accent, true, _bold)
+		name_w -= 70.0
+
+	# name line, fitted
+	var npx := _fit_px(label, name_w, 24, 14)
+	_text(label, Vector2(body.position.x, body.position.y + 22.0), npx, COL_TEXT, true, _bold)
+
+	# the ammo row — item shapes, except deep magazines' wall of laser bars
+	var row := Rect2(body.position.x, body.position.y + 30.0,
+			body.size.x, body.end.y - body.position.y - 30.0)
+	if deep:
+		var lit := ammo_max if ammo < 0 else clampi(ammo, 0, ammo_max)
+		_draw_laser_bars(row, lit, ammo_max, accent)
 	else:
-		_text_right("READY", Vector2(tx1, pr.position.y - 12.0), 30,
-				accent, true, _bold)
+		var total := maxi(ammo_max, 1)
+		var filled := total if ammo < 0 else clampi(ammo, 0, total)
+		_draw_ammo_icons(row, id, filled, total, accent)
 
 
-## The ammo bars: `total` slots across the row, `filled` of them lit in the
-## panel's key colour, the rest a faint trace of it. The row width is fixed, so
-## three missiles come out as three LARGE bars and the machine gun's fifty
-## groups as small ones — magazine depth reads as bar grain.
-func _draw_pips(r: Rect2, filled: int, total: int, accent: Color) -> void:
+## The machine gun's counter: ONE thin bright bar per round, stacked into
+## BAR_ROWS half-height rows (150 rounds = two rows of 75) and thinning out as
+## the magazine drains — top row spends last, bottom-right round goes first.
+## Spent bars stay as faint traces so the magazine's full extent keeps reading.
+func _draw_laser_bars(r: Rect2, lit: int, total: int, accent: Color) -> void:
 	if total <= 0:
 		return
-	var gap := 1.0 if total > 20 else 4.0
-	var w := (r.size.x - gap * (total - 1)) / total
-	var x := r.position.x
+	var per_row := int(ceil(float(total) / BAR_ROWS))
+	var gap := 1.0
+	var vgap := 5.0
+	var w := (r.size.x - gap * (per_row - 1)) / per_row
+	var h := (r.size.y - vgap * (BAR_ROWS - 1)) / BAR_ROWS
 	for i in total:
-		var col := accent if i < filled else Color(accent.r, accent.g, accent.b, 0.16)
-		draw_rect(Rect2(x, r.position.y, w, r.size.y), col)
-		x += w + gap
+		var col := accent if i < lit else Color(accent.r, accent.g, accent.b, 0.15)
+		var row := i / per_row
+		var column := i % per_row
+		draw_rect(Rect2(r.position.x + column * (w + gap),
+				r.position.y + row * (h + vgap), w, h), col)
+
+
+## The ammo counter as item shapes: `total` icon cells across the row, centred,
+## `filled` of them drawn live in the panel's key colour. A SPENT cell keeps the
+## shape but goes hollow — the icon is painted, then covered with panel-dark
+## glass, and a thin accent frame marks the slot it used to fill ("just border,
+## no bg"). Fewer charges = bigger icons: three missiles come out three LARGE
+## missiles; cells never outgrow the row height.
+func _draw_ammo_icons(r: Rect2, id: String, filled: int, total: int, accent: Color) -> void:
+	if total <= 0:
+		return
+	var cell := minf(r.size.y, (r.size.x - CELL_GAP * (total - 1)) / total)
+	var w := cell * total + CELL_GAP * (total - 1)
+	var x := r.position.x + (r.size.x - w) * 0.5
+	var y := r.position.y + (r.size.y - cell) * 0.5
+	for i in total:
+		var box := Rect2(x, y, cell, cell)
+		_draw_icon(id, box, accent)
+		if i >= filled:
+			draw_rect(box.grow(2.0), Color(COL_BG.r, COL_BG.g, COL_BG.b, 0.84))
+			draw_rect(box, Color(accent.r, accent.g, accent.b, 0.4), false, 1.5)
+		x += cell + CELL_GAP
 
 
 # --------------------------------------------------------------------- icons

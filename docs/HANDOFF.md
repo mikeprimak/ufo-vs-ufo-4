@@ -14,7 +14,50 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-fifth sitting) — **PERF-AUDIT ITEM 4: THE NIGHT ARENAS GET THEIR BATCHER (decor merge, render-A/B'd)**
+## ⚑ CURRENT (2026-08-01) — **HUD ROUND 3: CENTRAL BAND, ITEMS AT THE BOTTOM, THE AMMO COUNTER IS THE ITEM'S SHAPE**
+
+**Mike's spec, verbatim intent:** everything more central, ≤50% screen width; item type easier to see by moving it central + bottom (def bottom-left, off bottom-right, health top); health bar smaller; ammo as 2-3 very large bars that go border-only when spent — then amended to: *the ammo counter IS the shape of the item; remove the larger item icon and use it as the counter.*
+
+### What changed (`scripts/combat_hud.gd` only — presentation constants, no Tuning)
+- **The whole HUD lives in a central band** `HUD_FRAC` 0.5 of screen width. Health bar top-centre, slimmed (`BAR_FRAC` 0.62 of the band × `BAR_H` 46 — was the full 164-tall strip); clock still directly below it. Item panels moved to the **bottom** of the screen at the band's corners: LB DEFENSIVE bottom-left, RB OFFENSIVE bottom-right, `PANEL_H` 150.
+- **Big icon + pip row are merged into the icon-ammo row**: one large drawn item icon per charge (three missiles = three missiles), spent charges stay as a hollow ghost — icon under panel-dark glass with a thin accent frame ("just border, no bg"). Deep magazines (only the MG) draw **one little vertical laser bar per round, stacked in `BAR_ROWS` 2 half-height rows** (Mike's follow-ups: 100 bars, then "150 bars each half ish height so its two rows"), plus a small numeric count on the name line. `_draw_pips` deleted; `_draw_slot`'s `mirror` arg deleted.
+- Kill count (bottom-left screen) and kill feed untouched; drones-out readout unchanged, now renders as a row of little saucers.
+
+### Verified
+- Headless `arena_test` exit 0. Windowed `_shot_hud` harness: all four PNGs render — empty slots, MG at 97/150 (4 lit + 1 hollow + count), mothership 1/2 (one lit, one hollow — correct under the refill economy's 2-round magazine), gravity well 2/2. Panels clear of the kill count, start card and callouts.
+
+### How to playtest
+- Any arena. Eyes: health slim top-centre, items bottom-centre-corners, nothing outside the middle half of the screen. Spend charges and watch icons hollow out one by one; MG keeps its number. `HUD_FRAC` / `BAR_FRAC` / `BAR_H` / `PANEL_H` / `CELL_MAX` at the top of `combat_hud.gd` are the retune dials.
+
+### Suggested commit message
+`HUD round 3: central band (max half screen), items bottom L/R, slim health bar top; ammo counter is the item's shape — one icon per charge, hollow when spent`
+
+---
+
+## ⚑ PREVIOUS (2026-08-01, parallel window) — **⚠ RANDOM YIELD + REFILL ECONOMY (user ruling — EXPLICITLY ON TRIAL: "mark this as a temporary test, we may change the ammo system yet again")**
+
+**Mike changed the item economy** (his words: *"weapons pickups should now be random. any tank can give the player any weapon… if a player has depleted their ammo, abducting a new tank gives them a random weapon. If they have not depleted their ammo, it refills their ammo for the current weapon. same with defensive items and civilian vehicles… it forces the player to choose to shoot more and take a random assortment, or be conservative and keep the items they like"*). Supersedes the 2026-07-27 full-slot lock AND vehicle-decides-the-item. **Treat every part of this as provisional** — docs are amended (ECONOMY §7, NUMBERS, CLAUDE.md) but flagged ⚠ ON TRIAL throughout.
+
+### What changed
+- **`tractor_beam.gd`** is the one grant site (player AND rivals): empty slot → random roll from `OFFENSIVE_POOL` (7 weapons) / `DEFENSIVE_POOL` (8 items); occupied slot → `refill_*` tops the HELD item back to full. `_wants` now uses `slot_wants` — the beam still skips a vehicle only when the slot is full AND topped up (never destroy loot for nothing). Drone cap now just drops drones from the roll (the machine-gun fallback is gone). Sandbox (`dev_infinite_items`) keeps deterministic fly-over-to-choose via the vehicle's `item_id`.
+- **`item_slots.gd` / `rival_slots.gd`**: the defensive slot has AMMO now (`defensive_ammo`) — every defensive grant is `Tuning.item_defensive_charges` **2** deploys, one paid per LB press, slot empties on the LAST (supersedes empty-on-deploy). New `refill_offensive/refill_defensive/slot_wants`.
+- **`Tuning.gd`**: missile 3→**2** · radial 2→**3** · drones 1→**2** · sniper 1→**2** · mothership 1→**2** · MG 150 and scatter 3 unchanged · new `item_defensive_charges` 2 · new `item_full_ammo(id)` — THE id→magazine map (beam grant, beam refill and HUD pips all read it).
+- **`combat_hud.gd`**: LB panel shows the defensive count + pip row like RB (was permanent READY); `_ammo_max` delegates to `item_full_ammo`.
+- **`abductable_vehicle.gd`**: `item_ammo()` deleted (the roll decides); `item_id` survives as model dressing + sandbox picker. Arena spawn tables untouched — district item cycles now only pick which MODEL parks where.
+
+### Verified
+- `slots_test` headless exit 0 (intro print updated to describe the new economy). Mike declined further headless runs (parallel window busy) — `rival_test` + `_probe_items` unrun this session.
+
+### How to playtest
+- Any arena. Empty RB → hoover a tank: random weapon, full magazine. Fire once (not dry) → hoover another tank: SAME weapon, ammo back to full. Run it dry → next tank rolls something new. Same dance with vans on LB — every defensive item now deploys TWICE. With slots full and topped up, the beam should fly straight over vehicles (and still grab cows/humans).
+- The question this trial asks: does spend-to-reroll vs hoard-to-keep create a real choice?
+
+### Suggested commit message
+`Economy experiment (ON TRIAL): random item yields + refill-on-abduct; defensive slots get 2 charges; ammo retuned so every item carries >=2`
+
+---
+
+## ⚑ PREVIOUS (2026-08-01, thirty-fifth sitting) — **PERF-AUDIT ITEM 4: THE NIGHT ARENAS GET THEIR BATCHER (decor merge, render-A/B'd)**
 
 **Mike closed the HUD thread ("ignore the hud spec. we tried it and didnt like it move onto the next thng") and the next thing was the last open perf-audit line.** Sector 51 and the Crucible were the only arenas without a decor batcher — every mesa, rock, column, blast wall and lamp its own draw call (~150 / ~275 pre-cull).
 
