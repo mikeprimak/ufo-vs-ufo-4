@@ -14,7 +14,31 @@
 
 > **📌 PENDING (2026-07-31): THIS REPO HAS NO GIT REMOTE.** All commits are local — `git remote -v` is empty and `main` has no upstream. Mike asked to push, found there was nowhere to push to, and **deferred the decision deliberately**: the game ships commercially, so creating a GitHub repo publishes its full source, which is a one-way door even when private (caching/indexing). He is authenticated as `mikeprimak` with `repo` scope, so it is a one-line job whenever he wants it. **When picking this up: ask for the repo name and private-vs-public explicitly rather than assuming (recommend private), and check `.gitignore` excludes Godot's `.godot/` cache before the first push — that is unverified.** Self-serve one-liner: `gh repo create ufo-vs-ufo-4 --private --source=. --push`
 
-## ⚑ CURRENT (2026-08-01, thirty-fourth sitting) — **SHIP-AS-HUD PASS REJECTED IN PLAYTEST → PARKED ON BRANCH `ship-as-hud`, MAIN REVERTED**
+## ⚑ CURRENT (2026-08-01, thirty-fifth sitting) — **PERF-AUDIT ITEM 4: THE NIGHT ARENAS GET THEIR BATCHER (decor merge, render-A/B'd)**
+
+**Mike closed the HUD thread ("ignore the hud spec. we tried it and didnt like it move onto the next thng") and the next thing was the last open perf-audit line.** Sector 51 and the Crucible were the only arenas without a decor batcher — every mesa, rock, column, blast wall and lamp its own draw call (~150 / ~275 pre-cull).
+
+### What changed
+- **`scripts/decor_merge.gd`** — NOT a port of Kansas's MultiMesh `_batch`, which needs shared meshes: these arenas randomise every mesh's dimensions (seeded rng), so almost nothing repeats. Instead every obstacle/decor visual accumulates per MATERIAL and flushes into one baked `ArrayMesh` each (`SurfaceTool.append_from` bakes the rotate+translate transforms into verts and normals exactly — identical pixels, not just similar). **Sector 51: 131 meshes → 9 draws. Crucible: 274 → 6.** Collision bodies, `arena_obstacle` groups and the Crucible footprint table are untouched; the trade is the same per-instance-frustum-culling one the Kansas batcher accepted.
+- **`_collider()` bodies now carry `set_meta("invisible_collider")`** in both arenas, and `tests/crucible_probe.gd` exempts on that meta instead of on "has no MeshInstance child" — post-merge NO obstacle body has a mesh child, so the old test would have silently exempted every obstacle from the cover-height audit (a probe that passes by checking nothing).
+- **`tests/_shot_night.gd/.tscn`** — new kept screenshot harness for the two NIGHT arenas (the pair `_shot_arenas` doesn't cover): 7 framings each, arena scenes alone, PNGs to the dir in the first user arg.
+
+### Verified
+- **Render A/B, 14 framings before/after** (the audit demanded this — item 4 touches the approved night look): the two pure-decor framings (S51 mountain ring, Crucible containment wall) are **byte-identical**; every other frame's delta (mean ≤0.36/255, isolated worst pixels) is the unseeded per-spawn model variety on abductables — same noise, same interpretation as the 2026-07-31 surface-merge A/B. Eyeballed the worst pair: mesas/terrain/sky identical, an orange coupe became a taxi.
+- **Probes**: `shell_probe` 14/14 PASS · `crucible_probe` PASS (min_cover_clearance 12.5 — the check still measures real cover) · `population_probe` PASS.
+- **Stress bench** (dev box, windowed, 1280×720, merge confirmed in-log): both arenas hold ~60 fps avg, steady-state worst 23.3–34.9 ms (S51) / 25.6–34.6 ms (Crucible); draws S51 185–309, Crucible 190–321 (vs 286–416 unmerged the same hour). The bench canNOT isolate the decor win cleanly — its unseeded ordnance rotation swings draw counts ±100 per window — so the tracker cites the exact arithmetic instead (decor now 9 + 6 draws every frame, any view). PERFORMANCE_AUDIT.md item 4 closed; **only the three sub-items of 7 remain** (plasma puffs, strike layers, well sheet).
+- ⚠ **A SECOND SESSION WAS EDITING THE REPO WHILE THIS LANDED** (`item_slots.gd`, `tractor_beam.gd`, `rival_slots.gd`, `combat_hud.gd`, `abductable_vehicle.gd`, `Tuning.gd` — a random-yield/refill economy change this session never touched). This commit adds ONLY the decor-merge files; the other session's working files were left uncommitted for it to own.
+
+### How to playtest
+- Fly Sector 51 and the Crucible and confirm the night look is untouched — it should be literally impossible to tell (that's the whole claim). If anything looks different, that's a bug, not a retune.
+- The win shows on the TARGET laptop, not the dev box: fewer draw submissions per frame in exactly the arenas that had none of the batching.
+
+### Suggested commit message
+`Perf audit item 4: Sector 51 + Crucible decor merged to one draw per material (render-A/B'd byte-identical; probes updated for mesh-less obstacle bodies; night-arena shot harness added)`
+
+---
+
+## PREVIOUS (2026-08-01, thirty-fourth sitting) — **SHIP-AS-HUD PASS REJECTED IN PLAYTEST → PARKED ON BRANCH `ship-as-hud`, MAIN REVERTED**
 
 Mike asked for HUD_SPEC §2/§3 built (hardpoint visuals + four health damage states), authorized deleting the mast/dish greebles mid-build to make room, flew the result and ruled: **"tested. I don't really like this. save the work on a branch to put to the side. then revert it all from the main branch."** So:
 

@@ -14,10 +14,9 @@
 > must NOT pop at range (item 6 declined — the pop was the whole cost of the
 > item, and it is refused); fog stays out of the night arenas (item 8 declined,
 > which also resolves the spec conflict at the bottom of this file in the art
-> spec's favour). **The only thing left on this tracker is item 4** — batching the
-> Sector 51 / Crucible decor — plus the three unfinished sub-items of 7 (plasma
-> puffs, strike layers, well sheet). Item 4 still touches the approved night
-> look, so it wants a render A/B rather than a quiet edit.
+> spec's favour). **Item 4 landed 2026-08-01 later the same day** (decor merge,
+> render-A/B'd — see the status board). **All that remains on this tracker is
+> the three unfinished sub-items of 7** (plasma puffs, strike layers, well sheet).
 
 ---
 
@@ -28,7 +27,7 @@
 | 1 | Merge imported-model surfaces into one, colours baked to verts | **high** | low | **DONE 2026-07-31** |
 | 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31 · CLOSED 2026-08-01** — Mike: *"0.60 render is good."* The on-target laptop A/B this item was explicitly waiting for is no longer outstanding; 0.60 is the shipping value |
 | 3 | Worst-case stress bench (`tests/stress_test.tscn`) | high (measurement) | low | **DONE 2026-07-31** |
-| 4 | Batch Sector 51 + Crucible decor (they have no `_batch`) | med | med | deferred |
+| 4 | Batch Sector 51 + Crucible decor (they have no `_batch`) | med | med | **DONE 2026-08-01** — `scripts/decor_merge.gd`: every obstacle/decor visual baked into ONE ArrayMesh per material (`SurfaceTool.append_from`; MultiMesh can't apply — seeded-random dimensions mean almost nothing shares a mesh). **S51 131 meshes → 9 draws · Crucible 274 → 6.** Collision/footprints untouched. Render A/B (`tests/_shot_night.tscn`, 14 framings): pure-decor shots byte-identical, rest within the known loot-variety noise (mean ≤0.36/255). Probes PASS |
 | 5 | Explicit camera `far` (currently engine default 4000) | low-med | trivial | **DONE 2026-08-01** — `Tuning.camera_far` 1000, set in `chase_camera._ready` |
 | 6 | `visibility_range_end` on abductables, not just decor | med | low | **DECLINED 2026-08-01** — Mike: *"do not make abductible items pop at range, leave as is for now."* The whole cost of this item was the pop, and the pop is refused. Not a deferral: reopen only if a target-hardware measurement makes it necessary, and then it needs a fade, not a cut |
 | 7 | Trim the four biggest additive footprints | med | low-med | **floodlight cones DONE 2026-08-01** (CULL_BACK + alpha ×2 — pixel-equivalent from outside, verified by render A/B: cone-wedge mean delta ≤0.25/255; from INSIDE a cone the glow now vanishes, accepted trade). Plasma puffs / strike layers / well sheet still deferred |
@@ -197,9 +196,15 @@ sampling a pixel first.
 
 ## Secondary findings (deferred, items 4–9)
 
-- **Sector 51 and the Crucible have no batcher at all** (0 `_batch` calls). 25
+- ~~**Sector 51 and the Crucible have no batcher at all** (0 `_batch` calls). 25
   mesas, 26 rocks, 29 columns, 8 blast walls, 16 arc walls, 171 obstacles — all
-  per-node. The other three arenas have the batcher; this is a copy-paste port.
+  per-node. The other three arenas have the batcher; this is a copy-paste port.~~
+  **FIXED 2026-08-01 (item 4)** — and it was NOT a copy-paste port: Kansas's
+  MultiMesh batch needs shared meshes, and these arenas randomise every mesh's
+  dimensions, so `decor_merge.gd` bakes per-material ArrayMeshes instead. Note
+  the bench can't isolate the win on the dev box — its unseeded ordnance
+  rotation swings draws ±100 window to window — but the arithmetic is exact:
+  ~150 + ~275 decor draws (pre-cull) are now 9 + 6, every frame, any view.
 - **Camera `far` is never set** → engine default **4000**. Terrain half-extent is
   320–340, arena diagonal ~905u. Nothing is ever distance-culled by the frustum.
 - **Fog exists in Green River only** (`fog_density = 0.0007`). Kansas, Groom Lake,

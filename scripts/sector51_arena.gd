@@ -21,6 +21,7 @@ extends Node3D
 const SEED := 51                  # fixed: the arena is deterministic, rebuilt identically every load
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const DecorMerge := preload("res://scripts/decor_merge.gd")
 
 # abductable population (3.3 yields, 3.5 diegetic regen) — slot table built
 # by _populate_abductables, run by a DistrictRegen child
@@ -68,6 +69,11 @@ const PAD_LEVEL := 4.0            # facility apron is dead flat at this height
 
 var _rng := RandomNumberGenerator.new()
 
+# Every obstacle/decor visual accumulates here and is flushed into ONE
+# MeshInstance3D per material at the end of the build (audit item 4, 2026-08-01
+# — this arena had no batcher; ~150 draws collapse to one per material).
+var _merge := DecorMerge.new()
+
 # shared materials (few, flat-colored, unshadowed world — low-spec target).
 # NIGHT PALETTE (6.1, ART_DIRECTION_SPEC §4.1): the whole world lives in dark
 # saturated blue-violet — never black; warmth is reserved for things that
@@ -97,6 +103,7 @@ func _enter_tree() -> void:
 	_build_facility()
 	_build_dry_wash()
 	_build_outskirts()
+	_merge.flush(self, "sector51")
 	_populate_abductables()
 	_place_respawn_points()
 	# 6.1 toon pipeline: every arena material to banded moonlight, NO outlines
@@ -760,8 +767,9 @@ func _mat(color: Color, rough := 1.0, metal := 0.0) -> StandardMaterial3D:
 	return m
 
 
-## Hard obstruction: solid body + mesh. Tagged "arena_obstacle" so scatter
-## spawners can reject points that land on TOP of cover (unreachable at hover).
+## Hard obstruction: solid body, visual routed through the merge. Tagged
+## "arena_obstacle" so scatter spawners can reject points that land on TOP of
+## cover (unreachable at hover).
 func _obstacle(mesh: Mesh, shape: Shape3D, xform: Transform3D, mat: Material) -> void:
 	var body := StaticBody3D.new()
 	body.transform = xform
@@ -769,18 +777,18 @@ func _obstacle(mesh: Mesh, shape: Shape3D, xform: Transform3D, mat: Material) ->
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	body.add_child(mi)
 	add_child(body)
+	_merge.add(mesh, xform, mat)
 
 
 ## Invisible collision only (ring/arch side supports under visual-only spans).
+## The meta is how probes tell "deliberately invisible" from "lost its mesh"
+## now that merged obstacles carry no MeshInstance of their own.
 func _collider(shape: Shape3D, xform: Transform3D) -> void:
 	var body := StaticBody3D.new()
 	body.transform = xform
 	body.add_to_group("arena_obstacle", true)
+	body.set_meta("invisible_collider", true)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
@@ -789,11 +797,7 @@ func _collider(shape: Shape3D, xform: Transform3D) -> void:
 
 ## Visual only — everything a saucer can fly under, plus horizon dressing.
 func _decor(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.transform = xform
-	mi.mesh = mesh
-	mi.material_override = mat
-	add_child(mi)
+	_merge.add(mesh, xform, mat)
 
 
 func _cyl_obstacle(pos: Vector3, radius: float, hgt: float, mat: Material,

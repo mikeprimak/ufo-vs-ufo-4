@@ -87,15 +87,15 @@ func _report() -> void:
 		var body := o as StaticBody3D
 		if body == null:
 			continue
-		var has_mesh := false
 		var cs: CollisionShape3D = null
 		for c in body.get_children():
-			if c is MeshInstance3D:
-				has_mesh = true
-			elif c is CollisionShape3D:
+			if c is CollisionShape3D:
 				cs = c
-		if not has_mesh or cs == null:
-			continue                          # invisible passage-edge colliders: exempt
+		# invisible passage-edge colliders are exempt — identified by the
+		# builder's meta tag since the decor merge (audit item 4) removed
+		# per-body MeshInstances, so "has no mesh" no longer distinguishes them
+		if body.has_meta("invisible_collider") or cs == null:
+			continue
 		var half := 0.0
 		if cs.shape is BoxShape3D:
 			half = (cs.shape as BoxShape3D).size.y * 0.5

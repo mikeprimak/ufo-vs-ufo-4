@@ -30,6 +30,7 @@ extends Node3D
 const SEED := 2                   # fixed: deterministic, rebuilt identically every load
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+const DecorMerge := preload("res://scripts/decor_merge.gd")
 
 const MILITARY_SCENE := preload("res://scenes/ground/military_vehicle.tscn")
 const CIVILIAN_SCENE := preload("res://scenes/ground/civilian_vehicle.tscn")
@@ -74,6 +75,12 @@ const DISTRICT_CIV := {
 
 var _rng := RandomNumberGenerator.new()
 
+# Every obstacle/decor visual accumulates here and is flushed into ONE
+# MeshInstance3D per material at the end of the build (audit item 4, 2026-08-01
+# — this arena had no batcher; 171 obstacles' visuals collapse to one draw per
+# material). Collision bodies and the footprint table are untouched.
+var _merge := DecorMerge.new()
+
 # Every obstacle registers its XZ footprint here as it is built, so pickups and
 # respawn points can be rejected off solid geometry without a hand-kept table
 # (Sector 51 maintains one by hand — this is the cheaper discipline).
@@ -110,6 +117,7 @@ func _enter_tree() -> void:
 	_build_works()
 	_build_perimeter()
 	_build_hatch_pads()
+	_merge.flush(self, "crucible")
 	_populate_abductables()
 	_place_respawn_points()
 	# 6.1 toon pipeline: banded moonlight, NO outlines (§3.2 — scenery never
@@ -816,8 +824,8 @@ func _emit(color: Color, energy := 1.5) -> StandardMaterial3D:
 	return m
 
 
-## Hard obstruction: solid body + mesh, footprint recorded. Tagged
-## "arena_obstacle" so spawners reject points that land on top of cover.
+## Hard obstruction: solid body + footprint recorded, visual routed through the
+## merge. Tagged "arena_obstacle" so spawners reject points on top of cover.
 func _obstacle(mesh: Mesh, shape: Shape3D, xform: Transform3D, mat: Material) -> void:
 	var body := StaticBody3D.new()
 	body.transform = xform
@@ -825,12 +833,9 @@ func _obstacle(mesh: Mesh, shape: Shape3D, xform: Transform3D, mat: Material) ->
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	body.add_child(mi)
 	add_child(body)
 	_foot.append(_footprint(shape, xform))
+	_merge.add(mesh, xform, mat)
 
 
 ## XZ footprint of a shape: centre, half-extents and yaw (round shapes are
@@ -855,10 +860,13 @@ func _footprint(shape: Shape3D, xform: Transform3D) -> Dictionary:
 
 
 ## Invisible collision only (hoop/gate side supports under visual-only spans).
+## The meta is how crucible_probe tells "deliberately invisible" from "lost its
+## mesh" now that merged obstacles carry no MeshInstance of their own.
 func _collider(shape: Shape3D, xform: Transform3D) -> void:
 	var body := StaticBody3D.new()
 	body.transform = xform
 	body.add_to_group("arena_obstacle", true)
+	body.set_meta("invisible_collider", true)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
@@ -868,11 +876,7 @@ func _collider(shape: Shape3D, xform: Transform3D) -> void:
 
 ## Visual only — everything a saucer can fly under, plus the outside dressing.
 func _decor(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.transform = xform
-	mi.mesh = mesh
-	mi.material_override = mat
-	add_child(mi)
+	_merge.add(mesh, xform, mat)
 
 
 func _cyl_obstacle(pos: Vector3, radius: float, hgt: float, mat: Material,
