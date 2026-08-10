@@ -1,16 +1,19 @@
 extends Node
-## Match-level state — TIMED DEATHMATCH since 3.4 (2026-07-24 pivot ruling):
-## each combatant's KILLS, the match TIMER, and the win check. The 2.3/2.4
-## human-pool scoring is retired — abduction is the item economy, not the
-## objective (ECONOMY_V2 §14).
+## Match-level state — THE HARVEST since H3 (2026-08-10 pivot, HARVEST_SPEC §6
+## — supersedes the 3.4 timed deathmatch): the score is BANKED CARGO, uploaded
+## at the roving mothership, and banking is also the game's ONLY heal (§4).
+## Kills stay tracked and keep their callouts, but they stopped being the win —
+## they are the best MEANS (a falter dumps the victim's hold, H4/H5).
 ##
-## - Score: kills. Only registered combatants (saucers with a beam) can score;
-##   record_kill ignores anything else, so shotgunner/terrain deaths credit nobody.
-## - End: the timer expires (TIME UP) — the one end condition. Most kills wins.
+## - Score: `record_bank` — one point per specimen the mothership takes.
+## - Kills: `record_kill` still fires `kill_scored` (shared credit, callouts,
+##   the feed) and tallies `_kills`, but no longer moves the board.
+## - End, three doors: QUOTA (first to Tuning.harvest_quota) · TIME UP (most
+##   banked) · LAST SAUCER (H4 elimination — wreck the whole field).
 ##
 ## Three phases, driven by two flags:
-##   no match  (running=false, over=false): legacy test scenes — kills still
-##             tally on the board, but there's no timer/end.
+##   no match  (running=false, over=false): legacy test scenes — banking still
+##             tallies on the board, but there's no timer/end.
 ##   in match  (running=true):  timer ticks, end can fire.
 ##   over      (over=true):     frozen — scores locked, results showing.
 
@@ -68,7 +71,8 @@ var match_over := false
 var match_clock_hold := 0.0
 
 var _combatants: Array[Node] = []           # registration order (YOU first) — stable scoreboard
-var _scores := {}                           # saucer Node -> kills
+var _scores := {}                           # saucer Node -> BANKED cargo (the score since H3)
+var _kills := {}                            # saucer Node -> kills — tracked, no longer the score
 var _names := {}                            # saucer Node -> display name
 var _last_shown_sec := -1                   # only repaint the HUD when the clock's whole second changes
 
@@ -84,6 +88,8 @@ func start_match() -> void:
 	_last_shown_sec = -1
 	for c in _scores:
 		_scores[c] = 0
+	for c in _kills:
+		_kills[c] = 0
 	changed.emit()
 	# DEFERRED: start_match is called from the arena populator's _ready, which
 	# runs while the scene is still being built — the player's HUD nodes may not
@@ -153,6 +159,7 @@ func _leave_match() -> void:
 func reset() -> void:
 	_combatants.clear()
 	_scores.clear()
+	_kills.clear()
 	_names.clear()
 	match_running = false
 	match_over = false
@@ -216,7 +223,20 @@ func _prune() -> void:
 	for key in _scores.keys():      # Dictionary keys are Variants — safe to read
 		if not is_instance_valid(key):
 			_scores.erase(key)
+			_kills.erase(key)
 			_names.erase(key)
+
+
+## A specimen was uploaded at the mothership (H3) — THE score. One call per
+## specimen (the bank uploads one at a time, §3.3), so the board climbs while
+## you stand in the beam, and the quota door can close mid-upload.
+func record_bank(saucer: Node, n := 1) -> void:
+	if match_over or not _scores.has(saucer):
+		return
+	_scores[saucer] += n
+	changed.emit()
+	if match_running and _scores[saucer] >= Tuning.harvest_quota:
+		_end_match("QUOTA")
 
 
 ## A registered combatant is credited with wrecking another saucer. Called ONCE
@@ -224,16 +244,42 @@ func _prune() -> void:
 ## everyone who did real damage on that life (Health._credited), because ordering
 ## one winner always robbed somebody who had genuinely earned it. Unregistered
 ## killers (shotgunners, the arena itself) are ignored — no credit, by design.
+## SINCE H3 this no longer moves the board — kills are tracked (`kills_of`) and
+## the callout/feed still hang off `kill_scored`, but banking is the score.
 func record_kill(killer: Node, victim: Node = null, finisher := true) -> void:
-	if match_over or not _scores.has(killer):
+	if match_over or not _kills.has(killer):
 		return
-	_scores[killer] += 1
+	_kills[killer] += 1
 	kill_scored.emit(killer, victim, finisher)
 	changed.emit()
 
 
+## BANKED cargo — the score (H3). Name kept from the deathmatch so every
+## consumer (board, results, HUD) followed the pivot without rewiring.
 func score_of(saucer: Node) -> int:
 	return _scores.get(saucer, 0)
+
+
+func kills_of(saucer: Node) -> int:
+	return _kills.get(saucer, 0)
+
+
+## Rivals still standing — load-bearing on the HUD the moment wreck-the-field
+## is a win door (§6). Counts registered non-player saucers that are not
+## eliminated; until H4 builds elimination nobody ever leaves, so this reads
+## the full field. `eliminated` is duck-typed off Health so a legacy scene
+## without notches just reports everyone alive.
+func rivals_remaining() -> int:
+	var n := 0
+	for i in _combatants.size():
+		var c = _combatants[i]          # untyped read — see _prune
+		if not is_instance_valid(c) or c.is_in_group("player"):
+			continue
+		var health: Node = c.get_node_or_null("Health")
+		if health != null and "eliminated" in health and health.eliminated:
+			continue
+		n += 1
+	return n
 
 
 ## Display name for the leaderboard (2026-07-31 HUD buildout) — the board draws
@@ -310,7 +356,7 @@ func _end_match(reason: String) -> void:
 	match_ended.emit(_winner(), reason)
 
 
-## Most kills wins. A shared top score is a DRAW; nobody scoring is NOBODY.
+## Most BANKED wins (H3). A shared top score is a DRAW; nobody scoring is NOBODY.
 func _winner() -> String:
 	var best := -1
 	var name := "NOBODY"
@@ -332,6 +378,7 @@ func _ensure(saucer: Node) -> void:
 	if _scores.has(saucer):
 		return
 	_scores[saucer] = 0
+	_kills[saucer] = 0
 	if saucer.is_in_group("player"):
 		_names[saucer] = "YOU"
 		_combatants.push_front(saucer)  # YOU stays first even if a rival scored first

@@ -184,7 +184,15 @@ func _serve_depositors(delta: float) -> void:
 ## the visible transaction (§3.3). A tiny unshaded mote, code-built, freed at
 ## the top. The voomp run climbs per saucer, so a full unload is audibly a
 ## rising scale — the abduction sound played back the other way.
+##
+## H3: the upload is also the SCORE and the game's ONLY HEAL (§4, user-ruled
+## and re-affirmed): one point banked and bank_heal_per_specimen hp per
+## specimen — a sip keeps you alive, a feast wins the match, and the wounded
+## are pulled toward the most predictable place on the map.
 func _upload_one(s: Node3D) -> void:
+	GameState.record_bank(s, 1)
+	if s.has_method("heal"):
+		s.heal(Tuning.bank_heal_per_specimen)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

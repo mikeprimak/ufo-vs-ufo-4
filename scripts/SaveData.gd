@@ -118,35 +118,39 @@ func apply() -> void:
 
 
 # ------------------------------------------------------------ best results ---
-## ⚑ KILLS ARE THE RECORD, BECAUSE KILLS ARE THE ONE SCORE (CLAUDE.md — shared
-## kill credit exists precisely so there is never a second currency). Finishing
-## position is stored ALONGSIDE the best run as context, not ranked separately:
-## "1st with 4" and "2nd with 7" would otherwise need a tie-break rule nobody
-## asked for, and inventing one here would be inventing a progression system in
-## a game that deliberately cut its economy.
+## ⚑ BANKED IS THE RECORD, BECAUSE BANKED IS THE ONE SCORE (H3 — the Harvest;
+## was kills until 2026-08-10). Finishing position is stored ALONGSIDE the best
+## run as context, not ranked separately: "1st with 4" and "2nd with 7" would
+## otherwise need a tie-break rule nobody asked for, and inventing one here
+## would be inventing a progression system in a game that deliberately cut its
+## economy.
 ##
 ## This is a personal best per arena and nothing more. No totals, no unlocks, no
 ## career — those are the deferred features PROJECT_BRIEF §5 and the guardrails
 ## keep out, and a save file is exactly where they would sneak back in.
 ##
+## Old (deathmatch) saves stored "kills"; those entries simply never match the
+## new key, so the first Harvest match sets a fresh best — no migration, the
+## records genuinely measure different things.
+##
 ## Returns true if the result deserves a CELEBRATION on the results screen, which
 ## is a narrower question than "did we store it": a first-ever match is stored
-## but only announced if you actually killed something, because "NEW BEST: 0
-## KILLS" on somebody's first game is a joke at their expense.
-func record_match(arena_id: String, kills: int, rank: int) -> bool:
+## but only announced if you actually banked something, because "NEW BEST: 0"
+## on somebody's first game is a joke at their expense.
+func record_match(arena_id: String, banked: int, rank: int) -> bool:
 	if arena_id == "" or rank <= 0:
 		return false            # no player in the match (a spectator/test scene)
 	var previous: Variant = best_results.get(arena_id)
-	var prev_kills: int = int(previous.get("kills", -1)) if previous is Dictionary else -1
-	if kills <= prev_kills:
+	var prev_banked: int = int(previous.get("banked", -1)) if previous is Dictionary else -1
+	if banked <= prev_banked:
 		return false
 	best_results[arena_id] = {
-		"kills": kills,
+		"banked": banked,
 		"rank": rank,
 		"date": Time.get_date_string_from_system(),
 	}
 	save_data()
-	return kills > 0
+	return banked > 0
 
 
 ## {} when this arena has never been finished. Callers show "—" rather than a 0.

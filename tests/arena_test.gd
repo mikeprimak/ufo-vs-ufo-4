@@ -1,10 +1,10 @@
 extends Node3D
-## Sector 51 arena test — the first FULL-SCALE arena (spec: ARENA_SECTOR_51.md,
-## ~22s to cross at cruise), running the 3.4 DEATHMATCH: timed match, real
-## death → respawn at the district point farthest from enemies, most kills
-## wins. Health comes ONLY from abduction (humans +15 / cows +30), weapons
-## only from military vehicles, the shield only from vans. 4 rivals contest
-## everything. R = relocate to spawn while playing; R = play again after.
+## Sector 51 arena test — the Harvest's proving arena (HARVEST_SPEC.md):
+## abduct humans/cows into the hold, fly them to the drifting mothership beam,
+## bank them for score AND health (the only heal in the game). First to the
+## quota wins; the clock backstops with most-banked. Weapons still come only
+## from military vehicles, defensives only from vans. R = relocate to spawn
+## while playing; R = play again after.
 
 const SPAWN := Vector3(0.0, 0.0, 95.0)   # south crater rim; y snapped at ready
 
@@ -13,15 +13,16 @@ func _ready() -> void:
 	# run input while the tree is paused, so "play again" works on the frozen result
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_snap_to_terrain()
-	print("[arena_test] ready — SECTOR 51: THE FULL BRAWL (3.6). 6 saucers, ",
-			"3:00, most kills wins. FIVE rivals live under your economy: they ",
-			"spawn unarmed, race you to the military vehicles, eat the same ",
-			"humans/cows (no auto-heal for anyone), bank + pop shields from ",
-			"vans, fire missiles when loaded, fight EACH OTHER, dive for any ",
-			"beam mid-transit within ~35u (guard your catch!), and steer ",
-			"around mesas instead of grinding. NO tanks, NO jets — every shot ",
-			"fired at you comes from another saucer, in ITS OWN COLOUR. The ",
-			"living economy underneath: abductables walk/drive back in. ",
+	print("[arena_test] ready — SECTOR 51: THE HARVEST. 6 saucers, %d s, " %
+			int(Tuning.match_time),
+			"first to bank %d specimens wins (or most banked at time up). " %
+			Tuning.harvest_quota,
+			"Hoover humans/cows into your HOLD (cap %d — the big bottom-left " %
+			Tuning.cargo_hold_cap,
+			"number), fly the drifting beam column, and upload one specimen ",
+			"per half-second: each banks a point AND heals — the ONLY heal in ",
+			"the game. Rivals still run the dumb deathmatch brain until H8; ",
+			"they fill holds by accident and never bank. ",
 			"F3 = FPS overlay (perf check!). R = relocate; R = play again.")
 
 

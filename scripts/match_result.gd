@@ -35,7 +35,7 @@ extends Control
 ##     flair, CLAUDE.md) reads as a front. It is a COPY of the live hull, so it
 ##     wears your identity colour and your profile's size in whatever palette the
 ##     arena declared, with no second art path to keep in sync.
-##   · RIGHT — the standings as drawn ROWS (rank, identity tab, name, kills), not
+##   · RIGHT — the standings as drawn ROWS (rank, identity tab, name, banked), not
 ##     a joined one-line string. YOUR row is framed and lit.
 ##   · THE HEADLINE IS ABOUT YOU (*"'You Came 2nd!' not 'rival 2 wins'"*). Who won
 ##     is on the board a line below; the big type answers the only question the
@@ -91,7 +91,7 @@ const BOARD_TOP := 200.0
 const ROW_H := 62.0
 const ROW_GAP := 6.0
 const ROW_PX := 34            # rank + name face
-const KILLS_PX := 42          # the number itself — the thing being compared
+const SCORE_PX := 42          # the number itself — banked specimens since H3
 
 ## THE PORTRAIT'S FRAMING. The camera direction is fixed (a low three-quarter —
 ## see _build_portrait); the DISTANCE is computed per match from the hull's own
@@ -113,7 +113,7 @@ var _me := Color(ACCENT)       # ...and the player's own identity colour, which 
 var _chosen := false      # one PLAY AGAIN / RETURN TO MENU per results screen
 var _anim := -1.0         # <0 = not showing; seconds since the screen appeared
 var _shown_ms := 0        # real-time origin — the tree is PAUSED, delta is not to be trusted
-var _rows: Array = []     # [{name, kills, color, is_player}] — frozen at match end
+var _rows: Array = []     # [{name, banked, color, is_player}] — frozen at match end
 var _rank := 0            # the player's finishing position, 1-based (0 = not a combatant)
 var _tied := false        # shared that position with somebody
 var _new_best := false    # this match beat the arena's stored record (7.4)
@@ -415,7 +415,7 @@ func _on_match_ended(_winner: String, reason: String) -> void:
 
 ## THE ONLY PLACE A RESULT IS WRITTEN (7.4). Here rather than in GameState
 ## because this is the one moment that has everything the record needs already
-## computed — the player's kills and their finishing position — and because it
+## computed — the player's banked total and their finishing position — and because it
 ## fires on a match that actually ENDED. Quitting to the menu mid-fight leaves no
 ## record, which is correct: an abandoned match is not a result.
 ##
@@ -429,12 +429,12 @@ func _record_best() -> void:
 	var scene := get_tree().current_scene
 	if scene == null or scene.scene_file_path == "":
 		return
-	var kills := 0
+	var banked := 0
 	for r in _rows:
 		if r.is_player:
-			kills = r.kills
+			banked = r.banked
 			break
-	_new_best = SaveData.record_match(scene.scene_file_path, kills, _rank)
+	_new_best = SaveData.record_match(scene.scene_file_path, banked, _rank)
 
 
 ## Snapshot the board ONCE, sorted, at the moment the match ends — everything
@@ -451,18 +451,18 @@ func _freeze_standings(player: Node) -> void:
 			continue
 		list.append({
 			"name": GameState.name_of(c),
-			"kills": GameState.score_of(c),
+			"banked": GameState.score_of(c),
 			"color": ArtPipeline.body_color(c),
 			"is_player": c == player,
 		})
-	# most kills first; ties keep registration order, same rule as the live board
-	list.sort_custom(func(a, b): return a.kills > b.kills)
+	# most banked first; ties keep registration order, same rule as the live board
+	list.sort_custom(func(a, b): return a.banked > b.banked)
 	_rows = list
 	for i in _rows.size():
 		if _rows[i].is_player:
 			_rank = i + 1
 			for r in _rows:
-				if not r.is_player and r.kills == _rows[i].kills:
+				if not r.is_player and r.banked == _rows[i].banked:
 					_tied = true
 			break
 
@@ -735,15 +735,12 @@ func _draw_standings(vp: Vector2) -> void:
 		var dim := Color(INK.r, INK.g, INK.b, 0.55 * head_a)
 		draw_string(_bold, Vector2(x0, BOARD_TOP - 22.0), "FINAL STANDINGS",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, dim)
-		# ⚑ "KILLS" IS A COLUMN HEADER NOW (2026-08-01 user ask: "put the word
-		# 'kill' as a column header, not in every row"). It used to be tucked in
-		# beside every row's number, which said the same word up to six times to
-		# label one column — and, because it was singularised per row, made the
-		# rows differ from each other for a reason that had nothing to do with the
-		# result. Once, at the top, over the numbers it names.
+		# ⚑ The column header rule is 2026-08-01 ("put the word as a column
+		# header, not in every row"); the word changed at H3 — the score is
+		# BANKED specimens now, kills stopped being the board (HARVEST_SPEC §6).
 		var kw: float = _bold.get_string_size(
-				"KILLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		draw_string(_bold, Vector2(x1 - 24.0 - kw, BOARD_TOP - 22.0), "KILLS",
+				"BANKED", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_string(_bold, Vector2(x1 - 24.0 - kw, BOARD_TOP - 22.0), "BANKED",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, dim)
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]
@@ -774,8 +771,8 @@ func _draw_standings(vp: Vector2) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, ROW_PX, ink)
 		# THE NUMBER ALONE. The word that used to sit beside it in every row is the
 		# column header now (2026-08-01 — see the head block above).
-		var kills := "%d" % r.kills
+		var banked := "%d" % r.banked
 		var kw: float = _bold.get_string_size(
-				kills, HORIZONTAL_ALIGNMENT_LEFT, -1, KILLS_PX).x
-		draw_string(_bold, Vector2(body.end.x - 24.0 - kw, y + ROW_H * 0.70), kills,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, KILLS_PX, ink)
+				banked, HORIZONTAL_ALIGNMENT_LEFT, -1, SCORE_PX).x
+		draw_string(_bold, Vector2(body.end.x - 24.0 - kw, y + ROW_H * 0.70), banked,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, SCORE_PX, ink)

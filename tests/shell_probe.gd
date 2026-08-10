@@ -179,12 +179,13 @@ func _settings_flow() -> void:
 	_best_results()
 
 
-## BEST RESULTS (7.4). The rule is "more kills wins, and only a real improvement
-## is announced", and every clause of it has a way to be wrong that looks fine:
-## a first result must store, a worse one must not overwrite, an equal one must
-## not either (or every replay would claim a record), and a 0-kill first match
-## must store WITHOUT crowing about it. Bracketed by capture/restore like the
-## settings block — this writes the dev's real save file.
+## BEST RESULTS (7.4; keyed on BANKED since H3). The rule is "more banked wins,
+## and only a real improvement is announced", and every clause of it has a way
+## to be wrong that looks fine: a first result must store, a worse one must not
+## overwrite, an equal one must not either (or every replay would claim a
+## record), and a 0-banked first match must store WITHOUT crowing about it.
+## Bracketed by capture/restore like the settings block — this writes the dev's
+## real save file.
 func _best_results() -> void:
 	var saved: Dictionary = SaveData.best_results.duplicate(true)
 	var id := "res://tests/__probe_arena.tscn"
@@ -192,15 +193,15 @@ func _best_results() -> void:
 
 	_ck("best_absent_at_start", SaveData.best_for(id).is_empty())
 	var first := SaveData.record_match(id, 0, 4)
-	_ck("best_stores_first_result", int(SaveData.best_for(id).get("kills", -1)) == 0)
+	_ck("best_stores_first_result", int(SaveData.best_for(id).get("banked", -1)) == 0)
 	_ck("best_zero_is_not_celebrated", not first)
 	_ck("best_improvement_celebrated", SaveData.record_match(id, 5, 2))
-	_ck("best_improvement_stored", int(SaveData.best_for(id).get("kills", -1)) == 5)
+	_ck("best_improvement_stored", int(SaveData.best_for(id).get("banked", -1)) == 5)
 	_ck("best_rank_rides_along", int(SaveData.best_for(id).get("rank", -1)) == 2)
 	_ck("best_worse_result_ignored", not SaveData.record_match(id, 3, 1))
 	_ck("best_worse_did_not_overwrite",
-			int(SaveData.best_for(id).get("kills", -1)) == 5,
-			"kills=%s" % str(SaveData.best_for(id).get("kills")))
+			int(SaveData.best_for(id).get("banked", -1)) == 5,
+			"banked=%s" % str(SaveData.best_for(id).get("banked")))
 	_ck("best_equal_is_not_a_record", not SaveData.record_match(id, 5, 1))
 	_ck("best_needs_a_player", not SaveData.record_match(id, 9, 0))
 	SaveData.best_results.erase(id)

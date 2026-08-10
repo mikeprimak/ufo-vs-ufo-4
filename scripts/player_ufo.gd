@@ -160,8 +160,8 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	_health.take_hit(damage, attacker)
 
 
-## Health yield (3.3): abducting a human/livestock restores health — the only
-## health source once auto-heal retires at 3.4 (ECONOMY_V2 §2).
+## Banking heals (H3) — the mothership pays this per uploaded specimen, the
+## only health source in the game (HARVEST_SPEC §4).
 func heal(amount: float) -> void:
 	_health.heal(amount)
 

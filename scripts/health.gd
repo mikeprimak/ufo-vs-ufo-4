@@ -88,8 +88,10 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 		_die(attacker)
 
 
-## Abduction health yield (3.3, ECONOMY_V2 §5): humans/livestock restore this
-## much on the voomp — the ONLY healing in the game. Never revives a wreck.
+## Healing comes from BANKING since H3 (HARVEST_SPEC §4 — the mothership pays
+## bank_heal_per_specimen per upload; abduction itself heals nothing). Still
+## the ONLY healing in the game; the mechanism is unchanged, the caller moved
+## from the tractor beam to mothership_bank. Never revives a wreck.
 func heal(amount: float) -> void:
 	if wrecked:
 		return

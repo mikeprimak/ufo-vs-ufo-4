@@ -215,9 +215,11 @@ func _draw_header(cx: float, vp: Vector2, u: float) -> void:
 	var travel := vp.x * 0.5 * (1.0 - slide)
 	# minutes only, and the user's own wording: the round is a whole number of
 	# them, and a "2:00" would read as a clock — there is already a clock.
+	# H3: the header announces THE HARVEST — the quota is the win condition,
+	# and it is the one number a new player needs before the first bank run.
 	var mins: int = int(maxf(1.0, round(Tuning.match_time / 60.0)))
-	_centred("MOST KILLS WINS  ·  %d MIN" % mins, Vector2(cx - travel, y),
-			HEAD_PX, Color(0.94, 0.97, 1.0, a), true)
+	_centred("THE HARVEST  ·  BANK %d TO WIN  ·  %d MIN" % [Tuning.harvest_quota, mins],
+			Vector2(cx - travel, y), HEAD_PX, Color(0.94, 0.97, 1.0, a), true)
 	var w: float = 250.0 * slide
 	draw_rect(Rect2(cx - w, y + 20.0, w * 2.0, 3.0),
 			Color(_tint.r, _tint.g, _tint.b, a * 0.55))

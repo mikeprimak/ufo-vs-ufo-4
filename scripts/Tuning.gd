@@ -221,6 +221,8 @@ var bank_radius := 12.0                  # u — the column's horizontal deposit
 var bank_upload_interval := 0.5          # s per specimen leaving the hold — 6 cargo ≈ 3s exposed, the greed curve comes free (§3.3)
 var bank_drift_speed := 0.05             # lissajous clock rate — peak ground speed ≈ arena_radius·0.62·0.83·this ≈ 5.7 u/s vs a saucer's 20: always crossable
 var bank_altitude := 140.0               # u the column reaches — "from orbit" at any camera angle (the strike's proven number)
+var harvest_quota := 20                  # banked specimens that end the match (§6) — the hold-cap:quota ratio is LOAD-BEARING (§15): a full hold is ~a third of the win, so stealing one is worth a fight
+var bank_heal_per_specimen := 12.0       # hp per uploaded specimen — banking is the ONLY heal (§4, RULED). THE most important dial in the game: the first one to reach for if the mode feels punishing
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
@@ -470,10 +472,12 @@ var swipe_dive_max_s := 2.2              # ...so slow approaches get a long glid
 var swipe_dive_depth := 4.5              # units below hover height at the trough of the dive (user retune: was 3.0 — deeper = clearer steal)
 var swipe_dive_lerp := 12.0              # /s hover follow during the dive — tracks the arc (terrain_follow_lerp is 3.0)
 
-# ---- Match (3.4 — timed DEATHMATCH: real death, respawns, most kills wins) ----
-var match_time := 120.0                  # s — the one end condition since 3.4. 2026-08-01 user call:
-                                         # 3:00 → 2:00 ("make the round 2 mins instead of 3"). The start
-                                         # card reads this, so it says "2 MIN" without a second edit
+# ---- Match (THE HARVEST since H3 — quota / wreck the field / time up) ----
+var match_time := 180.0                  # s — raised from the 2026-08-01 120s round (Mike 2026-08-10:
+                                         # "ya u cn make the match time longer"): 120 can't fit ~3.5
+                                         # harvest→bank cycles. First guess; RE-TIME once H5 is playable
+                                         # by measuring one real cycle and setting the match to ~4 of them.
+                                         # The start card reads this, so it announces the length itself
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
 # ---- THE TWO MATCH BEATS (2026-08-01 — JUICE_SPEC §5's last row, the one row
 # ---- on that table with nothing built against it). Both are PRESENTATION ONLY:

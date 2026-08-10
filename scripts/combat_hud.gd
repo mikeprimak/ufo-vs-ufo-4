@@ -132,6 +132,8 @@ var _def_ammo := 0       # the defensive slot is a magazine too since 2026-08-01
 var _drones_out := 0     # drones of yours still in the world — the RB slot reports them
 var _clock := -1         # whole seconds shown — repaint only when it ticks
 var _cargo_n := -1       # specimens in the hold (H1)
+var _banked := -1        # specimens banked — THE score (H3)
+var _rivals := -1        # rivals remaining — load-bearing once wreck-the-field wins (H4)
 
 var _ghost := 0.0
 var _ghost_hold := 0.0
@@ -226,6 +228,14 @@ func _poll() -> bool:
 		if _cargo_n >= 0 and c > _cargo_n:
 			_cargo_pop = CARGO_POP_S   # a specimen came aboard — celebrate
 		_cargo_n = c
+		dirty = true
+	var b: int = GameState.score_of(_player) if _player else 0
+	if b != _banked:
+		_banked = b
+		dirty = true
+	var rr := GameState.rivals_remaining()
+	if rr != _rivals:
+		_rivals = rr
 		dirty = true
 	return dirty
 
@@ -323,6 +333,13 @@ func _draw_timer(cx: float, top: float) -> void:
 	var r := Rect2(cx - panel.x * 0.5, top, panel.x, panel.y)
 	_panel(r, COL_BG, col.lerp(COL_BG, 0.45), 2, 10)
 	_text_centered(text, r, int(TIMER_PX * swell), col, true, _bold)
+	# THE HARVEST line (H3, HUD spec §9): banked/quota is THE score, and rivals
+	# remaining is load-bearing the moment wreck-the-field is a win door. One
+	# outlined line under the clock — the two facts you glance up for.
+	var line := "BANKED %d/%d   ·   RIVALS %d" % [maxi(_banked, 0),
+			Tuning.harvest_quota, maxi(_rivals, 0)]
+	var lr := Rect2(r.position.x - 60.0, r.end.y + 2.0, r.size.x + 120.0, 26.0)
+	_text_centered(line, lr, 19, COL_TEXT, true, _bold)
 
 
 ## Your cargo hold, HUGE in the bottom-left (H1 — inherits the kill count's

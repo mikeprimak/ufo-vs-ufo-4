@@ -120,11 +120,13 @@ func _build() -> void:
 ## managed, and an empty right edge is what "never flown" should look like.
 func _best_text(scene_path: String) -> String:
 	var best := SaveData.best_for(scene_path)
-	if best.is_empty():
+	# old deathmatch saves have "kills", not "banked" — treat them as never
+	# flown: the two records measure different things (H3)
+	if best.is_empty() or not best.has("banked"):
 		return ""
-	# the rank rides along because "8 kills and still came 4th" is a different
-	# memory from "8 kills and won", and it costs one more word to say it
-	return "BEST  %d  ·  %s" % [int(best.get("kills", 0)),
+	# the rank rides along because "8 banked and still came 4th" is a different
+	# memory from "8 banked and won", and it costs one more word to say it
+	return "BEST  %d  ·  %s" % [int(best.get("banked", 0)),
 			_ordinal(int(best.get("rank", 0)))]
 
 

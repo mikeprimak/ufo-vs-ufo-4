@@ -56,9 +56,25 @@
 > | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done** |
 > | H1 — cargo hold | `h1-cargo` | **done** |
 > | H2 — the bank | `h2-bank` | **done** |
-> | H3 — score/heal/win | — | next |
-> | H4 — notched health | — | |
+> | H3 — score/heal/win | `h3-score` | **done** |
+> | H4 — notched health | — | next |
 > | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | |
+>
+> **H3 notes (2026-08-10):** `GameState._scores` IS banked cargo now;
+> `score_of()` keeps its name so every consumer followed without rewiring, and
+> a new `_kills`/`kills_of()` keeps the tallies for callouts. `record_bank`
+> checks the quota (`_end_match("QUOTA")`); `record_kill` fires `kill_scored`
+> but no longer moves the board. `rivals_remaining()` duck-types
+> `Health.eliminated` (H4 will set it). The bank's `_upload_one` pays
+> `record_bank(s,1)` + `heal(bank_heal_per_specimen)` — the ONLY heal.
+> HUD: "BANKED n/20 · RIVALS n" line under the clock; intro card says "THE
+> HARVEST · BANK 20 TO WIN · 3 MIN"; results board column is BANKED;
+> scoreboard tabs sort on banked. SaveData key `"kills"` → `"banked"` (old
+> deathmatch bests read as never-flown — different metric, no migration);
+> arena_select reads the new key; shell_probe's best-results block updated.
+> `match_time` 120 → **180** (RULED longer, value assumed — re-time after H5).
+> Screenshot seeds (`_shot_beats`/`_shot_hud`) bank for the board and still
+> kill for the feed.
 >
 > **H2 notes (2026-08-10):** `scripts/mothership_bank.gd` +
 > `scenes/arena/mothership_bank.tscn` (group "bank"), instanced by

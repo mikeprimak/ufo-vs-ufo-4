@@ -101,6 +101,9 @@
 | `bank_drift_speed` | **0.05** | lissajous clock rate (axis rates 0.61/0.83, extent 0.62·arena_radius) → peak ground speed ≈ 5.7 u/s vs a saucer's 20 — always crossable, never campable |
 | `bank_altitude` | **140** u | column reach — the strike's proven "from orbit at any camera angle" number |
 | **Mothership Strike item** | **CANCELLED** (§3.1 〔RULED〕) | *"cancel the weapon and use the visuals"* — the column is the bank now; a beam-from-above must mean exactly one thing. `mothership_strike.gd` kept as donor/revive path; offensive pool drops to 6 (5 after drones sideline at H6) |
+| `harvest_quota` | **20** banked | first to the quota ends the match (§6, "QUOTA"). ⚠ the **hold-cap:quota ratio is load-bearing** (§15): a full hold ≈ a third of the win, so stealing one is worth a fight — widen the gap and players rationally stop fighting |
+| `bank_heal_per_specimen` | **12** hp | banking is the ONLY heal (§4 〔RULED, re-affirmed after warning〕) — on a 150 pool a sip = 12, a feast = 72. **The most important dial in the game**; the declined hedge (small sip on abduction) is the fallback if playtest hates hurt-and-empty |
+| Win doors (§6) | 1. QUOTA · 2. LAST SAUCER (H4) · 3. TIME UP → most banked | kills tracked (`kills_of`), callouts + feed unchanged, but no longer the score — killing is simply the fastest way to harvest (§6.1) |
 
 ## Phase 4 defensive set (4.4 — WEAPONS_SPEC §3; LB deploys, slot empties on deploy §3.1; vans cycle all six)
 | Value | Start | Notes |
@@ -148,7 +151,7 @@
 | Value | Start | Notes |
 |---|---|---|
 | Win | MOST KILLS when the timer ends | the one end condition; DRAW on a tie, NOBODY if no one scored |
-| Match timer | **120 s** | 2026-08-01 user call: *"make the round 2 mins instead of 3."* The start card reads `match_time` for its "2 MIN" line, so the round length is still one number |
+| Match timer | **180 s** (H3 — was 120) | Mike 2026-08-10: *"ya u cn make the match time longer"* — 120s can't fit ~3.5 harvest→bank cycles. First guess; RE-TIME once H5 is playable (measure one real cycle, set the match to ~4). The start card reads `match_time`, so the length stays one number |
 | Respawn delay | 3.0 s | was regen_downtime 1.5 — death should sting; world keeps running |
 | Respawn placement | arena `respawn_point` farthest from living enemies | 6 markers in Sector 51 (one per district edge); legacy scenes respawn in place |
 | Death cost | slots + ammo KEPT · half the eaten abductees spill · relocated across the map | simplest ruling — respawning unarmed into a no-regen arena risked a stalemate; revisit at 3.5 |
@@ -304,7 +307,7 @@ A drop-in third arena on the same contract as Sector 51 and the Crucible (`groun
 | ~~Tank~~ · ~~Plane~~ | **deleted** | scripts, scenes, Tuning dials and every scene placement removed. Nothing in the arena shoots you but another saucer — which is what makes the identity-colour ruling below legible: every incoming shot has an owner |
 
 ## Health (3.4 — NO regeneration of ANY kind)
-| Max health 150 (was 100 — generous per ECONOMY_V2 §2: running battles, time to disengage and refill) · explode 1.0s · full health on respawn | health comes ONLY from abducting humans/livestock |
+| Max health 150 (was 100 — generous per ECONOMY_V2 §2: running battles, time to disengage) · explode 1.0s · full health on respawn | health comes ONLY from **BANKING** since H3 (HARVEST_SPEC §4 — was: abducting humans/livestock) |
 | ~~Auto-heal (1.6): delay 3.0s · 15 hp/s~~ | DEAD at 3.4 — the no-regen ruling |
 
 ## Identity colour — ONE colour per combatant, on EVERYTHING it emits (2026-07-27 USER RULING)

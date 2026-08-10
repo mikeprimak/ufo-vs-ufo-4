@@ -32,13 +32,14 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await _shot(dir, "hud_loaded")
 
-	# swap to the longest offensive name (the fit test + READY + one big pip)
+	# swap to the longest offensive name still grantable (the fit test + READY —
+	# "MOTHERSHIP STRIKE" left the roster at H2)
 	slots.offensive_id = ""
-	slots.grant_offensive("mothership", 1)
+	slots.grant_offensive("missile", Tuning.item_full_ammo("missile"))
 
-	# a spread of kills so the board sorts — victims attached so the kill FEED
-	# has lines to print: one rival leads, a tie below, then the player scores
-	# — pop + callout caught mid-flight
+	# H3: the board sorts on BANKED, the feed still prints kills — so seed both:
+	# banks for the spread (one rival leads, a tie below), kills for the FEED
+	# lines, and cargo for the bottom-left pop caught mid-flight
 	var rivals: Array = []
 	for c in GameState.combatants():
 		if c != player:
@@ -47,7 +48,13 @@ func _ready() -> void:
 		for i in 3:
 			GameState.record_kill(rivals[0], player if i == 0 else rivals[1], true)
 		GameState.record_kill(rivals[1], rivals[0], true)
+		GameState.record_bank(rivals[0], 3)
+		GameState.record_bank(rivals[1], 1)
 	GameState.record_kill(player, rivals[0] if rivals.size() > 0 else null, true)
+	GameState.record_bank(player, 1)
+	var hold: Node = player.get_node_or_null("CargoHold")
+	if hold:
+		hold.add(2)
 	for i in 8:
 		await get_tree().process_frame
 	await _shot(dir, "hud_kill_pop")

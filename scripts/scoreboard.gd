@@ -3,10 +3,10 @@ extends Control
 ## "bigger, and the whole bar should be the color of the ufo it represents, and
 ## it should be half off screen... little tabs that poke onto the screen from
 ## off screen"). Left edge: every combatant is a TAB in its saucer's identity
-## colour, half of it hanging off screen, sorted MOST KILLS FIRST — so "who is
-## winning, who do we gang up on" is a glance at colour + position, no reading
-## required. The leader's tab is taller AND pokes further onto the screen (the
-## podium step), crowned in white.
+## colour, half of it hanging off screen, sorted MOST BANKED FIRST (H3 — the
+## score is banked cargo now) — so "who is winning, who do we gang up on" is a
+## glance at colour + position, no reading required. The leader's tab is taller
+## AND pokes further onto the screen (the podium step), crowned in white.
 ##
 ## Ties keep registration order (stable), so tabs don't reshuffle between two
 ## saucers on the same score. Repaints only when GameState reports a change —
@@ -46,18 +46,18 @@ func _draw() -> void:
 	for c in GameState.combatants():
 		if not is_instance_valid(c):
 			continue
-		rows.append({"kills": GameState.score_of(c), "name": GameState.name_of(c),
+		rows.append({"banked": GameState.score_of(c), "name": GameState.name_of(c),
 				"color": ArtPipeline.body_color(c), "order": idx})
 		idx += 1
 	if rows.size() < 2:
 		return   # test scenes with a lone saucer have no race to report
 	rows.sort_custom(func(a, b):
-		return a.kills > b.kills if a.kills != b.kills else a.order < b.order)
-	var top: int = rows[0].kills
+		return a.banked > b.banked if a.banked != b.banked else a.order < b.order)
+	var top: int = rows[0].banked
 
 	var y := TOP
 	for r in rows:
-		var lead: bool = top > 0 and r.kills == top
+		var lead: bool = top > 0 and r.banked == top
 		var h := LEAD_H if lead else ROW_H
 		var x := -ROW_W * 0.5 + (LEAD_POKE if lead else 0.0)
 		_row(Rect2(x, y, ROW_W, h), r, lead)
@@ -76,7 +76,7 @@ func _row(r: Rect2, row: Dictionary, lead: bool) -> void:
 	draw_style_box(_sb, r)
 	# content lives in the on-screen half, anchored to the tab's right end
 	var kpx := 40 if lead else 30
-	var ktext := str(row.kills)
+	var ktext := str(row.banked)
 	var kw := _bold.get_string_size(ktext, HORIZONTAL_ALIGNMENT_LEFT, -1, kpx).x
 	_text(ktext, Vector2(r.end.x - 16.0 - kw, r.get_center().y + kpx * 0.36),
 			kpx, COL_TEXT, true)

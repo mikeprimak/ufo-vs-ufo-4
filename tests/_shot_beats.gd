@@ -90,12 +90,12 @@ func _results_body() -> void:
 		if c != player:
 			rivals.append(c)
 	# a real board to print, and a LOSS — the losing tint is the harder read of
-	# the two (the winning one is green on a dark wash; red is what has to work)
+	# the two (the winning one is green on a dark wash; red is what has to work).
+	# H3: the board is BANKED cargo now, so the spread is banks, not kills
 	if rivals.size() >= 2:
-		for i in 4:
-			GameState.record_kill(rivals[0], player, true)
-		GameState.record_kill(rivals[1], rivals[0], true)
-	GameState.record_kill(player, rivals[0] if not rivals.is_empty() else null, true)
+		GameState.record_bank(rivals[0], 4)
+		GameState.record_bank(rivals[1], 1)
+	GameState.record_bank(player, 1)
 	GameState.match_time_left = 0.01          # let the clock end it for real
 	for i in 6:
 		await get_tree().process_frame
