@@ -217,6 +217,10 @@ var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abduc
 
 # ---- THE HARVEST (2026-08-10 pivot — HARVEST_SPEC.md is the authority) ----
 var cargo_hold_cap := 6                  # specimens the hold carries; the cap is what forces the bank run — "bank at 3 or push for 6" (§2)
+var bank_radius := 12.0                  # u — the column's horizontal deposit radius; generous, the beam IS what you fly into (§3.2)
+var bank_upload_interval := 0.5          # s per specimen leaving the hold — 6 cargo ≈ 3s exposed, the greed curve comes free (§3.3)
+var bank_drift_speed := 0.05             # lissajous clock rate — peak ground speed ≈ arena_radius·0.62·0.83·this ≈ 5.7 u/s vs a saucer's 20: always crossable
+var bank_altitude := 140.0               # u the column reaches — "from orbit" at any camera angle (the strike's proven number)
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
@@ -244,7 +248,7 @@ func item_full_ammo(id: String) -> int:
 		"drone_swarm": return item_drone_charges
 		"sniper": return item_sniper_rounds
 		"scatter": return item_scatter_rounds
-		"mothership": return item_strike_rounds
+		# "mothership" dropped at H2 — the strike is cancelled, it is the bank
 	return 1
 
 

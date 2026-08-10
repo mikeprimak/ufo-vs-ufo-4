@@ -106,6 +106,10 @@ func _enter_tree() -> void:
 	_merge.flush(self, "sector51")
 	_populate_abductables()
 	_place_respawn_points()
+	# THE HARVEST (H2): the roving mothership bank — one per arena, the shared
+	# deposit point. Added before toonify, but it builds its own FX in _ready
+	# (after), so its additive column stays unbanded.
+	add_child(preload("res://scenes/arena/mothership_bank.tscn").instantiate())
 	# 6.1 toon pipeline: every arena material to banded moonlight, NO outlines
 	# (§3.2 — scenery never outlines; abductables/saucers toonify themselves)
 	ArtPipeline.toonify(self, false)

@@ -103,8 +103,11 @@ func _grab(obj: Node3D) -> void:
 ## "any tank can give the player any weapon"). A vehicle's item_id no longer
 ## picks the grant; the roll below does, at abduction time. The vehicle's id
 ## survives as its model dressing and as the sandbox's weapon picker.
+# "mothership" left the pool at H2 — the strike item is CANCELLED (HARVEST_SPEC
+# §3.1): its column visuals are the bank now, and a beam-from-above must only
+# ever mean one thing. mothership_strike.gd survives as the donor/revive path.
 const OFFENSIVE_POOL: Array[String] = ["machine_gun", "missile", "radial",
-		"drone_swarm", "sniper", "scatter", "mothership"]
+		"drone_swarm", "sniper", "scatter"]
 const DEFENSIVE_POOL: Array[String] = ["shield", "boost", "mine", "cloak",
 		"decoy", "gravity_well", "plasma_trail", "emp"]
 

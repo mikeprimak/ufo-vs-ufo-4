@@ -116,7 +116,6 @@ const OFF_NAMES := {
 	"machine_gun": "MACHINE GUN", "missile": "HOMING MISSILE",
 	"radial": "RADIAL BLAST", "drone_swarm": "DRONE SWARM",
 	"sniper": "SNIPER LASER", "scatter": "SCATTER BEAM",
-	"mothership": "MOTHERSHIP STRIKE",
 }
 const DEF_NAMES := {
 	"shield": "SHIELD", "boost": "SPEED BOOST", "mine": "MINE",
@@ -537,7 +536,6 @@ func _draw_icon(id: String, box: Rect2, accent: Color) -> void:
 		"drone_swarm": _icon_drones(accent)
 		"sniper": _icon_sniper(accent)
 		"scatter": _icon_scatter(accent)
-		"mothership": _icon_strike(accent)
 		"shield": _icon_shield(accent)
 		"boost": _icon_boost(accent)
 		"mine": _icon_mine(accent)

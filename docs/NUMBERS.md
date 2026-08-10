@@ -96,6 +96,11 @@
 | Value | Start | Notes |
 |---|---|---|
 | `cargo_hold_cap` | **6** | specimens the hold carries — abducted humans/livestock are CARGO now, not health (§2 〔RULED〕). The cap forces the bank run: "bank at 3 or push for 6" is the loop's live decision. All cargo worth 1 (〔RULED〕 — graded livestock/human declined) |
+| `bank_radius` | **12** u | the drifting column's horizontal deposit radius, any altitude — the beam IS what you fly into (§3.2 〔RULED〕: the ship is above the top of the screen, no body, no collision) |
+| `bank_upload_interval` | **0.5** s/specimen | one specimen visibly rides the beam up per interval (§3.3 〔RULED〕) — 6 cargo ≈ 3s exposed, so greed scales its own risk. Interruptible + partial: leave the column, keep the remainder. Never swipeable at the bank |
+| `bank_drift_speed` | **0.05** | lissajous clock rate (axis rates 0.61/0.83, extent 0.62·arena_radius) → peak ground speed ≈ 5.7 u/s vs a saucer's 20 — always crossable, never campable |
+| `bank_altitude` | **140** u | column reach — the strike's proven "from orbit at any camera angle" number |
+| **Mothership Strike item** | **CANCELLED** (§3.1 〔RULED〕) | *"cancel the weapon and use the visuals"* — the column is the bank now; a beam-from-above must mean exactly one thing. `mothership_strike.gd` kept as donor/revive path; offensive pool drops to 6 (5 after drones sideline at H6) |
 
 ## Phase 4 defensive set (4.4 — WEAPONS_SPEC §3; LB deploys, slot empties on deploy §3.1; vans cycle all six)
 | Value | Start | Notes |

@@ -55,10 +55,24 @@
 > |---|---|---|
 > | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done** |
 > | H1 — cargo hold | `h1-cargo` | **done** |
-> | H2 — the bank | — | next |
-> | H3 — score/heal/win | — | |
+> | H2 — the bank | `h2-bank` | **done** |
+> | H3 — score/heal/win | — | next |
 > | H4 — notched health | — | |
 > | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | |
+>
+> **H2 notes (2026-08-10):** `scripts/mothership_bank.gd` +
+> `scenes/arena/mothership_bank.tscn` (group "bank"), instanced by
+> `sector51_arena._enter_tree` (Sector 51 only until H9). Column FX lifted from
+> the strike (sheath/core/ring, neutral pale `NEUTRAL`, permanent beam_loop hum
+> at 0.6 pitch); slow lissajous drift (`bank_drift_speed`, extent 0.62·arena
+> radius); per-saucer upload timers — one `take_one()` per
+> `bank_upload_interval`, each spawning an additive riser mote that climbs the
+> column and fades, `Sfx.voomp(saucer, …)` so a full unload is a rising run.
+> Leaving keeps the remainder. Uploads bank NOTHING yet — score + heal is H3.
+> The STRIKE ITEM IS CANCELLED: out of `OFFENSIVE_POOL`, out of
+> `item_full_ammo`, out of the HUD names/icon router; `mothership_strike.gd`
+> and its `_icon_strike` stay as the donor/revive path, and district item
+> cycles still park mothership MODELS (dressing + sandbox picker only).
 >
 > **H1 notes (2026-08-10):** `scripts/cargo_hold.gd` (count/cap/add/take_one/
 > dump, `changed` signal) is a sibling of ItemSlots on BOTH saucer scenes.
