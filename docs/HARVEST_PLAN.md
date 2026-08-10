@@ -178,9 +178,12 @@ the hold still holds 3.
 | `tests/_shot_beats.gd`, `tests/_shot_hud.gd` | they call `record_kill` directly — update to `record_bank` where the shot needs a score |
 | `scripts/Tuning.gd` + `docs/NUMBERS.md` | `harvest_quota := 20`, `bank_heal_per_specimen := 12`, `match_time := 180` |
 
-⚠ **`match_time` is currently 120s and that was a deliberate user call
-(2026-08-01, "2-minute rounds").** 120s does not fit ~3.5 bank runs. Raising it
-to 180 is an assumption — **flag it to Mike in the handoff.**
+**`match_time` may be raised — Mike approved this on 2026-08-10** (*"ya u cn make
+the match time longer"*), superseding the 2026-08-01 2-minute round. 180s is the
+first guess: it is roughly 3.5 uncontested harvest→bank cycles, so the quota is
+reachable only if you are efficient, and combat is what stops you. **Re-time it
+once H5 is playable** — measure one real cycle (gather 6, fly to the bank, upload
+6) and set the match to about 4 of them.
 
 **Acceptance:** banking scores and heals. Reaching the quota ends the match with
 reason QUOTA. Clock expiry gives it to the most banked. Results and arena select
@@ -400,9 +403,9 @@ is missed:
 
 ## Open questions for Mike (non-blocking — assumptions are in place)
 
-1. **`match_time`** — 120s was a deliberate call and does not fit the loop.
-   Raised to 180s as an assumption. (H3)
-2. **The torpedo "dud"** — assumed to be the *lesser missile*, not a misfire.
-3. **Turbo / cloak / EMP colours** — assumed gold-white / white / cyan.
-4. **Does the shotgunner yield cargo?** Assumed yes, worth 1.
-5. **Saucer identity colour** — parked; needs a call before any art pass.
+1. **The torpedo "dud"** — assumed to be the *lesser missile*, not a misfire.
+2. **Turbo / cloak / EMP colours** — assumed gold-white / white / cyan.
+3. **Does the shotgunner yield cargo?** Assumed yes, worth 1.
+4. **Saucer identity colour** — parked; needs a call before any art pass.
+
+*(Closed 2026-08-10: **the match may run longer than 120s.** See H3.)*

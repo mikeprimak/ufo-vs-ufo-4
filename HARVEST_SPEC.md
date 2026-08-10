@@ -544,7 +544,7 @@ and get tuned by playtest.
 |---|---|---|
 | `cargo_hold_cap` | 6 | |
 | `harvest_quota` | 20 | **ratio to hold cap is the load-bearing one** — see below |
-| `match_time` | **180** | ⚠ **conflicts with a deliberate user call.** Currently 120s (2026-08-01 "2-minute rounds"). 120s cannot fit ~3.5 bank runs; raise it or cut the quota. **Flag to Mike.** |
+| `match_time` | **180** 〔RULED to be longer; the value is assumed〕 | Was 120s (2026-08-01 "2-minute rounds"); Mike approved a longer match on 2026-08-10 — *"ya u cn make the match time longer"* — because 120s cannot fit ~3.5 bank runs. 180 is the first guess; tune against how long a full harvest→bank cycle actually takes once H5 is playable. |
 | `bank_upload_interval` | 0.5 s per specimen | 6 cargo ≈ 3s exposed |
 | `bank_heal_per_specimen` | 12 hp | on a 150 pool: a sip = 12, a feast = 72 (~half a bar). **The most important dial in the game.** |
 | `bank_drift_speed` | slow | must be crossable; a bank you can never reach is a broken loop |
@@ -589,10 +589,11 @@ into until Mike has played the new mode and said so.
 
 Non-blocking — assumptions are in place for all of them, per his instruction.
 
-1. **`match_time`** — 120s is a deliberate user call and does not fit the loop.
-   Raise to ~180s, or cut the quota? (§15)
-2. **The torpedo "dud"** — confirmed as the *lesser missile*, not a genuine
+1. **The torpedo "dud"** — confirmed as the *lesser missile*, not a genuine
    misfire? (§11.1)
-3. **Turbo / cloak / EMP colours** — assumed gold-white / white / cyan. (§10.1)
-4. **Does the shotgunner yield cargo when abducted?** Assumed yes, worth 1.
-5. **Saucer identity colour** — parked; needs a call before the art pass. (§10)
+2. **Turbo / cloak / EMP colours** — assumed gold-white / white / cyan. (§10.1)
+3. **Does the shotgunner yield cargo when abducted?** Assumed yes, worth 1.
+4. **Saucer identity colour** — parked; needs a call before the art pass. (§10)
+
+*(Closed 2026-08-10: **`match_time` may be longer** — the 120s round is no longer
+a constraint. §15.)*

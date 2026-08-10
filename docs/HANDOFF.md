@@ -35,12 +35,15 @@
 > single cost in the direction and must not be built before the loop has been
 > judged with the dumb deathmatch AI still in place.
 >
-> **⚑ Five open questions are waiting on Mike** (listed at the end of both docs).
+> **⚑ Four open questions are waiting on Mike** (listed at the end of both docs).
 > All have assumptions in place per his instruction — *"anything I didn't answer
 > just make assumptions for now, I'll correct you later if it matters"* — so none
-> of them block. The one worth raising first: **`match_time` is 120s, which was a
-> deliberate call, and it does not fit a loop that needs ~3.5 bank runs.** The
-> plan assumes 180s.
+> of them block, and none is urgent.
+>
+> **`match_time` is settled: the match may run longer than the 2026-08-01
+> 2-minute round** (Mike, 2026-08-10). 180s is the plan's first guess; **re-time
+> it once H5 is playable** by measuring one real harvest→bank cycle and setting
+> the match to about four of them.
 >
 > **Everything below this banner describes the deathmatch game** and is history
 > where it conflicts. It is still accurate about systems the pivot does not touch
