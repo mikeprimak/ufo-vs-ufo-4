@@ -86,11 +86,11 @@ func _build() -> void:
 
 	var buttons: Array[Button] = []
 	for i in ARENAS.size():
-		var b := _button(ARENAS[i].name, ARENAS[i].desc)
+		var b := _button(ARENAS[i].name, ARENAS[i].desc, _best_text(ARENAS[i].scene))
 		b.pressed.connect(_choose.bind(i))
 		_box.add_child(b)
 		buttons.append(b)
-	var back := _button("BACK", "")
+	var back := _button("BACK", "", "")
 	back.pressed.connect(_back)
 	_box.add_child(back)
 	buttons.append(back)
@@ -115,10 +115,35 @@ func _build() -> void:
 	nav.setup(buttons, _back)
 
 
-## Two-line plate: arena name big, its one-line pitch small under it. A Button
-## can't carry two font sizes, so the pitch rides as a child label the button
-## ignores for input.
-func _button(text: String, desc: String) -> Button:
+## YOUR RECORD IN THIS ARENA (7.4). Blank until you have finished a match here,
+## rather than "BEST 0" — a zero you have not earned yet reads as a score you
+## managed, and an empty right edge is what "never flown" should look like.
+func _best_text(scene_path: String) -> String:
+	var best := SaveData.best_for(scene_path)
+	if best.is_empty():
+		return ""
+	# the rank rides along because "8 kills and still came 4th" is a different
+	# memory from "8 kills and won", and it costs one more word to say it
+	return "BEST  %d  ·  %s" % [int(best.get("kills", 0)),
+			_ordinal(int(best.get("rank", 0)))]
+
+
+func _ordinal(n: int) -> String:
+	if n <= 0:
+		return "—"
+	var suffix := "TH"
+	if n % 100 < 11 or n % 100 > 13:
+		match n % 10:
+			1: suffix = "ST"
+			2: suffix = "ND"
+			3: suffix = "RD"
+	return "%d%s" % [n, suffix]
+
+
+## Two-line plate: arena name big, its one-line pitch small under it, and your
+## record right-aligned. A Button can't carry two font sizes, so the pitch and
+## the record both ride as child labels the button ignores for input.
+func _button(text: String, desc: String, best := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(560, 52 if desc.is_empty() else 62)
@@ -144,6 +169,18 @@ func _button(text: String, desc: String) -> Button:
 		d.offset_right = 540.0
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(d)
+	if not best.is_empty():
+		var r := Label.new()
+		r.text = best
+		r.add_theme_font_size_override("font_size", 17)
+		r.add_theme_color_override("font_color", Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.85))
+		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+		r.offset_left = -260.0
+		r.offset_right = -20.0
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(r)
 	return b
 
 

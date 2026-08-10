@@ -341,6 +341,14 @@ shipping value here still reaches everyone who never opened the screen.
 | RENDER SCALE | `render_scale` | 100 / 85 / 70 / **60 (default)** / 50 % — **the same ladder F5 cycles**, so a settings choice and a debug A/B mean the same five stops |
 | FULLSCREEN | window mode | OFF / ON |
 
+**Best results (7.4).** `best_results[<arena scene path>] = {kills, rank, date}` in the same
+file. **Kills are the record because kills are the ONE score** — rank is stored alongside the
+best run as context, never ranked separately, because "1st with 4" vs "2nd with 7" would need
+a tie-break rule nobody asked for. Written once, by the results screen, on a match that
+actually ended (quitting mid-fight records nothing). A first 0-kill match is stored but not
+celebrated. **This is a personal best and nothing else** — no totals, no unlocks, no career;
+a save file is exactly where the cut economy would sneak back in.
+
 **Two rules a future row must follow.** ⚑ *Every default must be an offered value* — the
 screen resolves an unknown current value to the NEAREST option (right for a hand-edited
 save), which would silently move every player off a shipping default that isn't in its own

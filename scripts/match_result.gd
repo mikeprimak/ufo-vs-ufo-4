@@ -54,6 +54,7 @@ const LOSE := Color(1.0, 0.42, 0.38)
 const B_HEADLINE := 0.06
 const B_VERDICT := 0.16
 const B_BOARD := 0.44
+const B_BEST := 0.54        # the record line, between the board and the choice
 const B_BUTTONS := 0.62
 
 ## Resting layout, so the slide-in can be expressed as an OFFSET from it.
@@ -115,6 +116,7 @@ var _shown_ms := 0        # real-time origin — the tree is PAUSED, delta is no
 var _rows: Array = []     # [{name, kills, color, is_player}] — frozen at match end
 var _rank := 0            # the player's finishing position, 1-based (0 = not a combatant)
 var _tied := false        # shared that position with somebody
+var _new_best := false    # this match beat the arena's stored record (7.4)
 var _bold: FontVariation
 var _port: SubViewport    # the 3D portrait's own little world
 var _port_pivot: Node3D
@@ -394,6 +396,7 @@ func _on_match_ended(_winner: String, reason: String) -> void:
 	_verdict.text = _verdict_text()
 	_tint = _verdict_tint()
 	_me = ArtPipeline.body_color(player) if player != null else ACCENT
+	_record_best()
 	_fill_portrait(player)
 	if _port != null:
 		_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -408,6 +411,30 @@ func _on_match_ended(_winner: String, reason: String) -> void:
 	_silence_arena()                             # ...and shut it up (see below)
 	Sfx.play_flat("match_end")                   # AFTER the silence, or it is cut too
 	_again.grab_focus()   # gamepad users get focus for free; mouse users ignore it
+
+
+## THE ONLY PLACE A RESULT IS WRITTEN (7.4). Here rather than in GameState
+## because this is the one moment that has everything the record needs already
+## computed — the player's kills and their finishing position — and because it
+## fires on a match that actually ENDED. Quitting to the menu mid-fight leaves no
+## record, which is correct: an abandoned match is not a result.
+##
+## The arena's identity is its scene path, read off the live tree, so an arena
+## launched straight from the editor records against the same key as one entered
+## through the select screen.
+func _record_best() -> void:
+	_new_best = false
+	if _rows.is_empty() or _rank <= 0:
+		return
+	var scene := get_tree().current_scene
+	if scene == null or scene.scene_file_path == "":
+		return
+	var kills := 0
+	for r in _rows:
+		if r.is_player:
+			kills = r.kills
+			break
+	_new_best = SaveData.record_match(scene.scene_file_path, kills, _rank)
 
 
 ## Snapshot the board ONCE, sorted, at the moment the match ends — everything
@@ -590,6 +617,7 @@ func _draw() -> void:
 	draw_rect(Rect2((vp.x - w) * 0.5, VERDICT_TOP - 8.0, w, 3.0),
 			Color(_tint.r, _tint.g, _tint.b, 0.6))
 	_draw_plinth(vp)
+	_draw_new_best(vp)
 	_draw_standings(vp)
 
 
@@ -640,6 +668,49 @@ func _draw_plinth(vp: Vector2) -> void:
 	# the hull's own lower edge; overlapping it just read as a smudge on the disc.
 	_ellipse(c + Vector2(0.0, vp.y * 0.165), vp.x * 0.078, vp.y * 0.016,
 			Color(0.0, 0.0, 0.0, 0.32 * k))
+
+
+## THE RECORD LINE (7.4). Only ever drawn when this match actually beat the
+## arena's stored best — a permanent "your best is N" caption belongs on the
+## arena select screen, where it informs a choice; here it would just be noise
+## under the verdict on every single loss.
+##
+## Deliberately SMALL, and it sits over the PORTRAIT column rather than centred
+## under the verdict: centred put it straight through the "FINAL STANDINGS"
+## header (caught in a render — the two are both around y=178, one full-width
+## centred and one left-aligned in the right column). The strip above the
+## portrait is the only genuinely empty space on this screen, and it reads as a
+## rosette pinned near your own saucer, which is whose record it is.
+##
+## It gets its own late beat so it arrives after the standings have settled,
+## which is also what stops it competing with the verdict's punch.
+##
+## No pulse or loop. The screen stops ticking once the animation settles
+## (`_anim = -1`), so anything that moved forever would freeze mid-cycle instead.
+func _draw_new_best(vp: Vector2) -> void:
+	if not _new_best:
+		return
+	var k: float = 1.0 if _anim < 0.0 else _beat(B_BEST, 0.26)
+	if k <= 0.0:
+		return
+	var px := 26
+	var text := "NEW ARENA BEST"
+	var w: float = _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	# LEFT-ANCHORED, not centred on the portrait: centred on the column still put
+	# its right edge under the verdict's first glyph (a second render), and the
+	# verdict is centred on the SCREEN, so how far it reaches depends on the
+	# aspect ratio and on how long "YOU TIED 2ND!" happens to be. Anchoring to the
+	# column's own left edge is the only placement that cannot collide.
+	var x: float = maxf(vp.x * 0.035, 20.0)
+	var y: float = 168.0                        # the band above the portrait
+	# a plate behind it, because this lands over the portrait's outer glow and
+	# bare type on a gradient reads as a mistake
+	draw_rect(Rect2(x - 20.0, y - px - 4.0, w + 40.0, px + 18.0),
+			Color(0.02, 0.03, 0.05, 0.72 * k))
+	draw_rect(Rect2(x - 20.0, y - px - 4.0, w + 40.0, px + 18.0),
+			Color(WIN.r, WIN.g, WIN.b, 0.55 * k), false, 2.0)
+	draw_string(_bold, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px,
+			Color(WIN.r, WIN.g, WIN.b, k))
 
 
 func _ellipse(at: Vector2, rx: float, ry: float, color: Color) -> void:

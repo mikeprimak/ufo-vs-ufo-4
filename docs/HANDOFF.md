@@ -16,7 +16,33 @@
 
 ---
 
-## ⚑ CURRENT (2026-08-10) — **ROADMAP 7.3: THE SETTINGS SCREEN** ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-10) — **ROADMAP 7.4: BEST RESULTS** ⏳ UNPLAYED
+
+Built straight after 7.3 on "untested. just keep building". The ConfigFile plumbing already existed, so this is only the two questions 7.4 actually asks: **what a match records, and where you see it.**
+
+### What changed
+- **`SaveData.record_match(arena_id, kills, rank)`** — `best_results[<arena scene path>] = {kills, rank, date}`. **Kills are the record because kills are the ONE score**; rank is stored *alongside* the best run as context, never ranked separately, because "1st with 4" vs "2nd with 7" needs a tie-break rule nobody asked for. The arena's id is its **scene path**, which exists however the arena was entered — including a test scene launched from the editor — so nothing has to remember to set an id.
+- **Written once, by the results screen**, in `_record_best()`: it is the one moment that already has the kills and the finishing position, and it only fires on a match that ENDED. Quitting mid-fight records nothing, which is correct — an abandoned match is not a result.
+- **Seen in two places.** A **NEW ARENA BEST** badge on the results screen (its own late beat, after the standings settle), and a per-row **BEST 9 · 1ST** on arena select — blank, not "BEST 0", for an arena never flown.
+- **Deliberately NOT built:** totals, streaks, unlocks, a career. Personal best per arena and nothing else — a save file is exactly where the deliberately-cut economy would sneak back in (PROJECT_BRIEF §5).
+
+### Two placements the renders corrected
+The badge was centred under the verdict, straight through the **FINAL STANDINGS** header. Moved over the portrait column — then it still clipped the verdict's first glyph, because the verdict is centred on the SCREEN and its reach depends on aspect ratio and on how long "YOU TIED 2ND!" happens to be. It is **left-anchored to the portrait column** now, the one placement that cannot collide.
+
+### Verified
+- `shell_probe` **35/35** (was 24/24): first result stores · a 0-kill first match stores but is NOT celebrated · an improvement is · a worse result neither overwrites nor announces · an **equal** result is not a record (or every replay would claim one) · rank rides along · no player = no record · absence survives a reload.
+- `arena_test` headless 400 frames clean. Pixels: new `tests/_shot_select.tscn` (seeded records incl. a two-digit one and an arena never flown), and `_shot_beats` now clears the arena's record before the results run so the badge is actually in those shots.
+- Every harness that touches the save **captures and restores the dev's real `save.cfg`**.
+
+### How to playtest
+Play a match through to TIME UP and win some kills — the badge should appear on the results screen. Back to menu → START GAME and your record should be on that arena's row. Play it again and do worse: no badge, and the row should not change. Quit the game and reopen it: still there.
+
+### Suggested commit message
+`7.4 Save: best kills per arena, recorded at match end, shown on the results screen and arena select`
+
+---
+
+## ⚑ PREVIOUS (2026-08-10) — **ROADMAP 7.3: THE SETTINGS SCREEN** ⏳ UNPLAYED
 
 Built on "ok keep going" after the approval. `scenes/ui/settings.tscn` + `scripts/settings_menu.gd`, reached from the main menu's new middle button, ESC/B back.
 

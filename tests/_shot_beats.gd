@@ -68,7 +68,22 @@ func _warning() -> void:
 	GameState.match_time_left = 60.0          # out of the window before the results run
 
 
+## ⚑ The results screen WRITES a best result now (7.4), to the dev's real
+## save.cfg. The arena's record is cleared first so the NEW ARENA BEST line is
+## actually in these shots — it is a state that needs looking at, and otherwise
+## it would appear or not depending on how well somebody last played — and the
+## whole save is put back at the end.
 func _results() -> void:
+	var saved: Dictionary = SaveData.best_results.duplicate(true)
+	var scene := get_tree().current_scene
+	if scene != null:
+		SaveData.best_results.erase(scene.scene_file_path)
+	await _results_body()
+	SaveData.best_results = saved
+	SaveData.save_data()
+
+
+func _results_body() -> void:
 	var player: Node = get_tree().get_first_node_in_group("player")
 	var rivals: Array = []
 	for c in GameState.combatants():
