@@ -222,7 +222,7 @@ var bank_upload_interval := 0.5          # s per specimen leaving the hold — 6
 var bank_drift_speed := 0.05             # lissajous clock rate — peak ground speed ≈ arena_radius·0.62·0.83·this ≈ 5.7 u/s vs a saucer's 20: always crossable
 var bank_altitude := 140.0               # u the column reaches — "from orbit" at any camera angle (the strike's proven number)
 var harvest_quota := 20                  # banked specimens that end the match (§6) — the hold-cap:quota ratio is LOAD-BEARING (§15): a full hold is ~a third of the win, so stealing one is worth a fight
-var bank_heal_per_specimen := 12.0       # hp per uploaded specimen — banking is the ONLY heal (§4, RULED). THE most important dial in the game: the first one to reach for if the mode feels punishing
+var bank_heal_per_specimen := 24.0       # hp per uploaded specimen — banking is the ONLY heal (§4, RULED). THE most important dial in the game. Doubled with the 300 pool (2026-08-10 resilience retune) so the ratio held: a sip = 8% of the bar, a full-hold feast = 144 ≈ half
 var notch_count := 3                     # notches in the health bar → notch_count+1 segments (§5, RULED: "three notches... divided into four quarters"). Crossing one = a falter; the last segment at zero = eliminated
 var notch_clamp := true                  # §5.3 RULED "notches clamp for now": a hit can never carry past a notch. false = the overflow rule (carry the spill into the next segment, never two notches in one hit) — the fix if the sniper feels robbed in playtest
 var cargo_drop_lifetime := 25.0          # s a spilled hold stays grabbable at the crash site (§7) — a brief contested pile, blinking out at the end; the scramble is the payoff
@@ -595,7 +595,11 @@ var shield_breath_hz := 0.55             # slow opacity breath so a resting bubb
 # ---- Health (3.4 — NO regeneration of ANY kind: health comes ONLY from
 # ---- abducting humans/livestock, ECONOMY_V2 §2; pool generous so fights are
 # ---- running battles, not instant kills) ----
-var max_health := 150.0                  # was 100 — generous per §2: time to disengage, break LOS, refill
+var max_health := 300.0                  # DOUBLED 2026-08-10 playtest ("i need to be way more resilient — i am dying
+                                         # very quickly at the quarter notches"): the notches split the pool into four
+                                         # knockdowns, so the old 150 meant faltering 4x faster than the deathmatch
+                                         # died. One dial, symmetric (roster durability multiplies it): a segment is
+                                         # 75 hp now — half the old FULL pool per knockdown. Weapon damage untouched
 var crash_anim_time := 1.0               # explosion moment before the respawn countdown
 var weapon_hit_speed_penalty := 0.12     # decaying penalty SHAPE lifted; re-decide the
 var speed_penalty_recovery := 1.2        # effect per system (LIFT_MAP §1 caveat)

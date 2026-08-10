@@ -102,7 +102,7 @@
 | `bank_altitude` | **140** u | column reach — the strike's proven "from orbit at any camera angle" number |
 | **Mothership Strike item** | **CANCELLED** (§3.1 〔RULED〕) | *"cancel the weapon and use the visuals"* — the column is the bank now; a beam-from-above must mean exactly one thing. `mothership_strike.gd` kept as donor/revive path; offensive pool drops to 6 (5 after drones sideline at H6) |
 | `harvest_quota` | **20** banked | first to the quota ends the match (§6, "QUOTA"). ⚠ the **hold-cap:quota ratio is load-bearing** (§15): a full hold ≈ a third of the win, so stealing one is worth a fight — widen the gap and players rationally stop fighting |
-| `bank_heal_per_specimen` | **12** hp | banking is the ONLY heal (§4 〔RULED, re-affirmed after warning〕) — on a 150 pool a sip = 12, a feast = 72. **The most important dial in the game**; the declined hedge (small sip on abduction) is the fallback if playtest hates hurt-and-empty |
+| `bank_heal_per_specimen` | **24** hp (doubled with the 300 pool — the ratio held) | banking is the ONLY heal (§4 〔RULED, re-affirmed after warning〕) — a sip = 8% of the bar, a full-hold feast = 144 ≈ half. **The most important dial in the game**; the declined hedge (small sip on abduction) is the fallback if playtest hates hurt-and-empty |
 | Win doors (§6) | 1. QUOTA · 2. LAST SAUCER (H4) · 3. TIME UP → most banked | kills tracked (`kills_of`), callouts + feed unchanged, but no longer the score — killing is simply the fastest way to harvest (§6.1) |
 | `notch_count` | **3** notches / 4 segments (§5 〔RULED〕: *"three notches... divided into four quarters"*) | crossing a notch = a **FALTER**: the existing tumble plays, the WHOLE hold dumps, recovery to a spawn point at the top of the new bar, kills credited per knockdown (§6.2). The four damage states map 1:1 onto the segments (`saucer_damage` reads `notches_broken`) — the ladder is one-way for free |
 | Broken notches STAY broken (§5.2 〔RULED〕) | max health shrinks a quarter per falter — banking heals only to `segment_top()` | the match arcs toward fragility; the shrinking bar is a lives counter that needed no lives counter. The HUD bar chars the lost quarters and its denominator shrinks |
@@ -312,7 +312,7 @@ A drop-in third arena on the same contract as Sector 51 and the Crucible (`groun
 | ~~Tank~~ · ~~Plane~~ | **deleted** | scripts, scenes, Tuning dials and every scene placement removed. Nothing in the arena shoots you but another saucer — which is what makes the identity-colour ruling below legible: every incoming shot has an owner |
 
 ## Health (3.4 — NO regeneration of ANY kind)
-| Max health 150 (was 100 — generous per ECONOMY_V2 §2: running battles, time to disengage) · explode 1.0s · full health on respawn | health comes ONLY from **BANKING** since H3 (HARVEST_SPEC §4 — was: abducting humans/livestock) |
+| Max health **300** (2026-08-10 playtest: "i need to be way more resilient — i am dying very quickly at the quarter notches"; was 150) · explode 1.0s · respawn at segment top | the notches split the pool into FOUR knockdowns, so 150 faltered 4× faster than the old deathmatch died — doubling makes one segment (75) half the old full pool. Weapon damage untouched. Health comes ONLY from **BANKING** (HARVEST_SPEC §4) |
 | ~~Auto-heal (1.6): delay 3.0s · 15 hp/s~~ | DEAD at 3.4 — the no-regen ruling |
 
 ## Identity colour — ONE colour per combatant, on EVERYTHING it emits (2026-07-27 USER RULING)

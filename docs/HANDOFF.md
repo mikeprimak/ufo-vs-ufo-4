@@ -69,10 +69,22 @@
 > before the loop is judged). Rivals still run the DUMB DEATHMATCH BRAIN on
 > purpose: they fill holds by accident and never bank.
 >
+> **First flight verdict (2026-08-10): "i need to be way more resilient — i am
+> dying very quickly at the quarter notches."** Retuned same day, one dial:
+> `max_health` 150 → **300** (a segment is 75 hp now — half the OLD full pool
+> per knockdown; the 150 pool split four ways had made a falter arrive 4×
+> faster than the deathmatch death everything was tuned against).
+> `bank_heal_per_specimen` doubled with it, 12 → **24**, so the heal's
+> fraction of the bar held (sip 8%, feast ≈ half). Weapon damage untouched.
+> **Awaiting the second flight.**
+>
 > **What to judge on the flight:**
+> - Resilience after the retune — does a segment now last long enough to
+>   operate in? (Next dials if not: another pool bump, or shave the hottest
+>   weapon numbers.)
 > - The loop's pulse — does "bank at 3 or push for 6" ever feel like a
 >   decision? (`cargo_hold_cap` 6 / `harvest_quota` 20)
-> - `bank_heal_per_specimen` 12 — the most important dial in the game; is
+> - `bank_heal_per_specimen` 24 — the most important dial in the game; is
 >   hurt-and-empty survivable? (The declined hedge — a small sip on
 >   abduction — is one number if not.)
 > - The notches: does the clamp feel fair? Does the shrinking bar read? Is
