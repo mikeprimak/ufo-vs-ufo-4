@@ -31,10 +31,12 @@ extends Control
 ## you never have to remember which side is which — and carries the item's
 ## FULL name, the drawn icon, and a big ammo count.
 ##
-## YOUR KILL COUNT is a big bottom-left block (user: "a big portion of the
-## bottom left") that PUNCHES and climbs a colour ladder every time you score
-## — the celebratory half of kill feedback; the KILL callout at the crosshair
-## (target_hud.gd) is the confirming half.
+## YOUR CARGO HOLD is a big bottom-left block (H1, HARVEST_SPEC §2.1 — Mike:
+## "for now, add a HUD counting your cargo"; it inherits the kill count's
+## slanted-number treatment and ladder, since kills stopped being the score).
+## It PUNCHES and climbs the colour ladder as the hold fills; a FULL hold
+## throbs — the "go bank" pressure. The kill callout at the crosshair
+## (target_hud.gd) survives as a callout, not a score.
 ##
 ## 2026-08-01 ROUND 2 (playtest verdicts): the item icons are DOUBLED and ride
 ## each panel's INNER edge (off panel sits screen-right, so its icon is left —
@@ -79,15 +81,15 @@ const CELL_GAP := 10.0      # breathing room between ammo icons
 const BAR_MAG_MIN := 20     # magazines this deep read as laser bars, not shapes:
 const BAR_ROWS := 2         # ONE bar per round, stacked into this many rows
 
-# ---- the big bottom-left kill count (boxless since 2026-08-01)
-const KILLS_PX := 192                    # the number's base face — doubled
-const KILL_X := 26.0                     # left inset
-const KILL_SLANT := 0.22                 # the italic shear
-const KILL_POP_S := 0.6                  # the score-up celebration length
-## The colour ladder the count climbs — one rung per kill, and the top rung
-## throbs. A heat ramp (silver → white → gold → orange → red), deliberately
-## NOT the identity pool: this number is about heat, not about who.
-const KILL_LADDER: Array[Color] = [
+# ---- the big bottom-left cargo count (was the kill count until H1)
+const CARGO_PX := 192                    # the number's base face — doubled
+const CARGO_X := 26.0                    # left inset
+const CARGO_SLANT := 0.22                # the italic shear
+const CARGO_POP_S := 0.6                 # the specimen-in celebration length
+## The colour ladder the hold climbs — one rung per specimen, and a FULL hold
+## throbs (the "go bank" pressure). A heat ramp (silver → white → gold →
+## orange → red): this number is about how fat you are, not about who.
+const CARGO_LADDER: Array[Color] = [
 	Color("aeb4c4"), Color("f2f4f8"), Color("ffd94d"),
 	Color("ffab3d"), Color("ff7538"), Color("ff3b3b"),
 ]
@@ -130,18 +132,19 @@ var _def_id := ""
 var _def_ammo := 0       # the defensive slot is a magazine too since 2026-08-01
 var _drones_out := 0     # drones of yours still in the world — the RB slot reports them
 var _clock := -1         # whole seconds shown — repaint only when it ticks
-var _kills := -1
+var _cargo_n := -1       # specimens in the hold (H1)
 
 var _ghost := 0.0
 var _ghost_hold := 0.0
 var _off_flash := 0.0
 var _def_flash := 0.0
-var _kill_pop := 0.0     # score-up celebration clock on the bottom-left block
+var _cargo_pop := 0.0    # specimen-in celebration clock on the bottom-left block
 var _t := 0.0
 var _sb := StyleBoxFlat.new()   # shared rounded-panel painter, mutated per call
 var _bold: FontVariation        # embolden over the fallback font — the headline face
 
 @onready var _slots: Node = get_node_or_null("../../../ItemSlots")
+@onready var _cargo: Node = get_node_or_null("../../../CargoHold")
 @onready var _health: Node = get_node_or_null("../../../Health")
 @onready var _player: Node = get_node_or_null("../../..")
 @onready var _swarm: Node = get_node_or_null("../../../DroneSwarm")
@@ -166,12 +169,12 @@ func _process(delta: float) -> void:
 		dirty = true
 	_off_flash = maxf(_off_flash - delta, 0.0)
 	_def_flash = maxf(_def_flash - delta, 0.0)
-	_kill_pop = maxf(_kill_pop - delta, 0.0)
+	_cargo_pop = maxf(_cargo_pop - delta, 0.0)
 
 	# animated states have to keep repainting: the low-health pulse, the slot
-	# flash, the clock's final-30s throb, the kill pop and the top-rung burn
-	if _off_flash > 0.0 or _def_flash > 0.0 or _kill_pop > 0.0 \
-			or _kills >= KILL_LADDER.size() - 1 \
+	# flash, the clock's final-30s throb, the cargo pop and the full-hold burn
+	if _off_flash > 0.0 or _def_flash > 0.0 or _cargo_pop > 0.0 \
+			or (_cargo != null and _cargo_n >= _cargo.cap()) \
 			or (_hp_max > 0.0 and _hp / _hp_max < 0.25) \
 			or (GameState.match_running and GameState.match_time_left < LOW_TIME):
 		dirty = true
@@ -219,11 +222,11 @@ func _poll() -> bool:
 	if sec != _clock:
 		_clock = sec
 		dirty = true
-	var k: int = GameState.score_of(_player) if _player else 0
-	if k != _kills:
-		if _kills >= 0 and k > _kills:
-			_kill_pop = KILL_POP_S   # the count went UP — celebrate
-		_kills = k
+	var c: int = _cargo.count if _cargo else 0
+	if c != _cargo_n:
+		if _cargo_n >= 0 and c > _cargo_n:
+			_cargo_pop = CARGO_POP_S   # a specimen came aboard — celebrate
+		_cargo_n = c
 		dirty = true
 	return dirty
 
@@ -232,7 +235,7 @@ func _draw() -> void:
 	# the central band — nothing here reaches outside it
 	var bw := size.x * HUD_FRAC
 	var bx := (size.x - bw) * 0.5
-	_draw_kill_block()
+	_draw_cargo_block()
 	# health bar top-centre, slimmed; clock stays below it (2026-08-01 ruling)
 	var hw := bw * BAR_FRAC
 	var bar := Rect2(bx + (bw - hw) * 0.5, STRIP_TOP, hw, BAR_H)
@@ -323,39 +326,41 @@ func _draw_timer(cx: float, top: float) -> void:
 	_text_centered(text, r, int(TIMER_PX * swell), col, true, _bold)
 
 
-## Your kills, HUGE in the bottom-left. 2026-08-01 verdict: NO container box —
-## the number sits straight on the glass, DOUBLED, ITALIC (a shear about its
-## baseline; the fallback font has no italic face and ships nothing new), with
-## "KILLS" tucked under its right end. The number wears its LADDER rung's
-## colour; scoring PUNCHES it up oversized, flashes it toward white and throws
-## a ring + spokes as it settles. The top rung burns with a slow throb —
-## nothing louder left to climb to. The outline in _text is what keeps a
-## boxless number legible over any arena.
-func _draw_kill_block() -> void:
-	if _player == null:
+## Your cargo hold, HUGE in the bottom-left (H1 — inherits the kill count's
+## whole treatment: no container box, the number straight on the glass,
+## DOUBLED, ITALIC via a baseline shear, outlined so it survives any arena).
+## The count wears its LADDER rung's colour and "/cap CARGO" is tucked under
+## its right end; a specimen coming aboard PUNCHES it oversized, flashes it
+## toward white and throws a ring + spokes as it settles. A FULL hold throbs —
+## the hold is the greed decision, and full means GO BANK.
+func _draw_cargo_block() -> void:
+	if _player == null or _cargo == null:
 		return
-	var rung := clampi(_kills, 0, KILL_LADDER.size() - 1)
-	var col := KILL_LADDER[rung]
-	if _kills >= KILL_LADDER.size() - 1:
+	var hold_cap: int = _cargo.cap()
+	var full := _cargo_n >= hold_cap
+	var rung := clampi(_cargo_n, 0, CARGO_LADDER.size() - 1)
+	var col := CARGO_LADDER[rung]
+	if full:
 		col = col.lerp(Color(1, 1, 1), 0.2 + 0.2 * sin(_t * 6.0))
 	var pop := 0.0
-	if _kill_pop > 0.0:
-		var u := 1.0 - _kill_pop / KILL_POP_S       # 0 → 1 across the pop
+	if _cargo_pop > 0.0:
+		var u := 1.0 - _cargo_pop / CARGO_POP_S     # 0 → 1 across the pop
 		pop = pow(1.0 - u, 2.0)                     # hits big, lands soft
 		col = col.lerp(Color(1, 1, 1), pop * 0.7)
-	var text := str(maxi(_kills, 0))
-	var px := int(KILLS_PX * (1.0 + 0.35 * pop))
+	var text := str(maxi(_cargo_n, 0))
+	var px := int(CARGO_PX * (1.0 + 0.35 * pop))
 	var w := _bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var nb := Vector2(KILL_X, size.y - 46.0)        # the number's baseline
+	var nb := Vector2(CARGO_X, size.y - 46.0)       # the number's baseline
 	draw_set_transform_matrix(Transform2D(
-			Vector2(1.0, 0.0), Vector2(-KILL_SLANT, 1.0), nb))
+			Vector2(1.0, 0.0), Vector2(-CARGO_SLANT, 1.0), nb))
 	_text(text, Vector2.ZERO, px, col, true, _bold)
 	draw_set_transform_matrix(Transform2D())
-	_text_right("KILLS", Vector2(nb.x + w + 14.0, size.y - 16.0), 24,
+	var tag := "CARGO FULL" if full else "/%d CARGO" % hold_cap
+	_text(tag, Vector2(nb.x + w + 14.0, size.y - 16.0), 24,
 			Color(col.r, col.g, col.b, 0.9), true, _bold)
-	if _kill_pop > 0.0:
+	if _cargo_pop > 0.0:
 		# the celebration burst: an expanding ring and eight spokes, fading out
-		var u := 1.0 - _kill_pop / KILL_POP_S
+		var u := 1.0 - _cargo_pop / CARGO_POP_S
 		var c := Vector2(nb.x + w * 0.5, nb.y - px * 0.34)
 		var radius := 60.0 + 170.0 * u
 		var a := (1.0 - u) * 0.9

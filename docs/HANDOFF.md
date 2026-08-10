@@ -54,11 +54,22 @@
 > | Step | Tag | State |
 > |---|---|---|
 > | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done** |
-> | H1 — cargo hold | — | next |
-> | H2 — the bank | — | |
+> | H1 — cargo hold | `h1-cargo` | **done** |
+> | H2 — the bank | — | next |
 > | H3 — score/heal/win | — | |
 > | H4 — notched health | — | |
 > | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | |
+>
+> **H1 notes (2026-08-10):** `scripts/cargo_hold.gd` (count/cap/add/take_one/
+> dump, `changed` signal) is a sibling of ItemSlots on BOTH saucer scenes.
+> `tractor_beam` routes the old health yield to `_cargo.add(1)` — nothing heals
+> on abduction any more; `_wants` gates humans/livestock on `has_room()` (full
+> hold leaves them parked, decoys grab everything as before). The HUD's big
+> bottom-left number is now the CARGO count (`_draw_cargo_block`, "/6 CARGO",
+> full-hold throb + "CARGO FULL"); kills left the HUD entirely — the board
+> itself changes at H3. The legacy `carried` counter still feeds the old
+> drop-on-wreck spill until H5 replaces it. `yield_health_*` dials are dormant,
+> kept as the revert path.
 >
 > **H0 notes (2026-08-10):** `refill_offensive/defensive` and `slot_wants` are
 > DELETED from both `item_slots.gd` and `rival_slots.gd` — `slot_free` is the

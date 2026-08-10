@@ -32,6 +32,9 @@ var _hum_pitch := 0.0                 # base pitch rolled for THIS beam; 0 = non
 # null on rivals — they consume vehicles without gaining items until the
 # economy-aware AI lands at 3.6 (denial-by-eating is legitimate meanwhile)
 @onready var _slots: Node = get_node_or_null("../ItemSlots")
+# the Harvest's hold (H1) — humans/livestock ride here instead of healing.
+# Null on a decoy, which then just eats them cosmetically, as it always did.
+@onready var _cargo: Node = get_node_or_null("../CargoHold")
 # star mode makes our catch unstealable (see _try_swipe). Null on a decoy, which
 # has a beam but no items — such a body is simply never immune.
 @onready var _boost: Node = get_node_or_null("../SpeedBoostItem")
@@ -130,11 +133,13 @@ func _on_abducted(obj: Node3D) -> void:
 		"defensive":
 			if _slots and _slots.slot_free("defensive"):
 				_slots.grant_defensive(_roll_defensive(obj))
-		_:  # health (all humans yield health — §5 forbids sub-type splits)
-			if player.has_method("heal"):
-				player.heal(obj.yield_amount())
+		_:  # humans/livestock → CARGO (H1, HARVEST_SPEC §2 — abduction no
+			# longer heals; healing comes from BANKING the hold at the
+			# mothership, H3). All specimens are worth 1 (§2, user ruling).
+			if _cargo:
+				_cargo.add(1)
 			if obj.pool_tracked():
-				carried += 1  # feeds the drop-on-wreck spill; scoring is kills-only since 3.4
+				carried += 1  # legacy drop bookkeeping — H5 replaces it with the hold spill
 
 
 ## Roll the offensive grant. Sandbox (dev_infinite_items) keeps the OLD
@@ -377,13 +382,17 @@ func _find_captures() -> Array[Node3D]:
 ## Worth stopping for? (2026-08-10, HARVEST_SPEC §11.4 — the full-slot lock is
 ## back: refill removed.) A vehicle is picked up ONLY when its category's slot
 ## is EMPTY; an occupied slot leaves it parked regardless of remaining ammo —
-## never destroy loot for nothing. Health is never refused (heal clamps at the
-## pool), and a body with no slots at all — a decoy — behaves exactly as it
-## did before.
+## never destroy loot for nothing. Humans/livestock are cargo now (H1): a FULL
+## hold leaves them parked too, same spirit. A body with neither node — a
+## decoy — behaves exactly as it did before and grabs everything.
 func _wants(obj: Node3D) -> bool:
-	if _slots == null or not obj.has_method("yield_kind"):
+	if not obj.has_method("yield_kind"):
 		return true
-	return _slots.slot_free(obj.yield_kind())
+	var kind: String = obj.yield_kind()
+	match kind:
+		"offensive", "defensive":
+			return _slots == null or _slots.slot_free(kind)
+	return _cargo == null or _cargo.has_room()
 
 
 ## Saucer roster (Phase 5): the vacuum swathe is a character stat — read the

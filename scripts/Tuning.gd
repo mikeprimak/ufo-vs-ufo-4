@@ -215,6 +215,9 @@ var beam_transit_time := 1.0             # s from capture to inside the hull —
 var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
 var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abductees back out — the kill site becomes a health bounty (3.4)
 
+# ---- THE HARVEST (2026-08-10 pivot — HARVEST_SPEC.md is the authority) ----
+var cargo_hold_cap := 6                  # specimens the hold carries; the cap is what forces the bank run — "bank at 3 or push for 6" (§2)
+
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
 # ---- RB fires offensive, LB deploys defensive, empty = nothing).
@@ -223,8 +226,8 @@ var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abduc
 # ---- REMOVED): an occupied slot is a LOCKED slot — the beam leaves the
 # ---- vehicle parked at any ammo level. Empty your slot to reroll it
 # ---- (tractor_beam.gd rolls). Every item still carries ≥2 rounds. ----
-var yield_health_human := 15.0           # hp per abducted human/shotgunner — health comes ONLY from abduction once auto-heal dies at 3.4
-var yield_health_livestock := 30.0       # a cow is a full meal — the wash is the health district
+var yield_health_human := 15.0           # DORMANT since H1 (humans are cargo, not health) — kept as the revert dial
+var yield_health_livestock := 30.0       # DORMANT since H1 — ditto
 var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
 var item_missile_rounds := 2             # missile grant (2026-08-01 random-yield economy: was 3)
 var item_defensive_charges := 2          # EVERY defensive item deploys twice per grant (2026-08-01 — the defensive slot has ammo now)
