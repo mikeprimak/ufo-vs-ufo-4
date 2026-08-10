@@ -19,6 +19,8 @@ var idle_sway := true          # gentle idle rock; vehicles park dead still (3.3
 
 var _beaming := false          # in transit when true; idle otherwise
 var _dropping := false         # spilling out of a wreck — falling, not yet grabbable
+var _life := 0.0               # H5: >0 = a spilled drop with cargo_drop_lifetime left;
+							   # 0 = a normal (immortal) abductable
 var _drop_from := Vector3.ZERO
 var _drop_to := Vector3.ZERO
 var _drop_t := 0.0
@@ -87,6 +89,8 @@ func begin_abduct(puller: Node3D) -> void:
 	remove_from_group("abductable")  # claimed — no beam can double-grab it
 	if is_in_group("humans"):        # vehicles (3.3) were never huntable
 		remove_from_group("humans")
+	_life = 0.0                      # rescued before expiry — a normal specimen again (H5)
+	_body.visible = true             # never ride the beam mid-blink
 	_walking = false                 # the trip ends here
 	_beaming = true
 	_puller = puller
@@ -115,13 +119,17 @@ func _puller_transit_time(puller: Node3D) -> float:
 			else Tuning.beam_transit_time
 
 
-## Drop-on-wreck spill (§7): tumble visibly out of the wreck point and fall to
-## a landing spot — the spill has to READ (playtest call; it's a signature
-## moment). Not grabbable until landed.
+## The falter spill (H5, HARVEST_SPEC §7): tumble visibly out of the wreck
+## point and fall to a landing spot — the spill has to READ (playtest call;
+## it's a signature moment). Not grabbable until landed. A drop is a TIMED
+## pile: it persists cargo_drop_lifetime with a blink tell at the end, then
+## despawns — permanent drops would silt the map with free score, instant
+## despawn would make kills hollow. Re-abducted in time, it is normal cargo.
 func begin_drop(land_pos: Vector3) -> void:
 	remove_from_group("abductable")
 	if is_in_group("humans"):
 		remove_from_group("humans")
+	_life = Tuning.cargo_drop_lifetime
 	_dropping = true
 	_drop_from = global_position
 	_drop_to = land_pos
@@ -147,6 +155,14 @@ func _process(delta: float) -> void:
 			add_to_group("humans")
 		return
 	if not _beaming:
+		# the drop clock (H5): idle spilled specimens expire. The last stretch
+		# BLINKS — a loud, cheap "going, going" tell — then the pile is gone.
+		if _life > 0.0:
+			_life -= delta
+			if _life <= 0.0:
+				queue_free()
+				return
+			_body.visible = _life > 1.4 or fmod(_life, 0.22) > 0.08
 		if _walking:
 			_walk_step(delta)
 		if idle_sway:

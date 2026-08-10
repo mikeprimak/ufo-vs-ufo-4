@@ -212,8 +212,8 @@ var missile_retarget_interval := 0.25    # s between cone scans (perf: not per-f
 # ---- no button, NO DWELL — triggers over abductables at ANY speed) ----
 var beam_capture_radius := 4.0           # horizontal vacuum radius, units — greedy: a strafing run sweeps a swathe (was catch 2.5 under the dwell model)
 var beam_transit_time := 1.0             # s from capture to inside the hull — LOAD-BEARING: this is the swipe steal window (3.2), uniform for every object type
-var carried_cap := 0                     # 0 = uncapped; hoarding risk = drop-on-wreck
-var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abductees back out — the kill site becomes a health bounty (3.4)
+# (carried_cap and drop_on_wreck_fraction retired at H5 — the hold cap bounds
+# what a saucer carries, and a knockdown spills the WHOLE hold, §7)
 
 # ---- THE HARVEST (2026-08-10 pivot — HARVEST_SPEC.md is the authority) ----
 var cargo_hold_cap := 6                  # specimens the hold carries; the cap is what forces the bank run — "bank at 3 or push for 6" (§2)
@@ -225,6 +225,7 @@ var harvest_quota := 20                  # banked specimens that end the match (
 var bank_heal_per_specimen := 12.0       # hp per uploaded specimen — banking is the ONLY heal (§4, RULED). THE most important dial in the game: the first one to reach for if the mode feels punishing
 var notch_count := 3                     # notches in the health bar → notch_count+1 segments (§5, RULED: "three notches... divided into four quarters"). Crossing one = a falter; the last segment at zero = eliminated
 var notch_clamp := true                  # §5.3 RULED "notches clamp for now": a hit can never carry past a notch. false = the overflow rule (carry the spill into the next segment, never two notches in one hit) — the fix if the sniper feels robbed in playtest
+var cargo_drop_lifetime := 25.0          # s a spilled hold stays grabbable at the crash site (§7) — a brief contested pile, blinking out at the end; the scramble is the payoff
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;

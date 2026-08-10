@@ -58,7 +58,43 @@
 > | H2 — the bank | `h2-bank` | **done** |
 > | H3 — score/heal/win | `h3-score` | **done** |
 > | H4 — notched health | `h4-notches` | **done** |
-> | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | next |
+> | H5 — dropped cargo → ⛳ PLAYTEST GATE | `h5-drops` | **done — GATE OPEN, see below** |
+>
+> ## ⛳ THE PLAYTEST GATE IS OPEN (2026-08-10, end of the H0–H5 build)
+>
+> **The loop is complete and playable in Sector 51: harvest → carry → bank →
+> get knocked down → lose the hold → scramble.** Mike needs to fly it before
+> H6+ gets built — that ordering is the plan's whole point (H8's rival
+> harvest AI is the largest cost in the direction and must not be built
+> before the loop is judged). Rivals still run the DUMB DEATHMATCH BRAIN on
+> purpose: they fill holds by accident and never bank.
+>
+> **What to judge on the flight:**
+> - The loop's pulse — does "bank at 3 or push for 6" ever feel like a
+>   decision? (`cargo_hold_cap` 6 / `harvest_quota` 20)
+> - `bank_heal_per_specimen` 12 — the most important dial in the game; is
+>   hurt-and-empty survivable? (The declined hedge — a small sip on
+>   abduction — is one number if not.)
+> - The notches: does the clamp feel fair? Does the shrinking bar read? Is
+>   the 4th notch ever even approached? (§6.3: if it is never seen, shorten
+>   the bar or lengthen the match.)
+> - `match_time` 180 — TIME one full harvest→bank cycle and set the match to
+>   ~4 of them.
+> - The bank: findable by the beam alone? Crossable? Is 3s of upload
+>   exposure at full hold dramatic or annoying?
+>
+> **After the verdict:** H6 (weapon colours + torpedo rework) → H7
+> (scientist) → H8 (rival harvest AI) → H9 (all arenas + spec reconciliation,
+> incl. the CLAUDE.md rewrites listed in HARVEST_PLAN.md).
+>
+> **H5 notes (2026-08-10):** the spill moved from Health to the beam:
+> `tractor_beam._on_died` dumps the WHOLE `CargoHold` (died fires on falters
+> AND eliminations since H4, so one connection covers both) and scatters the
+> specimens with the existing DROP_RING/begin_drop machinery. `human.gd`
+> drops carry `cargo_drop_lifetime` (25s), blink for the last ~1.4s, then
+> free; re-abduction clears the clock. The legacy `carried` counter,
+> `drop_on_wreck_fraction` and `carried_cap` are DELETED (the hold cap bounds
+> carrying now). wreck_test's print rewritten for the notch flow.
 >
 > **H4 notes (2026-08-10):** `health.gd` owns the notch ladder:
 > `notches_broken`/`eliminated`, `segment_top/bottom()` on `_seg_frac()` =

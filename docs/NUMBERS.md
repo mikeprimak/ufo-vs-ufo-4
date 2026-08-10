@@ -65,7 +65,7 @@
 | Abductable flag | group `abductable` | explicit opt-in (ECONOMY §3) — scenery is never in it; beam scans only this group |
 | Beam visual | transient | lit only while something is in transit + capture/voomp flashes; elaborate treatment at Phase 6 |
 | Humans carried cap | none (or high) | you can hoard; risk = dropping on wreck |
-| Drop-on-wreck fraction | 50% | a killed saucer spills half the abductees it ate back out — the kill site is a health bounty (3.4) |
+| ~~Drop-on-wreck fraction 50%~~ | **RETIRED at H5** | a knockdown spills the victim's ENTIRE cargo hold (HARVEST_SPEC §7); drops persist `cargo_drop_lifetime` |
 
 ## Abduction swipe (built at 3.2, anticipation rework same sitting — WEAPONS_SPEC §4)
 | Value | Start | Notes |
@@ -108,6 +108,7 @@
 | Broken notches STAY broken (§5.2 〔RULED〕) | max health shrinks a quarter per falter — banking heals only to `segment_top()` | the match arcs toward fragility; the shrinking bar is a lives counter that needed no lives counter. The HUD bar chars the lost quarters and its denominator shrinks |
 | `notch_clamp` | **true** (§5.3 〔RULED "notches clamp for now"〕) | a hit can never carry past a notch — a stray MG round finishes a segment as well as a sniper shot (accepted: big weapons spend at the TOP of a segment). `false` = the overflow rule (carry the spill, never two notches in one hit; the falter respawn comes back short by the overflow) — the fix if the sniper feels robbed |
 | Elimination | 4th segment → 0 = **out of the match**, no respawn | player out → match ends (WRECKED, most banked decides the podium) · last rival out → **LAST SAUCER** flex win. Both held ~`wreck_tumble_s`+1s so the final crash plays before the banner |
+| `cargo_drop_lifetime` | **25** s | a knockdown spills the victim's ENTIRE hold at the crash site (§7 — supersedes the 3.4 half-spill), re-abductable by anyone; the last ~1.4s BLINK, then gone. A brief contested pile — the scramble is the payoff. Two theft tiers: the swipe is a nibble, a knockdown is the hold |
 
 ## Phase 4 defensive set (4.4 — WEAPONS_SPEC §3; LB deploys, slot empties on deploy §3.1; vans cycle all six)
 | Value | Start | Notes |

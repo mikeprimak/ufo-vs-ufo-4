@@ -197,11 +197,8 @@ func _knockdown(killer: Node) -> void:
 		_regen_left = Tuning.respawn_delay
 	else:
 		eliminated = true
-	# a falter costs the WHOLE hold (§5.4) — zeroed here; H5 spawns the drops
-	# at the crash site via the tractor beam's spill
-	var hold: Node = entity.get_node_or_null("CargoHold")
-	if hold != null:
-		hold.dump()
+	# the WHOLE hold spills at the crash site (§5.4/H5) — the tractor beam's
+	# died-handler dumps it and spawns the drops, so nothing is zeroed here
 	if defer_burst:
 		_trail.global_position = entity.global_position
 		_trail.emitting = true   # the wreck streams sparks through its tumble

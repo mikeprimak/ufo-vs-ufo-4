@@ -16,8 +16,6 @@ const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of the capture r
 const DROP_RING_MIN := 3.0    # dropped humans scatter this far around the wreck...
 const DROP_RING_MAX := 7.0    # ...to this far — spread out, grabbable again
 
-var carried := 0
-
 var _transit: Array[Node3D] = []  # objects currently in transit (beam stays lit; the swipe's loot)
 var _pending_thief: Node3D = null # inbound swiper we've committed the dive-under for
 var _pulse := 0.0             # flash on capture, on each completed voomp, and on a swipe, decays fast
@@ -141,8 +139,6 @@ func _on_abducted(obj: Node3D) -> void:
 			# mothership, H3). All specimens are worth 1 (§2, user ruling).
 			if _cargo:
 				_cargo.add(1)
-			if obj.pool_tracked():
-				carried += 1  # legacy drop bookkeeping — H5 replaces it with the hold spill
 
 
 ## Roll the offensive grant. Sandbox (dev_infinite_items) keeps the OLD
@@ -288,13 +284,16 @@ func receive_stolen(obj: Node3D) -> void:
 	_pulse = 1.0  # transfer flash on the receiving beam too (§4.4 readability)
 
 
-## Drop-on-wreck (GAME_SPEC §7 — what ties combat to abduction): a killed
-## saucer spills half the abductees it ate back onto the battlefield, grabbable
-## again — the kill site becomes a health bounty for whoever swoops first
-## (usually the killer; contesting it is the point). Symmetric for rivals.
+## THE FALTER SPILL (H5, HARVEST_SPEC §7 — supersedes the 3.4 half-spill and
+## retires drop_on_wreck_fraction): every knockdown dumps the victim's ENTIRE
+## hold at the crash site as re-abductable specimens. `died` fires on falters
+## AND eliminations since H4, so one connection covers both. The crash site
+## becomes a brief, contested pile that both saucers race for — the scramble
+## is the payoff, not the kill. Drops live cargo_drop_lifetime and fade
+## (human.gd): permanent drops would silt the map with free score, instant
+## despawn would make kills hollow. Symmetric for rivals.
 func _on_died() -> void:
-	var dropped := int(floorf(carried * Tuning.drop_on_wreck_fraction))
-	carried = 0  # a fresh saucer spawns with an empty stomach
+	var dropped: int = _cargo.dump() if _cargo != null else 0
 	if dropped <= 0:
 		return
 	for i in dropped:

@@ -6,12 +6,12 @@ extends Node3D
 
 
 func _ready() -> void:
-	print("[wreck_test] ready — grab a few humans first (hover ~0.6s each), then ",
-			"press K to take 40 damage (3x = wreck): saucer bursts + vanishes, ",
-			"world keeps running, ~1.5s regen with a rolling speed ramp, and HALF ",
-			"the carried humans scatter around the wreck — grab them back. ",
-			"Auto-heal: take one K, hold fire 3s, watch HP climb at 15/s. ",
-			"R = relocate fallback to spawn (rolling start). HP bottom-left.")
+	print("[wreck_test] ready — grab a few humans first (they ride in the cargo ",
+			"hold, H1), then press K for 40 damage: the bar CLAMPS at each notch ",
+			"and the saucer falters — tumble, respawn on a permanently shorter ",
+			"bar, and the WHOLE hold scatters around the wreck (drops blink out ",
+			"after ~25s — grab them back). Three falters, then the last quarter ",
+			"kills for real. R = relocate fallback to spawn (rolling start).")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
