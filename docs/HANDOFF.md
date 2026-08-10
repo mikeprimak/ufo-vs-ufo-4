@@ -16,7 +16,33 @@
 
 ---
 
-## ⚑ CURRENT (2026-08-10) — **ROADMAP 7.4: BEST RESULTS** ⏳ UNPLAYED
+## ⚑ CURRENT (2026-08-10) — **ROADMAP 7.5: THE PERFORMANCE PASS — TARGET MET WITH ~2x HEADROOM, AND THE INSTRUMENT WAS THE PROBLEM**
+
+No gameplay or art changed. This pass measured, and what it found was that **every performance number this project has ever recorded was taken through a capped instrument.**
+
+### The finding
+**VSYNC WAS ON FOR EVERY MEASUREMENT.** Capped, a frame cheaper than the budget reads as exactly 16.7 ms — so *any* optimisation cheaper than the cap measures as **zero** — and a frame that misses the deadline waits for the next interval, so a true 19 ms frame is reported as **33 or 50**. That one fact explains both of the project's confusing results: why `render_scale` "measured nothing" (item 2), and why worst-frame spikes looked catastrophic.
+
+### What the game actually costs (uncapped, target machine, 1280x720, six-saucer stress)
+Kansas **8.0-8.4 ms** · Groom Lake **7.6-8.3** · Green River **7.8-8.2** · Sector 51 **6.6-7.1** · Crucible **7.3-7.9** — i.e. **119-151 fps in the worst case the game can produce**, ~2x headroom against 60. **7.5's goal is met, and met the way the doctrine asks** ("design for well below the threshold").
+
+### Three questions closed
+- **Item 2 (`render_scale`) — answered at last.** Uncapped A/B: 1.0 vs 0.6 vs 0.5 differ by less than noise at **720p AND 1080p**. **This machine is CPU/draw-submission bound, not fill-rate bound.** 0.60 still ships on Mike's eye, but it is a **look/compatibility dial, never a frame-rate win** — aim future optimisation at batching and script cost, not pixels.
+- **Item 7 — CLOSED on measurement, not deferred.** `tests/_probe_fx_cost.tscn` (new) holds each effect continuously against a 4.79 ms idle baseline: mothership strike **+0.29 ms**, plasma trail's 28 additive puffs **+0.23**, shield bubble **+0.07**, gravity well and radial blast **below noise**. All three untrimmed candidates are things the player looks at; spending a weapon's appearance for ~1.5% of a frame is a bad trade. **The whole audit tracker is now closed.**
+- **A "regression" that wasn't.** The 30-60 ms spikes I first read as one were vsync amplification. Re-running the identical bench against the identical commit the old parity table was written for (`25d5574`, via worktree) gives **worse** numbers than HEAD (55-145 ms). **That table does not reproduce and must not be quoted** — a vsync-capped WORST frame is not a stable statistic.
+
+### Tools (kept)
+`tests/stress_test.tscn` gained **`-- <n> uncapped`** (vsync off; `avg` becomes true frame cost) and **`scale=<f>`** (scriptable render-scale A/B). New `tests/_probe_fx_cost.tscn` prices any effect against an idle baseline — so reopening item 7 is a re-run, not an argument. A first-use "stall probe" was written, found to be measuring machine noise (±10-15 ms, rows coming back negative), and **deleted rather than kept as a misleading tool**.
+
+### How to playtest
+Nothing to look at — this pass changed no gameplay, art or audio. If you want to see it: `Godot_console --path . --resolution 1280x720 tests/stress_test.tscn --quit-after 1500 -- 0 uncapped`.
+
+### Suggested commit message
+`7.5 Performance pass: measure uncapped - ~2x headroom on target; render_scale is a look dial not a perf dial; audit item 7 closed on measurement`
+
+---
+
+## ⚑ PREVIOUS (2026-08-10) — **ROADMAP 7.4: BEST RESULTS** ⏳ UNPLAYED
 
 Built straight after 7.3 on "untested. just keep building". The ConfigFile plumbing already existed, so this is only the two questions 7.4 actually asks: **what a match records, and where you see it.**
 

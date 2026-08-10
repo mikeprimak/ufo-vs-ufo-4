@@ -88,6 +88,25 @@ func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	if user_args.size() > 0 and user_args[0].is_valid_int():
 		arena_index = int(user_args[0])
+	# ⚑ `-- <n> uncapped` TURNS VSYNC OFF, AND WITHOUT IT THIS BENCH CANNOT SEE A
+	# FILL-RATE CHANGE AT ALL (2026-08-10, ROADMAP 7.5). Vsync pins a healthy frame
+	# at 16.7 ms, so every measurement of anything CHEAPER than the frame budget
+	# reads as exactly 16.7 — which is why PERFORMANCE_AUDIT item 2 recorded that
+	# dropping `render_scale` "measured nothing on this machine". It measured
+	# nothing because the instrument was capped, not because the change was free.
+	# Uncapped, `avg` becomes the true cost of a frame and the headroom the potato
+	# doctrine actually asks about ("design for well below the threshold") is
+	# finally a number you can read.
+	if user_args.has("uncapped"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		print("[stress] VSYNC OFF — avg is now true frame cost, not the 60 fps cap")
+	# `-- <n> uncapped scale=1.0` benches a render scale without a keypress, so the
+	# fill-rate question item 2 could never answer is now a scriptable A/B.
+	for arg in user_args:
+		if arg.begins_with("scale="):
+			Tuning.render_scale = clampf(float(arg.trim_prefix("scale=")), 0.25, 2.0)
+			get_viewport().scaling_3d_scale = Tuning.render_scale
+			print("[stress] render_scale forced to %.2f" % Tuning.render_scale)
 	# the bench needs slots that never run dry — this is a measurement rig, not
 	# a balance test, and an empty slot measures nothing
 	Tuning.dev_infinite_items = true

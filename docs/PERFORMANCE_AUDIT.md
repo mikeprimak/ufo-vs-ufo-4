@@ -8,15 +8,20 @@
 > rate, memory bandwidth and **draw-call count** — not triangle count. Nothing
 > here recommends polygon reduction, because geometry was never the problem.
 >
-> **⚑ 2026-08-01 — Mike ruled on the three items that were waiting on him, and
-> only ONE line of this audit is still open.** `render_scale` 0.60 is confirmed
+> **✅ 2026-08-10 — THIS TRACKER IS CLOSED (ROADMAP 7.5).** Item 7's remainder is
+> shut on measurement (every candidate ≤0.3 ms — see the 7.5 section below), item
+> 2's long-open fill-rate question is answered, and the whole file's numbers are
+> re-read in light of one discovery: **every measurement above was taken with
+> VSYNC ON, which caps the instrument.** Read the 7.5 section before quoting any
+> figure from this file. Headline: **~2x headroom on the target machine.**
+>
+> **⚑ 2026-08-01 — Mike ruled on the three items that were waiting on him.** `render_scale` 0.60 is confirmed
 > good on his hardware (item 2 closed, no laptop A/B outstanding); abductables
 > must NOT pop at range (item 6 declined — the pop was the whole cost of the
 > item, and it is refused); fog stays out of the night arenas (item 8 declined,
 > which also resolves the spec conflict at the bottom of this file in the art
 > spec's favour). **Item 4 landed 2026-08-01 later the same day** (decor merge,
-> render-A/B'd — see the status board). **All that remains on this tracker is
-> the three unfinished sub-items of 7** (plasma puffs, strike layers, well sheet).
+> render-A/B'd — see the status board).
 
 ---
 
@@ -25,16 +30,96 @@
 | # | Fix | Impact | Effort | Status |
 |---|-----|--------|--------|--------|
 | 1 | Merge imported-model surfaces into one, colours baked to verts | **high** | low | **DONE 2026-07-31** |
-| 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31 · CLOSED 2026-08-01** — Mike: *"0.60 render is good."* The on-target laptop A/B this item was explicitly waiting for is no longer outstanding; 0.60 is the shipping value |
+| 2 | `Tuning.render_scale` 0.70 → 0.60 | med | trivial | **DONE 2026-07-31 · CLOSED 2026-08-01 · ANSWERED 2026-08-10** — Mike: *"0.60 render is good."* The uncapped A/B (7.5 below) finally measured it: lowering the render scale is **not faster at 720p OR 1080p** on this machine, which is draw-submission bound rather than fill-rate bound. 0.60 still ships on Mike's eye, but it is a **look/compatibility dial, not a frame-rate win** |
 | 3 | Worst-case stress bench (`tests/stress_test.tscn`) | high (measurement) | low | **DONE 2026-07-31** |
 | 4 | Batch Sector 51 + Crucible decor (they have no `_batch`) | med | med | **DONE 2026-08-01** — `scripts/decor_merge.gd`: every obstacle/decor visual baked into ONE ArrayMesh per material (`SurfaceTool.append_from`; MultiMesh can't apply — seeded-random dimensions mean almost nothing shares a mesh). **S51 131 meshes → 9 draws · Crucible 274 → 6.** Collision/footprints untouched. Render A/B (`tests/_shot_night.tscn`, 14 framings): pure-decor shots byte-identical, rest within the known loot-variety noise (mean ≤0.36/255). Probes PASS |
 | 5 | Explicit camera `far` (currently engine default 4000) | low-med | trivial | **DONE 2026-08-01** — `Tuning.camera_far` 1000, set in `chase_camera._ready` |
 | 6 | `visibility_range_end` on abductables, not just decor | med | low | **DECLINED 2026-08-01** — Mike: *"do not make abductible items pop at range, leave as is for now."* The whole cost of this item was the pop, and the pop is refused. Not a deferral: reopen only if a target-hardware measurement makes it necessary, and then it needs a fade, not a cut |
-| 7 | Trim the four biggest additive footprints | med | low-med | **floodlight cones DONE 2026-08-01** (CULL_BACK + alpha ×2 — pixel-equivalent from outside, verified by render A/B: cone-wedge mean delta ≤0.25/255; from INSIDE a cone the glow now vanishes, accepted trade). Plasma puffs / strike layers / well sheet still deferred |
+| 7 | Trim the four biggest additive footprints | med | low-med | **CLOSED 2026-08-10 on measurement** — plasma puffs, strike layers and the well sheet cost **≤0.3 ms each** of a 16.7 ms budget (`tests/_probe_fx_cost.tscn`), and all three are things the player looks at. Trimming them would spend a weapon's appearance for ~1.5% of a frame. Not deferred — closed. · **floodlight cones DONE 2026-08-01** (CULL_BACK + alpha ×2 — pixel-equivalent from outside, verified by render A/B: cone-wedge mean delta ≤0.25/255; from INSIDE a cone the glow now vanishes, accepted trade). Plasma puffs / strike layers / well sheet still deferred |
 | 8 | Fog in the night arenas — **art decision, user's call** | med | med | **DECLINED (for now) 2026-08-01** — Mike: *"leave fog as is for now."* The night arenas keep having no fog; the sky gradient keeps doing the work. The ruling this item was waiting on has been given |
 | 9 | Delete the dead glow path in `kansas_arena.gd:198-208` | none (hygiene) | trivial | **DECLINED 2026-08-01** — that path IS the documented one-dial bloom restore (NUMBERS §Bloom: "any value >0 restores it"). Deleting 10 lines that never run would delete a promised affordance; not hygiene, a small lie to the docs |
 
-4–9 were deferred by the user on 2026-07-31 with "we'll come back to them later"; the trivial ones were taken 2026-08-01, the look-affecting ones (4, 6, 8) still wait.
+4–9 were deferred by the user on 2026-07-31 with "we'll come back to them later"; the trivial ones were taken 2026-08-01, the look-affecting ones ruled on the same day, and item 7 — the last open line — was closed on measurement 2026-08-10. **Nothing on this board is outstanding.**
+
+## ⚑ 2026-08-10 (ROADMAP 7.5) — THE INSTRUMENT WAS CAPPED, AND IT CHANGES HOW EVERY NUMBER ABOVE SHOULD BE READ
+
+**VSYNC WAS ON FOR EVERY MEASUREMENT IN THIS FILE.** With vsync on, any frame
+cheaper than the budget reads as exactly **16.7 ms**, and any frame that misses
+the deadline waits for the next interval — so true costs of 18-21 ms are reported
+as **33.3, 50.0 or 60.0**. Both halves of that matter:
+
+- **It is why item 2 recorded that `render_scale` "measured nothing".** It
+  measured nothing because a capped instrument cannot see a change that is
+  cheaper than the cap, not because the change was free.
+- **It is why "worst frame" spikes looked alarming.** The 50-60 ms windows are
+  vsync amplification of ~19 ms frames, not 60 ms of work.
+
+`tests/stress_test.tscn` now takes **`-- <n> uncapped`** (vsync off — `avg`
+becomes the true cost of a frame) and **`scale=<f>`** (forces a render scale, so
+fill-rate A/Bs are scriptable). Quote uncapped numbers from here on.
+
+### True cost, uncapped (2026-08-10, target machine, 1280x720, 6 saucers + heavy ordnance)
+
+| Arena | avg frame | fps | worst (excl. startup) |
+|---|---|---|---|
+| Kansas | 8.0-8.4 ms | 119-126 | 26.5 ms |
+| Groom Lake | 7.6-8.3 ms | 121-131 | 21.1 ms |
+| Green River | 7.8-8.2 ms | 122-128 | 20.0 ms |
+| Sector 51 | 6.6-7.1 ms | 140-151 | 18.7 ms |
+| Crucible | 7.3-7.9 ms | 127-137 | 27.3 ms |
+
+**~2x headroom against the 16.7 ms / 60 fps budget on the target machine, in the
+worst case the game can produce.** ROADMAP 7.5's goal is met with room, which is
+what "design for well below the threshold" asks for. The ~150 ms first window is
+startup shader compilation and appears in every configuration.
+
+### ⚑ The 2026-08-01 parity numbers do not reproduce
+
+That table records "worst 16.7-24.9 ms on both". Re-running the same bench and
+the same command against the **same commit** (`25d5574`, via a worktree) gives
+worst frames of **55-145 ms** on Kansas. The likely explanation is the vsync
+amplification above plus real window-to-window variance in the bench's unseeded
+ordnance rotation — a vsync-capped WORST frame is simply not a stable statistic.
+**Do not quote that table.** Nothing regressed: HEAD measures *better* than that
+commit on the identical bench.
+
+### Item 2 (`render_scale`), finally answered
+
+Scriptable A/B, uncapped, Kansas: **720p** — 1.0 → 7.7-7.8 ms · 0.6 → 7.9-8.4 ms
+· 0.5 → 8.0-8.4 ms. **1080p** — 1.0 → 8.7-9.7 ms · 0.6 → 8.9-9.5 ms. Lowering the
+render scale is **not faster at either resolution** (differences sit inside the
+noise, and if anything point the wrong way).
+
+**This machine is CPU / draw-submission bound, not fill-rate bound** — which is
+the standing finding to aim future optimisation at: batching and script cost,
+never pixels. `render_scale` 0.60 still SHIPS, because Mike judged it by eye
+("0.60 render is good"), but it should be described as a **look and
+compatibility dial** — insurance for a weaker GPU than this one — and never
+again as a frame-rate win.
+
+### Item 7, closed on measurement
+
+`tests/_probe_fx_cost.tscn` (new) holds each effect continuously, rivals
+disabled, vsync off, and averages 150 frames against an idle baseline of
+**4.79 ms**:
+
+| Effect | avg | delta vs idle |
+|---|---|---|
+| mothership strike | 5.08 ms | **+0.29** |
+| plasma trail (28 additive puffs) | 5.02 ms | **+0.23** |
+| shield bubble | 4.86 ms | +0.07 |
+| gravity well sheet | 4.72 ms | -0.07 (below noise) |
+| radial blast | 4.66 ms | -0.13 (below noise) |
+
+**Every remaining item-7 candidate costs 0.3 ms or less of a 16.7 ms budget.**
+They are also all things the player looks at, so trimming them would spend a
+weapon's appearance for ~1.5% of a frame. **Item 7 is CLOSED — not deferred.**
+Reopen only if a future change makes one of them measurably expensive; the probe
+is kept so that is a re-run, not an argument. (The floodlight-cone half was
+already done and was worth doing: `CULL_DISABLED` on a big additive cone is a
+real 50% cut, and it cost nothing visible.)
+
+---
 
 ### Kansas vs Sector 51 parity (2026-08-01, dev box, windowed, `-- <n>` arg)
 
