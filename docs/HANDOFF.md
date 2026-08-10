@@ -2,6 +2,50 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> # 🛸 2026-08-10 — **THE GAME PIVOTED. READ THIS BEFORE ANYTHING ELSE.**
+>
+> **The deathmatch is over.** After a long design conversation Mike pivoted the
+> game from *timed deathmatch, highest kills wins* to **THE HARVEST** — an
+> objective mode where you abduct specimens, carry them in a hold, and bank them
+> at a roving mothership. Kills stop being the score and become the best *means*.
+>
+> **The two documents that matter, and they are self-contained:**
+>
+> | File | What it is |
+> |---|---|
+> | **`HARVEST_SPEC.md`** (repo root) | the design authority — every ruling, with the reasoning, and every assumption marked |
+> | **`docs/HARVEST_PLAN.md`** | the ordered build: H0 → H9, files touched, acceptance tests, commit + tag per step |
+>
+> **Where the tree is:**
+> ```
+> branch  harvest         ← all new work happens here (pushed to origin)
+> main    25a7f6a         ← untouched: the deathmatch game
+> tag     deathmatch-v1   ← the restore point (pushed)
+> ```
+> **To abandon the whole direction: `git checkout main`.** Do not merge harvest
+> into main until Mike has played it and said so.
+>
+> **NOTHING IS BUILT YET.** The 2026-08-10 session that produced this wrote the
+> specs, tagged the restore point and cut the branch — no gameplay code changed.
+> Start at **H0** in the plan (removing the refill mechanic — tiny, independent,
+> instantly playable), then H1 onward.
+>
+> **⚑ Build order is load-bearing, not a suggestion.** H1–H5 are the loop and
+> there is a **PLAYTEST GATE after H5**. Rival harvest AI (H8) is the largest
+> single cost in the direction and must not be built before the loop has been
+> judged with the dumb deathmatch AI still in place.
+>
+> **⚑ Five open questions are waiting on Mike** (listed at the end of both docs).
+> All have assumptions in place per his instruction — *"anything I didn't answer
+> just make assumptions for now, I'll correct you later if it matters"* — so none
+> of them block. The one worth raising first: **`match_time` is 120s, which was a
+> deliberate call, and it does not fit a loop that needs ~3.5 bank runs.** The
+> plan assumes 180s.
+>
+> **Everything below this banner describes the deathmatch game** and is history
+> where it conflicts. It is still accurate about systems the pivot does not touch
+> — controls, aim assist, the swipe, the art pipeline, audio, the shell.
+
 > # 📒 SESSION INDEX — 2026-08-10 (one sitting, six commits)
 >
 > Everything below in one list, newest last. Each item has its own banner further down and its own DECISIONS entry.
