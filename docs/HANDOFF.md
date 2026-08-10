@@ -2,7 +2,19 @@
 
 > Read me first each session. Update at the end of every change set.
 
-> **⏳ UNPLAYED — THE FOUR DAMAGE STATES (2026-08-01, `saucer_damage.gd` + the `_shot_damage` / `_probe_damage` pair).** Lifted from the parked `ship-as-hud` branch **minus its hardpoint half** on Mike's call ("i didnt want those but i want the four health based looks"), so the branch's greeble cull did NOT come with it — the mast and dish stay and now carry the silhouette change themselves, per the same message's "add anything to the antannane and dish in terms of damage graphics". Ladder at 0.75 / 0.50 / 0.25 of health: **LIGHT** = two landing lights dead + first scorch · **HEAVY** = half the belt dead and blipping, beacon dead, **antenna bent 38°**, **dish seized mid-sweep and knocked askew**, dome cracks, thin wisp · **CRITICAL** = all landing lights dead, belt strobing, dome AND dish dead-grey, **antenna snapped to a 42% stub** (the beacon ball goes with it), heavy smoke, listing flight. Player and rivals both.
+> # ✅ 2026-08-10 — **THE PLAYTEST QUEUE IS EMPTY. "played. all approved."**
+>
+> Mike flew the `3da0f02` bundle and everything behind it. **Approved: the four damage states · the eight-note batch (sniper interrupt, final-10s countdown, results polish, centred start card, swipe-proof star mode, ram damage + FX, the antenna ball, UFOs-only targeting) · HUD round 3 · the SFX punch-up bank · the RANDOM YIELD + REFILL economy.** Asked specifically about sound, he closed that fork too (below). **Nothing is pending a verdict. There is no unplayed work in this tree.**
+>
+> **⚑ Read this the way the 2026-08-01 banner asks to be read: it is BLANKET, not item-by-item.** Nothing was singled out for praise. A later note contradicting any one of these is a normal retune, not the reversal of a considered verdict — do **not** cite this as "Mike specifically approved X".
+>
+> **⚑ Two things this does NOT settle:**
+> - **The economy is still Mike's own "temporary".** He approved it *in play*, but his ruling shipped with *"mark this as a temporary test, we may change the ammo system yet again"* — a passing trial, not a permanent design. Keep the ⚠ ON TRIAL flags in ECONOMY §7 / NUMBERS / CLAUDE.md standing; don't defend it as settled.
+> - **`render_scale` 0.60 is still unmeasured on the target laptop.** Approval came on the dev box, which is not the potato this game is designed for.
+>
+> Also closed this session: **the repo now has a private remote** (banner below).
+
+> **✅ PLAYED & APPROVED 2026-08-10 (see the top banner) — THE FOUR DAMAGE STATES (2026-08-01, `saucer_damage.gd` + the `_shot_damage` / `_probe_damage` pair).** Lifted from the parked `ship-as-hud` branch **minus its hardpoint half** on Mike's call ("i didnt want those but i want the four health based looks"), so the branch's greeble cull did NOT come with it — the mast and dish stay and now carry the silhouette change themselves, per the same message's "add anything to the antannane and dish in terms of damage graphics". Ladder at 0.75 / 0.50 / 0.25 of health: **LIGHT** = two landing lights dead + first scorch · **HEAVY** = half the belt dead and blipping, beacon dead, **antenna bent 38°**, **dish seized mid-sweep and knocked askew**, dome cracks, thin wisp · **CRITICAL** = all landing lights dead, belt strobing, dome AND dish dead-grey, **antenna snapped to a 42% stub** (the beacon ball goes with it), heavy smoke, listing flight. Player and rivals both.
 >
 > **How to look at it:** `Godot_console --path . tests/_shot_damage.tscn -- <outdir> [res://tests/kansas_test.tscn]` renders all four states near + far in whichever arena you pass (defaults to Sector 51 / night). Logic side: `--headless --path . tests/_probe_damage.tscn` → 47/47, covering the heal, hull-rebuild and respawn restores. In game, just take damage — the states are on the same `health_changed` signal as everything else.
 >
@@ -57,7 +69,7 @@
 
 ---
 
-## ⚑ CURRENT (2026-08-01, sound-consultant sitting) — **THE SFX PUNCH-UP + ENGINE BED/WARBLE TRIAL — ⏳ ALL VERDICTS PENDING, WAVs IN `Desktop\ufo_sfx_round5\`**
+## ⚑ PREVIOUS (2026-08-01, sound-consultant sitting) — **THE SFX PUNCH-UP + ENGINE BED/WARBLE TRIAL — ✅ APPROVED 2026-08-10, FORK CLOSED (WAVs were in `Desktop\ufo_sfx_round5\`)**
 
 **Mike's brief, verbatim intent:** *"punch up the sounds. add depth. multiple sounds per effect. beginnings, ends, variations. make it all sound cohesive, like it all comes from the same world… less MIDI 1980 beep boop, and more deep, real sounding."* Mid-sitting he added the engine: *"de emphasis the low end and emphasize the medium wobble. as a test/iteration."*
 
@@ -77,11 +89,12 @@
 ### Verified
 - `_render_sfx` + `_render_engine_ab` headless exit 0, zero ERROR lines; `arena_test`, `shell_probe` (14/14), `wreck_test`, `weapons_test` all exit 0.
 
-### ⚑ PARKED HERE (Mike: "ok doc this. i'll come back to sound later")
-After flying the punch-up Mike's verdict was **"it all still sounds very computer gamey"** and he asked how movies get their effects. Answer given (Star Wars = RECORDINGS of real objects — blaster is a hammered guy-wire, TIE is elephant+car — mangled but keeping the recording's physical chaos, which pure oscillators cannot have). **The fork he'll decide when he returns:**
-1. **Struck-wire synthesis demos are rendered and unheard**: `organic_blaster` / `organic_ricochet` / `organic_sniper` / `organic_debris_boom` in `Desktop\ufo_sfx_round5\` (`tests/_render_organic_demo.tscn`, standalone — NOT wired into the game). If he likes the language, rebuild the weapon family in it.
-2. **The Ben Burtt path**: he records foley (shopping list given: struck fence wire/long spring, dryer-door slam, shaken toolbox, vacuum spin-down, wine-glass rim, chip bag slowed) or pulls CC0 (freesound CC0 / Sonniss GDC — both ship commercially), drops files in `pasted_files/`, and the bank is rebuilt around real excitation. This would deliberately break sfx.gd's "no audio files" choice — that was licence hygiene, not a spec rule.
-The engine 70/30 verdict stands regardless. The punch-up bank below is LIVE in the tree either way and still awaits its own slot-by-number verdicts — "computer gamey" was a direction note, not a revert order.
+### ✅ UNPARKED AND CLOSED (2026-08-10, Mike's playtest: "played. all approved", confirmed to include the sound bank — *"sound approved too — fork closed"*)
+**SUPERSEDES the "computer gamey" direction note.** After flying the punch-up on 2026-08-01 Mike's verdict was *"it all still sounds very computer gamey"* and he parked sound with a two-way fork open. On 2026-08-10 he flew it again and approved the bank as it stands. **The fork is closed — do not reopen either path without a fresh ask:**
+1. ~~Struck-wire synthesis demos~~ **RETIRED.** `organic_blaster` / `organic_ricochet` / `organic_sniper` / `organic_debris_boom` (`tests/_render_organic_demo.tscn`, standalone, never wired in) were rendered and never needed. The harness can stay on disk; nothing reads it.
+2. ~~The Ben Burtt / real-foley path~~ **RETIRED.** No foley recording, no CC0 file drop. **`sfx.gd`'s "no audio files, synthesise everything" choice therefore STANDS** — it was licence hygiene and it is now also the shipping architecture. Reintroducing sample files would be a new decision, not a resumption of this one.
+
+**This closes ROADMAP 6.4 (audio).** The engine 70/30 verdict stands as it always did. Slot-by-number verdicts on the bank are no longer owed — the blanket approval covers them, with the usual caveat: it is blanket, so a later "that one sound is wrong" is a normal retune, not a reversal.
 
 ### How to judge (the by-ear workflow, verdicts by number)
 `Desktop\ufo_sfx_round5\`: **engine_current_90_10 / A_70_30 / B_50_50 / C_30_70** (30 s each, level-matched — pick the wobble balance; B is live in-game) · **sfx_sampler** (slots 1-20 unchanged numbering, 21 gun_start · 22 gun_tail · 23 wreck_fall · 24 boom_far · 25 blast_far) · **sfx_variants** (each multi-take sound's takes back to back — same weapon, different shot?) · **combat_demo** (the ONE-WORLD listen: a scripted skirmish at in-game balance) · sfx_mix_balance · voomp_run_demo. In game: hold RB and release (spin-up/wind-down), kill a saucer (sputter → bang), watch a far fight (rumble).

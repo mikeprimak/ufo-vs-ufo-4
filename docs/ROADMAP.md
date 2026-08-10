@@ -78,6 +78,8 @@
 ## PHASE 6 — Presentation (ART_DIRECTION_SPEC)
 - **6.1 Toon pipeline:** banded (2–3 step) shader on everything, inverted-hull outlines on saucers + abductables ONLY, night palette + sky + oversized moon. **6.2 Synty POLYGON import** (Military/Western; silhouettes only, materials rebuilt) — **executed 2026-07-31 with user-supplied Quaternius CC0 packs instead** (farm/buildings/tanks/cars/people/animals; `assets/models/`, `scripts/model_lib.gd`). **6.3 VFX:** reserved combat colors (beam `#4DFFC3`, fire `#FF4DD8`), emissive+bloom (tight radius), GPU particles, ribbon trails. **6.4 Audio** (invest here — free on a potato): the *voomp*, per-capture pitch runs, Doppler, ambience, music. Tag `step-6-presentation`.
 
+> ✅ **PHASE 6 COMPLETE (2026-08-10, "played. all approved.")** — 6.1 toon pipeline · 6.2 models (Quaternius CC0, not Synty) · 6.3 VFX · **6.4 audio CLOSED**: the synthesised bank is approved as it stands, and both alternatives (struck-wire demos, real-foley/CC0 samples) are RETIRED, so `sfx.gd`'s no-audio-files design is the shipping architecture. **Current position: PHASE 7** — 7.1 and 7.2 are built and approved; 7.3 onward is the live work.
+
 ## PHASE 7 — Shell & ship
 - **7.1 Menus/flow. 7.2 HUD** (glanceable). **7.3 Settings. 7.4 Save. 7.5 Performance pass** (60fps integrated GPU). **7.6 Onboarding** (teach-by-design, no tutorial). **7.7 Ship** (native + HTML5 demo, low-spec test). Tag `v1.0`.
 
