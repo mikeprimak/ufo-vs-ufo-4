@@ -2,6 +2,25 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> # 📒 SESSION INDEX — 2026-08-10 (one sitting, six commits)
+>
+> Everything below in one list, newest last. Each item has its own banner further down and its own DECISIONS entry.
+>
+> | # | Commit | What | State |
+> |---|---|---|---|
+> | 1 | `1e7d6df` | **The repo got a remote** — private `github.com/mikeprimak/ufo-vs-ufo-4`. main + all 39 tags + the parked `ship-as-hud` branch pushed. Closes a deferral open since 2026-07-31 | done |
+> | 2 | `f89f29d` | **"played. all approved"** — the playtest queue emptied; asked directly, Mike also closed the SOUND fork, which finishes ROADMAP 6.4 and retires both alternatives (organic demos, real foley) | done |
+> | 3 | `f89f29d` | **A false caveat struck** — "the dev box is not the target laptop" was never true. One machine, and it IS the potato. Every audit number was always on-target | correction |
+> | 4 | `4fa6f77` | **7.3 SETTINGS** — volume · aim sensitivity · screen shake · render scale · fullscreen. `SaveData` became real (ConfigFile; Tuning owns defaults, file holds overrides) | ⏳ unplayed |
+> | 5 | `1e96259` | **7.4 SAVE** — best kills per arena, written at match end, shown as a results badge and on arena select | ⏳ unplayed |
+> | 6 | `50c16b1` | **7.5 PERFORMANCE** — measured, changed nothing. Found every past number was vsync-capped; game runs at 6.6-8.4 ms/frame (~2x headroom); audit tracker fully closed | done |
+>
+> **Two things I got wrong mid-session and corrected in place, both worth knowing about:** I reported a performance REGRESSION that did not exist (the old baseline number doesn't reproduce — see the 7.5 banner), and I built a first-use stall probe that was measuring machine noise and deleted it rather than keep a tool that lies.
+>
+> **Where the project stands: Phases 0-6 complete, Phase 7 has ONE step left (7.6 onboarding), then 7.7 ship.** Unplayed: 7.3 and 7.4.
+
+---
+
 > # ✅ 2026-08-10 — **THE PLAYTEST QUEUE IS EMPTY. "played. all approved."**
 >
 > Mike flew the `3da0f02` bundle and everything behind it. **Approved: the four damage states · the eight-note batch (sniper interrupt, final-10s countdown, results polish, centred start card, swipe-proof star mode, ram damage + FX, the antenna ball, UFOs-only targeting) · HUD round 3 · the SFX punch-up bank · the RANDOM YIELD + REFILL economy.** Asked specifically about sound, he closed that fork too (below). **Nothing is pending a verdict. There is no unplayed work in this tree.**
