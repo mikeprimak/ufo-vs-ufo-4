@@ -83,6 +83,13 @@ var engine_bob_loud := 0.40              # level at the BOTTOM of the bob (the k
 # ---- 6.4 EVENT SFX (scripts/sfx.gd — synthesised at boot, no audio files).
 # ---- Per-sound balance lives in sfx.gd LEVELS; these are the by-ear dials:
 # ---- one master and one gain per family, so "weapons too loud" is one number.
+# ⚑ THE PLAYER'S VOLUME KNOB IS SEPARATE FROM THE MIX (7.3 settings, 2026-08-10).
+# It is applied to the AudioServer MASTER BUS, not multiplied into the dials
+# below, precisely so a player turning the game down can never disturb a
+# converged-by-ear recipe: `sfx_master` and `engine_master` are MIX values that
+# were settled by listening (the engine's 70/30 especially), and the settings
+# screen must not be able to reach them.
+var master_volume := 1.0                 # 0-1, player-facing; master bus gain (0 = mute)
 var sfx_master := 0.7                    # everything; 0 = silence all event SFX
 var sfx_beam_gain := 1.0                 # voomp / gulp / swipe
 var sfx_weapon_gain := 1.0               # gun / sniper / torpedo / mine drop / deflect / whoosh

@@ -8,11 +8,38 @@
 >
 > **⚑ Read this the way the 2026-08-01 banner asks to be read: it is BLANKET, not item-by-item.** Nothing was singled out for praise. A later note contradicting any one of these is a normal retune, not the reversal of a considered verdict — do **not** cite this as "Mike specifically approved X".
 >
-> **⚑ Two things this does NOT settle:**
-> - **The economy is still Mike's own "temporary".** He approved it *in play*, but his ruling shipped with *"mark this as a temporary test, we may change the ammo system yet again"* — a passing trial, not a permanent design. Keep the ⚠ ON TRIAL flags in ECONOMY §7 / NUMBERS / CLAUDE.md standing; don't defend it as settled.
-> - **`render_scale` 0.60 is still unmeasured on the target laptop.** Approval came on the dev box, which is not the potato this game is designed for.
+> **⚑ The ONE thing this does NOT settle: the economy is still Mike's own "temporary".** He approved it *in play*, but his ruling shipped with *"mark this as a temporary test, we may change the ammo system yet again"* — a passing trial, not a permanent design. Keep the ⚠ ON TRIAL flags in ECONOMY §7 / NUMBERS / CLAUDE.md standing; don't defend it as settled.
 >
-> Also closed this session: **the repo now has a private remote** (banner below).
+> **🔧 A STANDING CAVEAT WAS FALSE ALL ALONG — CORRECTED 2026-08-10 (Mike: "the dev machine is the shitty laptop. same box").** Months of notes hedged that "the dev box is not the target laptop". **It is.** There is one machine, and it is the potato. Therefore **every measurement in `PERFORMANCE_AUDIT.md` is already an on-target measurement**, and `render_scale` **0.60 is measured, approved and shipping** — audit item 2 needs nothing further. Historical banners further down this file still contain the old hedge; they are the record of what was believed at the time, not a live caveat. **Do not re-raise "needs an A/B on the real laptop" for anything already benched.**
+>
+> Also closed this session: **the repo now has a private remote** (banner below), and **7.3 SETTINGS is built** (banner immediately below).
+
+---
+
+## ⚑ CURRENT (2026-08-10) — **ROADMAP 7.3: THE SETTINGS SCREEN** ⏳ UNPLAYED
+
+Built on "ok keep going" after the approval. `scenes/ui/settings.tscn` + `scripts/settings_menu.gd`, reached from the main menu's new middle button, ESC/B back.
+
+### What changed
+- **`SaveData.gd` is real** (it was a two-`pass` stub). ConfigFile at `user://save.cfg`. **Tuning owns the defaults, the file owns only the overrides** — captured at `_ready` BEFORE anything is applied, so NUMBERS.md stays the source of shipping values and a player who never opens the screen still tracks them. Every key is re-validated and clamped on read (a save file is a text file the player can edit). `best_results` round-trips already so 7.4 is a caller, not a format change.
+- **Five rows, five EXISTING dials, none invented**: VOLUME (`master_volume`, new — on the **master bus**, deliberately out of reach of the by-ear mix values) · AIM SENSITIVITY (`aim_sensitivity`, whose comment has said "player-facing multiplier (settings)" since Phase 1) · SCREEN SHAKE (`shake_enabled`, JUICE §7.5's queasy switch) · RENDER SCALE (`render_scale`, **the same five stops F5 cycles**) · FULLSCREEN. Plus RESET TO DEFAULTS and BACK.
+- **Every option is a LIST, not a slider** — one model for a volume, a multiplier, a ladder and a toggle; nothing can land on a value that isn't offered, and it works identically on a pad. **Direction keys CLAMP, pressing CYCLES** (see below). Applied live and saved on every change: no APPLY button to forget.
+- `GameState.go_to_settings()`; main menu gained a third button (its one-departure guard covers it).
+
+### Two bugs the harness caught before a human could
+- **LEFT at zero volume wrapped to 100%** — a faceful of noise for a keypress meaning "quieter". Direction keys now clamp; only a press cycles.
+- **Boolean rows disagreed about direction** — SCREEN SHAKE was ON-first while FULLSCREEN was OFF-first, so LEFT was a dead key on one of them. **All boolean rows are OFF then ON**, so LEFT always means less.
+
+### Verified
+- `shell_probe` **24/24** (was 14/14): the menu→settings→back path, a change reaching Tuning AND surviving a reload from disk, a clamped out-of-range value, and **every Tuning default is an offered value** — asserted per row, because the screen snaps an unknown value to the nearest option, which is right for a hand-edited save and a silent disaster for a default that isn't in its own ladder.
+- `arena_test` headless 400 frames clean. Pixels: `tests/_shot_settings.tscn` (new, kept) renders rest / shake-off / muted / render-scale states.
+- The probe and the shot harness both **capture and restore the dev's real `save.cfg`** — they mutate the actual file.
+
+### How to playtest
+Menu → SETTINGS. Arrow/stick LEFT-RIGHT on each row, and press a row to cycle it. Turn the volume down and listen to the cursor tick change as you move. Set render scale to 100%, back out, start a match, and see whether the potato notices. Sensitivity and shake want a match to judge. Quit the game entirely and reopen it — your choices should still be there.
+
+### Suggested commit message
+`7.3 Settings: volume, aim sensitivity, screen shake, render scale, fullscreen; SaveData ConfigFile with Tuning-owned defaults; shell_probe 24/24`
 
 > **✅ PLAYED & APPROVED 2026-08-10 (see the top banner) — THE FOUR DAMAGE STATES (2026-08-01, `saucer_damage.gd` + the `_shot_damage` / `_probe_damage` pair).** Lifted from the parked `ship-as-hud` branch **minus its hardpoint half** on Mike's call ("i didnt want those but i want the four health based looks"), so the branch's greeble cull did NOT come with it — the mast and dish stay and now carry the silhouette change themselves, per the same message's "add anything to the antannane and dish in terms of damage graphics". Ladder at 0.75 / 0.50 / 0.25 of health: **LIGHT** = two landing lights dead + first scorch · **HEAVY** = half the belt dead and blipping, beacon dead, **antenna bent 38°**, **dish seized mid-sweep and knocked askew**, dome cracks, thin wisp · **CRITICAL** = all landing lights dead, belt strobing, dome AND dish dead-grey, **antenna snapped to a 42% stub** (the beacon ball goes with it), heavy smoke, listing flight. Player and rivals both.
 >

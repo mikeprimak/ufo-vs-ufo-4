@@ -1,16 +1,141 @@
 extends Node
-## Tiny local save (GAME_SPEC §17): best results per arena + settings.
-## No progression, no economy. Stub — wired up in Phase 5 (5.4).
+## THE LOCAL SAVE (GAME_SPEC §17) — settings today, best results when 7.4 lands.
+## No progression, no economy, no cloud: one small ConfigFile in user://.
+##
+## ⚑ TUNING OWNS THE DEFAULTS, THIS FILE OWNS THE OVERRIDES (7.3, 2026-08-10).
+## Every setting's default is read out of `Tuning` at boot, BEFORE anything is
+## applied, and the save file only ever holds what the player changed. That
+## ordering is the whole design:
+##   · NUMBERS.md stays the single source of truth for shipping values — change a
+##     default there and every player who never opened the settings screen gets it;
+##   · a corrupt, truncated or hand-edited save can't brick the game, because each
+##     key falls back to its default independently and is re-validated on read;
+##   · and it keeps the project's "never hard-code a number outside Tuning" rule
+##     intact for a screen whose entire job is writing numbers.
+##
+## Settings are applied to three different places and it is worth knowing which:
+##   · `Tuning` for the gameplay dials that already existed (aim sensitivity,
+##     screen shake, render scale) — they are read live every frame by their
+##     owners, so writing them IS applying them;
+##   · the AudioServer MASTER BUS for volume — never the mix dials, see Tuning;
+##   · the DisplayServer for the window mode.
+##
+## ⚑ AUTOLOAD ORDER IS LOAD-BEARING: this runs before DebugOverlay, which reads
+## `Tuning.render_scale` in its own _ready to size the 3D buffer. Restoring the
+## saved scale here means the boot frame is already at the player's setting; if
+## this ever moves after DebugOverlay in project.godot, the first arena of a
+## session would render at the default instead.
 
 const SAVE_PATH := "user://save.cfg"
 
-var best_results := {}                   # arena_id -> {"humans": int, "date": String}
-var settings := {}                       # audio volumes, aim_sensitivity, quality, ...
+## arena_id -> {"kills": int, "date": String}. Nothing writes this yet — best
+## results are ROADMAP 7.4. It round-trips through the file already so that when
+## 7.4 arrives it is a caller, not a format change.
+var best_results := {}
+var settings := {}
+
+var _defaults := {}
+var _loaded := false
+
+
+func _ready() -> void:
+	# captured BEFORE load_data can overwrite the same Tuning fields — after
+	# apply() runs, Tuning no longer holds the shipping defaults
+	_defaults = {
+		"master_volume": Tuning.master_volume,
+		"aim_sensitivity": Tuning.aim_sensitivity,
+		"render_scale": Tuning.render_scale,
+		"screen_shake": Tuning.shake_enabled,
+		"fullscreen": false,
+	}
+	load_data()
+	apply()
+
+
+func default_of(key: String) -> Variant:
+	return _defaults.get(key)
+
+
+func get_setting(key: String) -> Variant:
+	return settings.get(key, _defaults.get(key))
+
+
+## Set, apply and persist in one call — the settings screen's only write path.
+## Saving on every change rather than on the way out is deliberate: the file is
+## well under a kilobyte, a menu keypress is nowhere near a hot path, and the
+## alternative loses the player's choices to any exit that isn't the BACK button.
+func set_setting(key: String, value: Variant) -> void:
+	settings[key] = value
+	apply()
+	save_data()
 
 
 func load_data() -> void:
-	pass # Phase 5: read SAVE_PATH via ConfigFile
+	_loaded = true
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		settings = {}            # no save yet (or unreadable) — defaults stand
+		return
+	for key in _defaults:
+		if cfg.has_section_key("settings", key):
+			settings[key] = _validate(key, cfg.get_value("settings", key))
+	var best = cfg.get_value("results", "best", {})
+	if best is Dictionary:
+		best_results = best
 
 
 func save_data() -> void:
-	pass # Phase 5: write SAVE_PATH via ConfigFile
+	var cfg := ConfigFile.new()
+	for key in settings:
+		cfg.set_value("settings", key, settings[key])
+	cfg.set_value("results", "best", best_results)
+	cfg.save(SAVE_PATH)
+
+
+## Push the current values at the engine. Safe to call any time; the settings
+## screen calls it on every change so the player hears/feels it immediately.
+func apply() -> void:
+	Tuning.master_volume = get_setting("master_volume")
+	Tuning.aim_sensitivity = get_setting("aim_sensitivity")
+	Tuning.render_scale = get_setting("render_scale")
+	Tuning.shake_enabled = get_setting("screen_shake")
+
+	AudioServer.set_bus_mute(0, Tuning.master_volume <= 0.0)
+	if Tuning.master_volume > 0.0:
+		AudioServer.set_bus_volume_db(0, linear_to_db(Tuning.master_volume))
+
+	var vp := get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = Tuning.render_scale
+
+	# Headless has no window to resize, and asking for one logs errors.
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if get_setting("fullscreen") \
+				else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want:
+			DisplayServer.window_set_mode(want)
+
+
+## Back to shipping values, forgetting the save file's settings section.
+func reset_settings() -> void:
+	settings.clear()
+	apply()
+	save_data()
+
+
+## A save file is untrusted input: it is a plain text file in a folder the player
+## can open. Every value is clamped to the range its own screen offers, so an
+## edited file can only ever pick a legal option — never a 40x sensitivity or a
+## render scale of zero.
+func _validate(key: String, value: Variant) -> Variant:
+	match key:
+		"master_volume":
+			return clampf(float(value), 0.0, 1.0)
+		"aim_sensitivity":
+			return clampf(float(value), Tuning.aim_sensitivity_min,
+					Tuning.aim_sensitivity_max)
+		"render_scale":
+			return clampf(float(value), 0.5, 1.0)
+		"screen_shake", "fullscreen":
+			return bool(value)
+	return value

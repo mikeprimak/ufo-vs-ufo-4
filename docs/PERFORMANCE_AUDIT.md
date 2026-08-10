@@ -48,8 +48,10 @@ Steady-state after the ~145 ms first-frame shader-compile spike:
 
 **Parity. On this box the "unpleasant" is not smoothness** — remaining hypotheses are
 the look (Mike: F5 to 100% + F4 glow for ten seconds) and the arena design itself
-(open middle, long sightlines vs S51's mesa maze). Caveat: the dev box is not the
-target laptop; the fill-rate story could still differ there.
+(open middle, long sightlines vs S51's mesa maze). ~~Caveat: the dev box is not the
+target laptop; the fill-rate story could still differ there.~~ **STRUCK 2026-08-10 —
+the dev box IS the target laptop (Mike: "the dev machine is the shitty laptop. same
+box"). There is one machine. Every number in this file is an on-target number.**
 
 ### Measured result of items 1+2 (dev machine, windowed, `tests/stress_test.tscn`, Kansas)
 
@@ -71,8 +73,13 @@ that column isolates the merge cleanly.
 rather than disappointing** — this box is not fill-rate bound, it is bound on
 draw-call submission, which is exactly what the merge fixed. Item 2 is the change
 aimed squarely at the potato's weakness (fill rate + shared memory bandwidth), so
-**it needs an on-target A/B before anyone claims a number for it.** F5 cycles
-1.0 / 0.85 / 0.7 / 0.6 / 0.5 live for precisely that.
+~~it needs an on-target A/B before anyone claims a number for it.~~ **CORRECTED
+2026-08-10: this machine IS the potato, so the bench above already was the on-target
+A/B — it measured nothing because the box is draw-call bound, not fill-rate bound,
+full stop. Mike then judged 0.60 by eye ("0.60 render is good") and it ships. Item 2
+is closed on measurement AND on look; stop asking for another A/B.** F5 still cycles
+1.0 / 0.85 / 0.7 / 0.6 / 0.5 live, now as a player-facing-quality tool rather than an
+outstanding question.
 
 The ~150 ms first-window spike is startup shader compilation and appears
 identically in every configuration. Ignore it; read the second and third windows.

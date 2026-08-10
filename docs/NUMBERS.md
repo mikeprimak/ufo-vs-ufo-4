@@ -181,6 +181,7 @@
 
 | Value | Start | Notes |
 |---|---|---|
+| **`master_volume`** (7.3 settings, 2026-08-10) | **1.0** | ⚑ **THE PLAYER'S KNOB, AND IT IS NOT PART OF THE MIX.** Applied to the AudioServer **master bus** (0 = muted), never multiplied into the dials below. The separation is deliberate: `sfx_master` and `engine_master` are *converged-by-ear* values — the engine's 70/30 took a level-matched A/B to settle — and a settings screen that could reach them would let a player silently undo a mix decision. Offered as 0–100% in 10s |
 | `sfx_master` | **0.7** | everything; 0 = kill switch for all event SFX |
 | `sfx_beam_gain` | 1.0 | the sustained beam-loop hum (runs while abducting — 2026-07-31 ruling) / completion voomp / swipe |
 | `sfx_weapon_gain` | 1.0 | gun zap / sniper / torpedo / mine drop / deflect / missile whoosh / **scatter rip** |
@@ -324,7 +325,28 @@ A drop-in third arena on the same contract as Sector 51 and the Crucible (`groun
 | **Pitch and yaw only — never roll** | applied last in `chase_camera._physics_process`, pitch about the camera's own X, yaw about world UP | the camera's standing contract is "no roll, ever: the horizon stays flat", and JUICE §2's clarity governor agrees with it. Two axes read as an impact; the third only reads as nausea. Rotation only, never position — the position is already clipped against geometry by that point, and nudging it after is how a shake puts the camera through a mesa |
 | Hit-stop | `hit_stop_s` **0.09s REAL** at `hit_stop_scale` **0.05** | fires on exactly **two** events in the whole game: a kill **you finished** and **your own death**. Contribution kills are excluded on purpose — freezing for a wreck you weren't watching reads as a hitch, not a punch (§4.3: "reserve for big moments so it stays special"). Counted in `Time.get_ticks_msec`, because a freeze counted in `delta` would count its own slowdown. Audio is never time-scaled in Godot, so the bang plays at full speed across the frozen frame — that IS the effect |
 | The transition trap | `GameState._leave_match` calls `Juice.reset()`; `shell_probe` asserts it | `Engine.time_scale` is GLOBAL and survives a scene change, and kills land in the last second of a match. Without the wipe, a hit-stop straddling TIME UP hands the results screen a world running at 5% |
-| Off switches | `shake_enabled` / `hit_stop_enabled` | JUICE §7.5's low-spec/accessibility scaling, and the answer to "this makes me queasy". Both cost one float compare per frame when off |
+| Off switches | `shake_enabled` / `hit_stop_enabled` | JUICE §7.5's low-spec/accessibility scaling, and the answer to "this makes me queasy". Both cost one float compare per frame when off. **`shake_enabled` is player-facing since 7.3** — it is the SCREEN SHAKE row on the settings screen |
+
+## Settings (ROADMAP 7.3, 2026-08-10)
+
+`scenes/ui/settings.tscn` exposes FIVE existing dials and invents none. **Tuning keeps
+the defaults; `user://save.cfg` only stores what the player changed** — so changing a
+shipping value here still reaches everyone who never opened the screen.
+
+| Row | Dial | Offered |
+|---|---|---|
+| VOLUME | `master_volume` | 0–100% in 10s (0 = MUTED). Master bus, not the mix — see the audio table |
+| AIM SENSITIVITY | `aim_sensitivity` | 0.4×–2.0× in 0.2 steps, the range `aim_sensitivity_min/max` already declared |
+| SCREEN SHAKE | `shake_enabled` | OFF / ON — JUICE §7.5's accessibility switch |
+| RENDER SCALE | `render_scale` | 100 / 85 / 70 / **60 (default)** / 50 % — **the same ladder F5 cycles**, so a settings choice and a debug A/B mean the same five stops |
+| FULLSCREEN | window mode | OFF / ON |
+
+**Two rules a future row must follow.** ⚑ *Every default must be an offered value* — the
+screen resolves an unknown current value to the NEAREST option (right for a hand-edited
+save), which would silently move every player off a shipping default that isn't in its own
+ladder. `shell_probe` asserts this per row. ⚑ *Direction keys CLAMP, pressing CYCLES* — LEFT
+at zero volume must not wrap to 100%, so boolean rows are ordered **OFF then ON** without
+exception and LEFT always means "less".
 
 ## Crash + wipeout (2026-07-27 user call — the Twisted Metal beat)
 | Value | Start | Notes |
@@ -363,7 +385,7 @@ A drop-in third arena on the same contract as Sector 51 and the Crucible (`groun
 
 | Value | Start | Notes |
 |---|---|---|
-| `render_scale` | **0.60** | 3D buffer scale, bilinear upscale — 2D/HUD stays native-crisp. F5 cycles 1.0/0.85/0.7/0.6/0.5 live for A/B. 36% of native pixel work at 1080p (1152×648) vs 49% at 0.70. Dropped from 0.70 on 2026-07-31, PERFORMANCE_AUDIT item 2 — **measured nothing on the dev box (not fill-rate bound there); needs an A/B on the target laptop** |
+| `render_scale` | **0.60** | 3D buffer scale, bilinear upscale — 2D/HUD stays native-crisp. F5 cycles 1.0/0.85/0.7/0.6/0.5 live for A/B. 36% of native pixel work at 1080p (1152×648) vs 49% at 0.70. Dropped from 0.70 on 2026-07-31, PERFORMANCE_AUDIT item 2. **SETTLED: 0.60 is measured and approved ON TARGET — the dev box IS the potato (one machine, corrected 2026-08-10), so no further A/B is owed.** It measured no frame-time win because this box is draw-call bound, not fill-rate bound; it ships on Mike's look verdict ("0.60 render is good") |
 | `blue_pickup_outline` | **false** | the inverted-hull next_pass drew every abductable mesh TWICE; warm-white emissive on a dark blue world reads without it. Saucers keep outlines (six heroes, not ninety props). Night palette untouched |
 | `decor_cull_distance` | 240 | small yard charm (wells, coops) stops rendering past this — sub-pixel at that range, the cull is unseeable. Landmarks/cover never use it |
 | Kansas decor batching | 316 instances → **5 draws** | fences + hay bales + the outskirts horizon were ~316 nodes = ~316 draw calls; now one MultiMesh per (mesh, material) group. Identical pixels (`_batch`/`_flush_batches` in kansas_arena.gd) |

@@ -79,6 +79,9 @@ func _build() -> void:
 	var start := _button("START GAME")
 	start.pressed.connect(_start_game)
 	_box.add_child(start)
+	var settings := _button("SETTINGS")
+	settings.pressed.connect(_settings)
+	_box.add_child(settings)
 	var quit := _button("QUIT")
 	quit.pressed.connect(_quit)
 	_box.add_child(quit)
@@ -87,7 +90,7 @@ func _build() -> void:
 	var nav := MenuNav.new()
 	nav.name = "MenuNav"
 	add_child(nav)
-	nav.setup([start, quit])
+	nav.setup([start, settings, quit])
 
 	var hint := Label.new()
 	hint.text = "WASD / STICK move  ·  MOUSE / STICK aim  ·  LMB / RB offensive  ·  E / LB defensive"
@@ -143,6 +146,15 @@ func _start_game() -> void:
 		return
 	_starting = true
 	GameState.go_to_arena_select.call_deferred()
+
+
+## Same one-departure-per-menu guard as START: `_starting` is about the menu
+## having made its single choice, not about which choice it was.
+func _settings() -> void:
+	if _starting:
+		return
+	_starting = true
+	GameState.go_to_settings.call_deferred()
 
 
 func _quit() -> void:

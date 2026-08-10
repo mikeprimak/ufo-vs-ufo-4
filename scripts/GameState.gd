@@ -49,6 +49,7 @@ signal match_started
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const GAME_SCENE := "res://tests/arena_test.tscn"
 const ARENA_SELECT_SCENE := "res://scenes/ui/arena_select.tscn"
+const SETTINGS_SCENE := "res://scenes/ui/settings.tscn"
 
 ## Which arena the next start loads (2026-07-31: "once I tap start game, a
 ## select arena screen comes up"). Set by the arena select screen; lives here
@@ -108,6 +109,15 @@ func start_game() -> void:
 func go_to_arena_select() -> void:
 	_leave_match()
 	get_tree().change_scene_to_file(ARENA_SELECT_SCENE)
+
+
+## Settings (7.3). Goes through _leave_match like every other transition even
+## though you can only reach it from the menu: the day it becomes reachable from
+## a pause screen, the one thing that must not happen is a settings trip leaving
+## a half-torn match behind.
+func go_to_settings() -> void:
+	_leave_match()
+	get_tree().change_scene_to_file(SETTINGS_SCENE)
 
 
 func play_again() -> void:

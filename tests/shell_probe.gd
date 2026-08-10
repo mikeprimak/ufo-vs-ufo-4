@@ -21,6 +21,8 @@ extends Node
 ## Headless-safe: the luminance check and the PNGs only run with a real display.
 ## `Godot --headless --path . tests/shell_probe.tscn` → exit 0 on PASS.
 
+const SettingsMenu := preload("res://scripts/settings_menu.gd")
+
 const ROUNDS := 3
 const SETTLE := 45          # frames to let an arena build and render
 
@@ -58,6 +60,7 @@ func _ck(what: String, ok: bool, detail := "") -> void:
 func _run() -> void:
 	await _buttons()
 	await _select_flow()
+	await _settings_flow()
 	await _frozen_transition()
 	await _loads()
 	print("[shell_probe] %s — %d/%d" % ["PASS" if _fail == 0 else "FAIL",
@@ -112,6 +115,67 @@ func _select_flow() -> void:
 			cur != null and String(cur.name) != "ArenaSelect"
 			and String(cur.name) != "MainMenu",
 			"scene=%s" % (cur.name if cur else "<null>"))
+
+
+## THE SETTINGS SCREEN (7.3, 2026-08-10). Three things, and the third is the one
+## a human would never catch:
+##   · the menu's second entry opens it and ESC comes back — the shell's newest
+##     edge, and every other shell edge in this file broke at least once;
+##   · a change reaches Tuning AND survives a reload from disk. Settings that
+##     apply but don't persist (or persist but don't apply) both look fine for
+##     exactly as long as you stay on the screen;
+##   · EVERY DEFAULT IS AN OFFERED VALUE. The screen picks the nearest legal
+##     option when it can't find the current one, which is the right behaviour for
+##     a hand-edited save and a silent disaster for a default: change
+##     `Tuning.render_scale` to a value the ladder doesn't contain and every
+##     player who opens settings gets quietly moved off the shipping value.
+## ⚑ It mutates the REAL user://save.cfg — the dev's own settings — so the whole
+## thing is bracketed by a capture and restore.
+func _settings_flow() -> void:
+	for i in SettingsMenu.ROWS.size():
+		var row: Dictionary = SettingsMenu.ROWS[i]
+		var default_v: Variant = SaveData.default_of(row.id)
+		var found := false
+		for v in row.values:
+			if typeof(v) == TYPE_BOOL:
+				found = found or bool(v) == bool(default_v)
+			else:
+				found = found or is_equal_approx(float(v), float(default_v))
+		_ck("default_offered_%s" % row.id, found,
+				"Tuning default %s is not in the settings ladder" % str(default_v))
+
+	await _menu()
+	_pad(JOY_BUTTON_DPAD_DOWN)      # START GAME -> SETTINGS
+	await _frames(4)
+	_pad(JOY_BUTTON_A)
+	await _frames(10)
+	var cur: Node = get_tree().current_scene
+	_ck("menu_opens_settings", cur != null and String(cur.name) == "Settings",
+			"scene=%s" % (cur.name if cur else "<null>"))
+	if cur == null or String(cur.name) != "Settings":
+		return
+	_action("ui_cancel")
+	await _frames(10)
+	cur = get_tree().current_scene
+	_ck("settings_back_to_menu", cur != null and String(cur.name) == "MainMenu",
+			"scene=%s" % (cur.name if cur else "<null>"))
+
+	var saved: Dictionary = SaveData.settings.duplicate()
+	SaveData.set_setting("aim_sensitivity", 1.6)
+	_ck("setting_reaches_tuning", is_equal_approx(Tuning.aim_sensitivity, 1.6),
+			"aim_sensitivity=%.2f" % Tuning.aim_sensitivity)
+	SaveData.settings.clear()
+	SaveData.load_data()
+	_ck("setting_survives_reload",
+			is_equal_approx(float(SaveData.get_setting("aim_sensitivity")), 1.6),
+			"reloaded %s" % str(SaveData.get_setting("aim_sensitivity")))
+	# an out-of-range value in the file must come back clamped, never applied
+	SaveData.settings["aim_sensitivity"] = SaveData._validate("aim_sensitivity", 99.0)
+	_ck("setting_clamped",
+			float(SaveData.get_setting("aim_sensitivity")) <= Tuning.aim_sensitivity_max)
+	SaveData.settings = saved
+	SaveData.apply()
+	SaveData.save_data()
 
 
 ## A hit-stop (2026-08-01 juice pass) drives Engine.time_scale down to a crawl,
@@ -171,6 +235,15 @@ func _pad(index: int) -> void:
 	for down in [true, false]:
 		var e := InputEventJoypadButton.new()
 		e.button_index = index
+		e.pressed = down
+		Input.parse_input_event(e)
+
+
+## ESC / B, without caring which device is bound to it.
+func _action(name: String) -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = name
 		e.pressed = down
 		Input.parse_input_event(e)
 
