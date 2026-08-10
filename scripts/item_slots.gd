@@ -4,15 +4,14 @@ extends Node
 ## LB ("defensive"). Slots fill ONLY by abduction — military vehicle →
 ## offensive, civilian vehicle → defensive. Empty slot = nothing.
 ##
-## RANDOM YIELD + REFILL (2026-08-01 user ruling — SUPERSEDES the 2026-07-27
-## full-slot lock): a vehicle grants a RANDOM item of its category into an
-## EMPTY slot; into an occupied slot it REFILLS the held item to full instead.
-## The gamble is the mechanic — spend freely and take what the roll gives, or
-## hoard the item you like and every vehicle just keeps it topped up. The roll
-## lives in tractor_beam._on_abducted (the one grant site, shared with rivals);
-## this node only banks what it's told. The beam still skips a vehicle that
-## would do NOTHING (slot full AND ammo already full — slot_wants below), so
-## loot is never destroyed for zero gain.
+## AN OCCUPIED SLOT IS A LOCKED SLOT (2026-08-10 user ruling, HARVEST_SPEC
+## §11.4 — the REFILL half of the 2026-08-01 economy is REMOVED): the beam
+## does not pick up a vehicle of a category you hold an item of, at any ammo
+## level — the vehicle stays parked (never destroy loot for nothing, the
+## 2026-07-27 lock's rationale, back intact). An EMPTY slot still takes a
+## RANDOM item of the category — spend to empty, then take what the roll
+## gives. The roll lives in tractor_beam._on_abducted (the one grant site,
+## shared with rivals); this node only banks what it's told.
 ## The DEFENSIVE slot carries ammo too now (Tuning.item_defensive_charges
 ## deploys per grant) — it empties when the last charge is spent, not on the
 ## first deploy.
@@ -44,8 +43,8 @@ func _physics_process(_delta: float) -> void:
 		_deploy_defensive()
 
 
-## Bank a fresh (rolled) item into an EMPTY slot. An occupied slot still
-## rejects the grant — the beam routes that case to refill_offensive instead.
+## Bank a fresh (rolled) item into an EMPTY slot. An occupied slot rejects the
+## grant — and the beam never even lifts the vehicle in that case (_wants).
 ## (dev_infinite_items sandbox: grants REPLACE, and the beam grants the
 ## vehicle's own item_id there, so parked jeeps stay a weapon picker.)
 func grant_offensive(id: String, ammo: int) -> bool:
@@ -66,23 +65,9 @@ func grant_defensive(id: String) -> bool:
 	return true
 
 
-## The occupied-slot half of the 2026-08-01 economy: the vehicle tops the HELD
-## item back up to full instead of granting anything new.
-func refill_offensive() -> void:
-	if offensive_id == "":
-		return
-	offensive_ammo = Tuning.item_full_ammo(offensive_id)
-	changed.emit()
-
-
-func refill_defensive() -> void:
-	if defensive_id == "":
-		return
-	defensive_ammo = Tuning.item_defensive_charges
-	changed.emit()
-
-
-## Empty check — the beam uses this to pick grant vs refill.
+## Empty check — also the beam's pickup gate since the refill died (2026-08-10):
+## an occupied slot is locked, so "would grant" and "worth lifting" are the
+## same question again.
 func slot_free(kind: String) -> bool:
 	if Tuning.dev_infinite_items:
 		return true  # sandbox: the beam grabs everything, grants replace
@@ -92,24 +77,6 @@ func slot_free(kind: String) -> bool:
 		"defensive":
 			return defensive_id == ""
 	return true  # health always fits — heal() clamps at the pool
-
-
-## The beam's pre-check: is this kind of loot worth stopping for? Empty slot →
-## yes (random grant) · held item below full → yes (refill) · held item at
-## full ammo → NO — the vehicle stays parked, because eating it would change
-## nothing (the surviving spirit of the 2026-07-27 "never destroy loot for
-## nothing" ruling).
-func slot_wants(kind: String) -> bool:
-	if Tuning.dev_infinite_items:
-		return true
-	match kind:
-		"offensive":
-			return offensive_id == "" \
-					or offensive_ammo < Tuning.item_full_ammo(offensive_id)
-		"defensive":
-			return defensive_id == "" \
-					or defensive_ammo < Tuning.item_defensive_charges
-	return true  # health always fits
 
 
 ## Trigger arbitration: does `id` own RB right now?

@@ -13,9 +13,10 @@ var defensive_id := ""       # "" = empty; "shield"
 var defensive_ammo := 0      # deploys left — mirrors item_slots (2026-08-01)
 
 
-## RANDOM YIELD + REFILL (2026-08-01 — same economy the player lives under,
-## item_slots.gd): empty slot takes the beam's rolled grant; occupied slot gets
-## refilled to full by the beam instead. Rivals get no exception.
+## Occupied slot = locked slot (2026-08-10, HARVEST_SPEC §11.4 — refill
+## removed; same economy the player lives under, item_slots.gd): the beam only
+## lifts a vehicle whose category slot is EMPTY, and grants a random roll into
+## it. Rivals get no exception.
 func grant_offensive(id: String, ammo: int) -> bool:
 	if offensive_id != "" and not Tuning.dev_infinite_items:
 		return false  # sandbox mirror of the player's slots: grants replace
@@ -32,16 +33,7 @@ func grant_defensive(id: String) -> bool:
 	return true
 
 
-func refill_offensive() -> void:
-	if offensive_id != "":
-		offensive_ammo = Tuning.item_full_ammo(offensive_id)
-
-
-func refill_defensive() -> void:
-	if defensive_id != "":
-		defensive_ammo = Tuning.item_defensive_charges
-
-
+## Empty check — also the beam's pickup gate since the refill died (2026-08-10).
 func slot_free(kind: String) -> bool:
 	if Tuning.dev_infinite_items:
 		return true
@@ -50,21 +42,6 @@ func slot_free(kind: String) -> bool:
 			return offensive_id == ""
 		"defensive":
 			return defensive_id == ""
-	return true
-
-
-## Pickup gate, mirroring item_slots.slot_wants: empty or below full = worth
-## grabbing; held-and-full = leave the vehicle parked.
-func slot_wants(kind: String) -> bool:
-	if Tuning.dev_infinite_items:
-		return true
-	match kind:
-		"offensive":
-			return offensive_id == "" \
-					or offensive_ammo < Tuning.item_full_ammo(offensive_id)
-		"defensive":
-			return defensive_id == "" \
-					or defensive_ammo < Tuning.item_defensive_charges
 	return true
 
 

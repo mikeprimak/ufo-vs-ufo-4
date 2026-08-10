@@ -8,8 +8,8 @@ extends Node3D
 func _ready() -> void:
 	print("[slots_test] ready — you start EMPTY: RB and LB do nothing. ",
 			"Hoover an olive MILITARY vehicle -> RB becomes a RANDOM weapon (ammo-",
-			"limited, slot empties at zero); hoover another while still stocked and ",
-			"it REFILLS what you hold instead. White VAN -> LB random defensive, ",
-			"%d deploys; same refill rule. Humans +%d hp, cows +%d hp." %
+			"limited, slot empties at zero); while RB is stocked the beam LEAVES ",
+			"vehicles parked (occupied slot = locked, no refill). White VAN -> LB ",
+			"random defensive, %d deploys; same lock. Humans +%d hp, cows +%d hp." %
 			[Tuning.item_defensive_charges, int(Tuning.yield_health_human),
 			int(Tuning.yield_health_livestock)])

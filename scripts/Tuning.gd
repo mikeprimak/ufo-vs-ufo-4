@@ -218,11 +218,11 @@ var drop_on_wreck_fraction := 0.5        # a kill spills half the victim's abduc
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;
 # ---- RB fires offensive, LB deploys defensive, empty = nothing).
-# ---- RANDOM YIELD + REFILL (2026-08-01 user ruling, supersedes the full-slot
-# ---- lock): a vehicle grants a RANDOM item of its category into an empty
-# ---- slot, or REFILLS the held item to full if the slot is occupied — spend
-# ---- freely and gamble on the roll, or hoard and keep what you like. Every
-# ---- item carries ≥2 rounds so the choice exists (tractor_beam.gd rolls). ----
+# ---- RANDOM YIELD INTO AN EMPTY SLOT ONLY (2026-08-10 user ruling,
+# ---- HARVEST_SPEC §11.4 — the refill half of the 2026-08-01 economy is
+# ---- REMOVED): an occupied slot is a LOCKED slot — the beam leaves the
+# ---- vehicle parked at any ammo level. Empty your slot to reroll it
+# ---- (tractor_beam.gd rolls). Every item still carries ≥2 rounds. ----
 var yield_health_human := 15.0           # hp per abducted human/shotgunner — health comes ONLY from abduction once auto-heal dies at 3.4
 var yield_health_livestock := 30.0       # a cow is a full meal — the wash is the health district
 var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
@@ -230,9 +230,9 @@ var item_missile_rounds := 2             # missile grant (2026-08-01 random-yiel
 var item_defensive_charges := 2          # EVERY defensive item deploys twice per grant (2026-08-01 — the defensive slot has ammo now)
 
 
-## THE one id → full-magazine map (2026-08-01 refill economy): the beam's grant,
-## the beam's refill, and the HUD's pip denominator all read this, so a retune
-## can never desync them. Unknown/empty id = 1 (the HUD's single-use fallback).
+## THE one id → full-magazine map: the beam's grant and the HUD's pip
+## denominator both read this, so a retune can never desync them.
+## Unknown/empty id = 1 (the HUD's single-use fallback).
 func item_full_ammo(id: String) -> int:
 	match id:
 		"machine_gun": return item_mg_rounds

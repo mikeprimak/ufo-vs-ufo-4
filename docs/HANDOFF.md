@@ -49,6 +49,25 @@
 > where it conflicts. It is still accurate about systems the pivot does not touch
 > — controls, aim assist, the swipe, the art pipeline, audio, the shell.
 
+> # 🔨 HARVEST BUILD STATE (update this table per step)
+>
+> | Step | Tag | State |
+> |---|---|---|
+> | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done** |
+> | H1 — cargo hold | — | next |
+> | H2 — the bank | — | |
+> | H3 — score/heal/win | — | |
+> | H4 — notched health | — | |
+> | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | |
+>
+> **H0 notes (2026-08-10):** `refill_offensive/defensive` and `slot_wants` are
+> DELETED from both `item_slots.gd` and `rival_slots.gd` — `slot_free` is the
+> beam's pickup gate again (`tractor_beam._wants`). The `slot_free` re-check in
+> `_on_abducted` stays: it guards the in-transit race where a swipe hands a
+> vehicle to a thief whose slot is full (eaten for nothing — the price of the
+> steal). Sandbox (`dev_infinite_items`) behaviour unchanged: beam grabs
+> everything, grants replace, vehicles stay a deterministic weapon picker.
+
 > # 📒 SESSION INDEX — 2026-08-10 (one sitting, six commits)
 >
 > Everything below in one list, newest last. Each item has its own banner further down and its own DECISIONS entry.

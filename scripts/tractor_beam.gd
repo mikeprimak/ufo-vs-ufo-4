@@ -108,12 +108,14 @@ const DEFENSIVE_POOL: Array[String] = ["shield", "boost", "mine", "cloak",
 
 ## The voomp lands — route the yield by category (3.3, ECONOMY_V2 §5):
 ## humans/livestock → health · military vehicle → offensive slot · civilian
-## vehicle → defensive slot. RANDOM YIELD + REFILL (2026-08-01): an empty slot
-## takes a random roll from the category's pool; an occupied slot is topped
-## back up to full for the item it already holds. Spend and gamble, or hoard
-## and stay stocked — that fork IS the mechanic. A stolen in-transit vehicle
-## yields to the THIEF because this fires on whoever's beam finishes the
-## draw-up (the thief's own slots decide grant vs refill).
+## vehicle → defensive slot. An EMPTY slot takes a random roll from the
+## category's pool; an occupied slot never reaches here because _wants already
+## skipped the vehicle (2026-08-10, HARVEST_SPEC §11.4 — refill removed;
+## empty your slot to reroll it). The slot_free re-check still guards the
+## in-transit race: a slot can fill between capture and voomp (a swipe hands
+## the catch to a thief whose slot is full — the vehicle is then eaten for
+## nothing, the price of the steal). A stolen in-transit vehicle yields to the
+## THIEF because this fires on whoever's beam finishes the draw-up.
 func _on_abducted(obj: Node3D) -> void:
 	_transit.erase(obj)
 	_pulse = 1.0
@@ -122,18 +124,12 @@ func _on_abducted(obj: Node3D) -> void:
 	Sfx.voomp(player, player.global_position)
 	match obj.yield_kind():
 		"offensive":
-			if _slots:
-				if _slots.slot_free("offensive"):
-					var id := _roll_offensive(obj)
-					_slots.grant_offensive(id, Tuning.item_full_ammo(id))
-				else:
-					_slots.refill_offensive()
+			if _slots and _slots.slot_free("offensive"):
+				var id := _roll_offensive(obj)
+				_slots.grant_offensive(id, Tuning.item_full_ammo(id))
 		"defensive":
-			if _slots:
-				if _slots.slot_free("defensive"):
-					_slots.grant_defensive(_roll_defensive(obj))
-				else:
-					_slots.refill_defensive()
+			if _slots and _slots.slot_free("defensive"):
+				_slots.grant_defensive(_roll_defensive(obj))
 		_:  # health (all humans yield health — §5 forbids sub-type splits)
 			if player.has_method("heal"):
 				player.heal(obj.yield_amount())
@@ -371,24 +367,23 @@ func _find_captures() -> Array[Node3D]:
 		if a3 == null or a3.global_position.y > p.y - 1.0:
 			continue
 		if not _wants(a3):
-			continue  # slot full AND topped up — leave it parked (2026-08-01 economy)
+			continue  # slot occupied — leave it parked (2026-08-10 lock, §11.4)
 		var d := Vector2(a3.global_position.x - p.x, a3.global_position.z - p.z).length()
 		if d <= radius:
 			caught.append(a3)
 	return caught
 
 
-## Worth stopping for? (2026-08-01 random-yield economy — supersedes the
-## full-slot lock.) A vehicle is picked up when its category's slot is empty
-## (random grant) OR holds an item below full ammo (refill). Only a slot that
-## is full AND topped up leaves the vehicle parked — eating it then would
-## change nothing, which keeps the 2026-07-27 "never destroy loot for nothing"
-## spirit alive. Health is never refused (heal clamps at the pool), and a body
-## with no slots at all — a decoy — behaves exactly as it did before.
+## Worth stopping for? (2026-08-10, HARVEST_SPEC §11.4 — the full-slot lock is
+## back: refill removed.) A vehicle is picked up ONLY when its category's slot
+## is EMPTY; an occupied slot leaves it parked regardless of remaining ammo —
+## never destroy loot for nothing. Health is never refused (heal clamps at the
+## pool), and a body with no slots at all — a decoy — behaves exactly as it
+## did before.
 func _wants(obj: Node3D) -> bool:
 	if _slots == null or not obj.has_method("yield_kind"):
 		return true
-	return _slots.slot_wants(obj.yield_kind())
+	return _slots.slot_free(obj.yield_kind())
 
 
 ## Saucer roster (Phase 5): the vacuum swathe is a character stat — read the
