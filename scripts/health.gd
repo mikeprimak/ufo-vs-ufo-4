@@ -31,10 +31,27 @@ extends Node
 signal died
 signal regenerated
 signal health_changed(health: float)
+## A notch broke (H4, HARVEST_SPEC §5): the saucer falters — tumble, cargo
+## dump, recovery to a spawn point, and a PERMANENT quarter off the bar.
+## Emitted alongside `died` (the bodies' whole tumble/respawn machinery hangs
+## off died/regenerated and is reused unchanged); listeners that care about
+## the spill (H5) subscribe here.
+signal faltered
 
 var health := 0.0
-var max_health := 0.0    # per-entity pool (saucer roster durability scales it, Phase 5)
+var max_health := 0.0    # the ORIGINAL pool (saucer roster durability scales it, Phase 5) — never shrinks; the notches shrink segment_top()
 var wrecked := false
+
+## THE NOTCHED BAR (H4, HARVEST_SPEC §5 — Mike's design): Tuning.notch_count
+## notches divide the pool into equal segments. Crossing a notch = a FALTER
+## (knockdown: tumble, hold dumped, recovered to a spawn point); the last
+## segment draining to zero = ELIMINATION, out of the match. BROKEN NOTCHES
+## STAY BROKEN (§5.2): banking heals only to segment_top() — the ship never
+## repairs, the match arcs toward fragility, and the shrinking bar is a lives
+## counter that needed no lives counter built.
+var notches_broken := 0        # 0..notch_count
+var eliminated := false        # the fourth segment hit zero — no respawn
+var _carry := 0.0              # overflow into the next segment (notch_clamp=false only)
 
 ## Wipeout hand-off (2026-07-27): saucer bodies play a tumbling crash BEFORE
 ## they blow up, so they set this and call explode() when the tumble lands.
@@ -66,14 +83,48 @@ func _ready() -> void:
 	add_child(_trail)
 
 
+## The un-shrunk pool — the bar's full width; the notch maths runs on this.
+func original_max() -> float:
+	return max_health
+
+
+## One segment as a fraction of the pool: 3 notches → quarters.
+func _seg_frac() -> float:
+	return 1.0 / float(Tuning.notch_count + 1)
+
+
+## The most health this saucer can hold NOW — banking heals to here, never
+## above (§5.2: broken notches stay broken).
+func segment_top() -> float:
+	return max_health * (1.0 - _seg_frac() * notches_broken)
+
+
+## The floor of the current segment — where damage CLAMPS (§5.3) and where the
+## falter fires. 0 under the last segment: the killing blow always lands there.
+func segment_bottom() -> float:
+	return maxf(max_health * (1.0 - _seg_frac() * (notches_broken + 1)), 0.0)
+
+
 ## Damage without control loss. `attacker` (optional) is whoever dealt it —
 ## booked on the ledger so the kill can go to whoever actually did the work,
 ## and so environment deaths (shoved into a wall, staggered into a mesa) still
 ## credit the aggressor whose damage is still on the books.
+##
+## H4: a hit can never carry past a notch (§5.3, RULED "notches clamp for
+## now") — health floors at the segment bottom and the falter triggers there.
+## Known consequence, accepted: a stray round finishes a segment as well as a
+## sniper shot; big weapons are worth spending at the TOP of a segment. The
+## overflow rule waits behind `Tuning.notch_clamp = false`: damage then carries
+## into the next segment (never two notches in one hit) and the falter respawn
+## comes back short by the overflow.
 func take_hit(damage: float, attacker: Node = null) -> void:
 	if wrecked:
 		return
-	health -= damage
+	var bottom := segment_bottom()
+	var floor_hp := bottom
+	if not Tuning.notch_clamp:
+		floor_hp = maxf(max_health * (1.0 - _seg_frac() * (notches_broken + 2)), 0.0)
+	health = maxf(health - damage, floor_hp)
 	if attacker != null and attacker != entity and damage > 0.0:
 		var entry: Vector2 = _book.get(attacker, Vector2.ZERO)
 		# x accumulates their damage; y is refreshed to the full memory on every
@@ -84,8 +135,9 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	# game lands here, so the victim flash / hitmarker / enemy health tag all
 	# subscribe once instead of being wired weapon by weapon.
 	GameState.damage_dealt.emit(attacker, entity, damage, health <= 0.0)
-	if health <= 0.0:
-		_die(attacker)
+	if health <= bottom:
+		_carry = bottom - health          # 0 in clamp mode
+		_knockdown(attacker)
 
 
 ## Healing comes from BANKING since H3 (HARVEST_SPEC §4 — the mothership pays
@@ -95,12 +147,17 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 func heal(amount: float) -> void:
 	if wrecked:
 		return
-	health = minf(health + amount, max_health)
+	# clamps to segment_top(), never max_health (H4 §5.2): a broken notch is a
+	# permanent quarter — a well-fed saucer can never heal back above one and
+	# claim the segment back for free
+	health = minf(health + amount, segment_top())
 	health_changed.emit(health)
 
 
 func _physics_process(delta: float) -> void:
 	if wrecked:
+		if eliminated:
+			return   # out of the match (H4) — the corpse never respawns
 		_regen_left -= delta  # the world keeps moving; we're just out for a beat
 		if _regen_left <= 0.0:
 			_regen()
@@ -125,11 +182,26 @@ func _age_book(delta: float) -> void:
 		_book.erase(a)
 
 
-func _die(killer: Node) -> void:
+## THE KNOCKDOWN (H4 — one path, two exits): crossing a notch is a FALTER
+## (tumble, hold dumped, respawn at the top of a shorter bar); the last
+## segment hitting zero is ELIMINATION (the corpse never respawns — out of
+## the match). Both play the existing tumble via `died`, both credit kills
+## (combat pays out per knockdown, §6.2 — that is what makes fighting
+## continuously profitable instead of a gamble on one payoff).
+func _knockdown(killer: Node) -> void:
 	wrecked = true
-	_regen_left = Tuning.respawn_delay
 	entity.remove_from_group("targets")
 	entity.remove_from_group("ufo_targets")
+	if notches_broken < Tuning.notch_count:
+		notches_broken += 1
+		_regen_left = Tuning.respawn_delay
+	else:
+		eliminated = true
+	# a falter costs the WHOLE hold (§5.4) — zeroed here; H5 spawns the drops
+	# at the crash site via the tractor beam's spill
+	var hold: Node = entity.get_node_or_null("CargoHold")
+	if hold != null:
+		hold.dump()
 	if defer_burst:
 		_trail.global_position = entity.global_position
 		_trail.emitting = true   # the wreck streams sparks through its tumble
@@ -144,7 +216,14 @@ func _die(killer: Node) -> void:
 	for c in _credited(killer):
 		GameState.record_kill(c, entity, c == killer)  # the flag is "did YOU finish it"
 	_book.clear()
+	# re-announce with the notch now broken: saucer_damage ladders off notches
+	# (H4 §5.1), and the wreck should tumble already WEARING its new state
+	health_changed.emit(health)
+	if not eliminated:
+		faltered.emit()
 	died.emit()
+	if eliminated:
+		GameState.notify_elimination(entity)
 
 
 ## WHO GETS THE KILL — and the answer is "everyone who earned it".
@@ -205,15 +284,23 @@ func move_wreck_fx(to: Vector3) -> void:
 
 ## Saucer roster (Phase 5): the body applies its durability-scaled pool at
 ## spawn — refill to the new max so a profile lands as a clean full tank.
+## A fresh profile is a fresh SHIP: the notch ladder resets with it.
 func set_max_health(value: float) -> void:
 	max_health = value
+	notches_broken = 0
+	eliminated = false
+	_carry = 0.0
 	health = value
 	health_changed.emit(health)
 
 
+## Recovery from a falter (H4): back at the TOP of the new, shorter bar
+## (§5.4, assumed — no arbitrary partial-health number to tune). Under the
+## overflow rule the carried damage comes off the top.
 func _regen() -> void:
 	wrecked = false
-	health = max_health
+	health = maxf(segment_top() - _carry, segment_bottom() + 1.0)
+	_carry = 0.0
 	entity.add_to_group("targets")
 	entity.add_to_group("ufo_targets")
 	health_changed.emit(health)

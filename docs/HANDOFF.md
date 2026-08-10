@@ -57,8 +57,27 @@
 > | H1 — cargo hold | `h1-cargo` | **done** |
 > | H2 — the bank | `h2-bank` | **done** |
 > | H3 — score/heal/win | `h3-score` | **done** |
-> | H4 — notched health | — | next |
-> | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | |
+> | H4 — notched health | `h4-notches` | **done** |
+> | H5 — dropped cargo → ⛳ PLAYTEST GATE | — | next |
+>
+> **H4 notes (2026-08-10):** `health.gd` owns the notch ladder:
+> `notches_broken`/`eliminated`, `segment_top/bottom()` on `_seg_frac()` =
+> 1/(notch_count+1), `max_health` stays the ORIGINAL pool. `take_hit` clamps at
+> the segment bottom (`notch_clamp`; false = overflow rule, carried via
+> `_carry` and taken off the respawn top). `_die` became `_knockdown` — one
+> path, two exits: falter (notch++, `faltered` + `died`, respawn at the
+> shorter top) or elimination (no respawn ever; `GameState.notify_elimination`
+> holds the end ~wreck_tumble_s+1s so the final crash plays, then WRECKED /
+> LAST SAUCER). The hold dumps in `_knockdown` for now — H5 moves the spill to
+> the beam. Kills credit per KNOCKDOWN (§6.2 — combat pays incrementally).
+> `saucer_damage` ladders on `notches_broken` (1:1 states↔segments, one-way
+> free; `damage_*_frac` dials dormant). HUD bar: 3 notch ticks, lost quarters
+> charred dark-red, denominator shrinks to segment top (HP_PER_TICK ticks
+> replaced). `set_max_health` resets the ladder (fresh profile = fresh ship).
+> Bodies untouched — the tumble/respawn machinery runs off died/regenerated
+> as before, an eliminated corpse just never regens. **`_probe_damage`
+> REWRITTEN for notches (44 checks, PASS)**; `_shot_damage` sets
+> `notches_broken` directly.
 >
 > **H3 notes (2026-08-10):** `GameState._scores` IS banked cargo now;
 > `score_of()` keeps its name so every consumer followed without rewiring, and

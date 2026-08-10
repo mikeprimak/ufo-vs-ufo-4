@@ -264,11 +264,35 @@ func kills_of(saucer: Node) -> int:
 	return _kills.get(saucer, 0)
 
 
+## A saucer's fourth segment hit zero (H4) — it is out of the match. Two doors
+## can close here: the PLAYER eliminated ends it (reason WRECKED — most banked
+## still decides the podium), and the LAST RIVAL eliminated is the
+## wreck-the-field flex win (§6 — rare by design; four knockdowns each is a
+## lot inside one match, and rarity is what makes a flex a flex).
+## The end is HELD until the wipeout has played: match_ended pauses the tree,
+## and freezing the final crash mid-air would rob the one beat the whole door
+## is for. Fire-and-forget coroutine; _end_match's guard covers a race with
+## the clock or the quota during the hold.
+func notify_elimination(saucer: Node) -> void:
+	changed.emit()   # rivals-remaining just moved
+	if not match_running:
+		return
+	var reason := ""
+	if saucer.is_in_group("player"):
+		reason = "WRECKED"
+	elif rivals_remaining() <= 0:
+		reason = "LAST SAUCER"
+	if reason == "":
+		return
+	await get_tree().create_timer(Tuning.wreck_tumble_s + 1.0).timeout
+	if match_running:   # not already ended by another door, or torn down by a quit
+		_end_match(reason)
+
+
 ## Rivals still standing — load-bearing on the HUD the moment wreck-the-field
 ## is a win door (§6). Counts registered non-player saucers that are not
-## eliminated; until H4 builds elimination nobody ever leaves, so this reads
-## the full field. `eliminated` is duck-typed off Health so a legacy scene
-## without notches just reports everyone alive.
+## eliminated. `eliminated` is duck-typed off Health so a legacy scene without
+## notches just reports everyone alive.
 func rivals_remaining() -> int:
 	var n := 0
 	for i in _combatants.size():

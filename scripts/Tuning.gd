@@ -223,6 +223,8 @@ var bank_drift_speed := 0.05             # lissajous clock rate — peak ground 
 var bank_altitude := 140.0               # u the column reaches — "from orbit" at any camera angle (the strike's proven number)
 var harvest_quota := 20                  # banked specimens that end the match (§6) — the hold-cap:quota ratio is LOAD-BEARING (§15): a full hold is ~a third of the win, so stealing one is worth a fight
 var bank_heal_per_specimen := 12.0       # hp per uploaded specimen — banking is the ONLY heal (§4, RULED). THE most important dial in the game: the first one to reach for if the mode feels punishing
+var notch_count := 3                     # notches in the health bar → notch_count+1 segments (§5, RULED: "three notches... divided into four quarters"). Crossing one = a falter; the last segment at zero = eliminated
+var notch_clamp := true                  # §5.3 RULED "notches clamp for now": a hit can never carry past a notch. false = the overflow rule (carry the spill into the next segment, never two notches in one hit) — the fix if the sniper feels robbed in playtest
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;

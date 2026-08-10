@@ -71,7 +71,6 @@ const BAR_H := 46.0         # health bar height — slimmed from the old 164 str
 const PANEL_H := 150.0      # item panels — role band + name line + icon-ammo row
 const HEADER_H := 24.0      # the role band across a panel's top
 const GAP := 18.0           # gap between the two bottom panels
-const HP_PER_TICK := 50.0   # bar segment ticks — a 210 hp Mothership reads longer
 const FLASH_TIME := 0.5     # new-item highlight on a slot
 const GHOST_HOLD := 0.35    # damage trail: pause, then drain
 const GHOST_DRAIN := 70.0
@@ -134,6 +133,7 @@ var _clock := -1         # whole seconds shown — repaint only when it ticks
 var _cargo_n := -1       # specimens in the hold (H1)
 var _banked := -1        # specimens banked — THE score (H3)
 var _rivals := -1        # rivals remaining — load-bearing once wreck-the-field wins (H4)
+var _notches := 0        # broken notches — the bar visibly shortens (H4)
 
 var _ghost := 0.0
 var _ghost_hold := 0.0
@@ -197,6 +197,10 @@ func _poll() -> bool:
 			else:
 				_ghost = maxf(_ghost, _health.health)
 			_hp = _health.health
+			dirty = true
+		var notches: int = _health.notches_broken if "notches_broken" in _health else 0
+		if notches != _notches:
+			_notches = notches
 			dirty = true
 	if _slots:
 		if _slots.offensive_id != _off_id:
@@ -417,21 +421,33 @@ func _draw_bar(r: Rect2) -> void:
 	if frac > 0.0:
 		draw_rect(Rect2(inner.position, Vector2(inner.size.x * frac, inner.size.y)), fill)
 
-	# segment ticks every HP_PER_TICK — pool SIZE reads even though the bar
-	# is a fixed width (a Mothership's 210 shows more segments than a Scout's 97)
+	# THE NOTCHES (H4, HARVEST_SPEC §5): the bar is divided into notch_count+1
+	# segments, and every broken notch BURNS a segment off the top end — the
+	# bar visibly shortens for the rest of the match (§5.2: the ship never
+	# repairs; the shrinking bar is the lives counter). Replaces the old
+	# per-50hp pool ticks: the segments are the units that matter now.
 	if _hp_max > 0.0:
-		var ticks := int(_hp_max / HP_PER_TICK)
-		for i in range(1, ticks + 1):
-			var x := inner.position.x + inner.size.x * (i * HP_PER_TICK / _hp_max)
-			if x < inner.end.x - 1.0:
-				draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y),
-					Color(0, 0, 0, 0.45), 2.0)
+		var seg := 1.0 / float(Tuning.notch_count + 1)
+		var top_frac := 1.0 - seg * _notches
+		if _notches > 0:
+			# the lost quarters: dead char over the track, unmistakably not health
+			draw_rect(Rect2(inner.position.x + inner.size.x * top_frac,
+					inner.position.y,
+					inner.size.x * (1.0 - top_frac), inner.size.y),
+					Color(0.30, 0.07, 0.09, 0.92))
+		for i in range(1, Tuning.notch_count + 1):
+			var x := inner.position.x + inner.size.x * (i * seg)
+			draw_line(Vector2(x, inner.position.y - 2.0), Vector2(x, inner.end.y + 2.0),
+					Color(0.0, 0.0, 0.0, 0.9), 3.0)
 
 	# meter label left, number centred — both outlined, they sit on the fill
-	# edge and must survive crossing it; faces sized for the slim bar
+	# edge and must survive crossing it; faces sized for the slim bar. The
+	# denominator is the CURRENT segment top, so the readable maximum shrinks
+	# with the bar (H4).
 	_text("HEALTH", Vector2(inner.position.x + 10.0, inner.get_center().y + 6.0), 15,
 			COL_TEXT, true, _bold)
-	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(_hp_max)]
+	var top_hp := _hp_max * (1.0 - float(_notches) / float(Tuning.notch_count + 1))
+	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(top_hp)]
 	_text_centered(label, r, 26, COL_TEXT, true, _bold)
 
 

@@ -98,16 +98,16 @@ func list_rot() -> Vector3:
 	return Vector3(amp * cos(_list_axis), 0.0, amp * sin(_list_axis))
 
 
-func _on_health(h: float) -> void:
-	var mx: float = maxf(_health.max_health, 0.001)
-	var frac := clampf(h / mx, 0.0, 1.0)
-	var s := 0
-	if frac <= Tuning.damage_critical_frac:
-		s = 3
-	elif frac <= Tuning.damage_heavy_frac:
-		s = 2
-	elif frac <= Tuning.damage_light_frac:
-		s = 1
+## H4 (HARVEST_SPEC §5.1): the ladder reads BROKEN NOTCHES, not a health
+## fraction — the four damage states map 1:1 onto the four bar segments, so
+## the states ARE the notches made visible, the ladder is correctly one-way
+## for free (notches never un-break), and the ship can never visually repair
+## as the bar shrinks. The old damage_*_frac thresholds are dormant dials.
+## Falls back to notch state 0 on a Health without notches (test dummies).
+func _on_health(_h: float) -> void:
+	var s: int = 0
+	if "notches_broken" in _health:
+		s = clampi(_health.notches_broken, 0, 3)
 	if s == _state:
 		return
 	if s == 3 and _state < 3:

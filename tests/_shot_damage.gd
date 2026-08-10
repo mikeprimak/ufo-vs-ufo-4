@@ -10,11 +10,13 @@ extends Node
 ## the arena (the craft is judged against a real world's lighting, not a void).
 ##   ..._console.exe --path . tests/_shot_damage.tscn -- <outdir> [arena.tscn]
 
+## H4: the states ladder on BROKEN NOTCHES now (HARVEST_SPEC §5.1), so the
+## harness sets notches_broken directly instead of dropping health fractions.
 const STATES := [
-	{"name": "pristine", "frac": 1.00},
-	{"name": "light", "frac": 0.68},
-	{"name": "heavy", "frac": 0.42},
-	{"name": "critical", "frac": 0.18},
+	{"name": "pristine", "notches": 0},
+	{"name": "light", "notches": 1},
+	{"name": "heavy", "notches": 2},
+	{"name": "critical", "notches": 3},
 ]
 
 const VIEWS := [
@@ -49,7 +51,8 @@ func _ready() -> void:
 		return
 	cam.make_current()
 	for st in STATES:
-		health.health = health.max_health * float(st["frac"])
+		health.notches_broken = int(st["notches"])
+		health.health = health.segment_top()
 		health.health_changed.emit(health.health)
 		# the list eases in over ~1s and the smoke needs a moment to fill
 		for i in 90:
