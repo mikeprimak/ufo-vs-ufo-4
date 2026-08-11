@@ -38,6 +38,7 @@ enum State { HUNT, FIGHT, FLEE, HARVEST, BANK }
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const SaucerHulls := preload("res://scripts/saucer_hulls.gd")
 const RamImpact := preload("res://scripts/ram_impact.gd")
+const RecoveryBeam := preload("res://scripts/recovery_beam.gd")
 const RAY_UP := 60.0
 const RAY_DOWN := 120.0
 const ARRIVE_RADIUS := 1.0    # inside this the goal counts as reached (dwell hover)
@@ -79,6 +80,11 @@ var _tumble_rot := Vector3.ZERO
 var _tumble_vel := Vector3.ZERO
 var _wreck_t := 0.0
 var _wreck_vel := Vector3.ZERO
+# The recovery beam (2026-08-10) — mirror of the player's; a rival that falters
+# is beamed back in the same way, so a respawn always LOOKS like one, whoever's
+# it is (and you can read whose from the column's identity colour).
+var _arrive_t := 0.0
+var _arrive_at := Vector3.INF
 var _stun_t := 0.0                  # > 0 = EMP'd (2026-07-31): brain, stick and guns all dark
 # The power cut made visible — mirror of the player's; see player_ufo._update_emp.
 var _emp_lean := 0.0
@@ -116,6 +122,7 @@ func _ready() -> void:
 	if is_queued_for_deletion():
 		return  # dev_no_rivals: don't wire signals on a corpse
 	_health.died.connect(_on_died)
+	_health.recovering.connect(_on_recovering)
 	_health.regenerated.connect(_on_regenerated)
 	_health.defer_burst = true   # explode at the END of the wipeout (2026-07-27)
 	_goal = global_position
@@ -815,6 +822,8 @@ func _ram_fx_at(at: Vector3, normal: Vector3, frac: float) -> void:
 ## you just killed cartwheel into a mesa is most of the payoff.
 func _on_died() -> void:
 	_knockback = Vector3.ZERO
+	_arrive_t = 0.0
+	_arrive_at = Vector3.INF
 	_ram_window = 0.0
 	_ram_left = 0.0
 	_swipe_dive_t = 0.0
@@ -837,6 +846,9 @@ func _death_spin() -> float:
 
 func _process_wreck(delta: float) -> void:
 	velocity = Vector3.ZERO
+	if _arrive_t > 0.0:
+		_ride_beam(delta)
+		return
 	if _wreck_t <= 0.0:
 		return
 	_wreck_t = maxf(_wreck_t - delta, 0.0)
@@ -895,14 +907,51 @@ func _reset_tumble() -> void:
 	_visual.rotation = Vector3.ZERO
 
 
+## The recovery beam, rival side (2026-08-10) — the player's, minus the camera:
+## the hull forms at the top of a column on the recovery point and rides it
+## down through the tail of the respawn delay. See player_ufo._on_recovering.
+func _on_recovering() -> void:
+	if _wreck_t > 0.0:
+		_health.explode()
+		_wreck_t = 0.0
+	_reset_tumble()
+	var point := GameState.respawn_point_for(self)
+	if point == Vector3.INF:
+		var g := _probe_ground_y()
+		point = global_position if is_nan(g) \
+				else Vector3(global_position.x, g + Tuning.hover_height, global_position.z)
+	_arrive_at = point
+	_arrive_t = Tuning.recovery_beam_s
+	global_position = point + Vector3.UP * Tuning.recovery_beam_height
+	_flat = Vector3.ZERO
+	_knockback = Vector3.ZERO
+	_goal = point
+	_visual.visible = true
+	var beam: Node3D = RecoveryBeam.new()
+	get_parent().add_child(beam)
+	beam.start(point - Vector3.UP * Tuning.hover_height,
+			Tuning.recovery_beam_height, Tuning.recovery_beam_s, _identity)
+
+
+func _ride_beam(delta: float) -> void:
+	_arrive_t = maxf(_arrive_t - delta, 0.0)
+	var p: float = 1.0 - _arrive_t / maxf(Tuning.recovery_beam_s, 0.001)
+	global_position = _arrive_at + Vector3.UP * Tuning.recovery_beam_height \
+			* pow(1.0 - p, Tuning.recovery_settle_pow)
+
+
 func _on_regenerated() -> void:
 	# respawn (3.4): come back at the arena point farthest from living enemies,
-	# fresh goals. Legacy scenes (no markers) regen in place, as before.
-	var point := GameState.respawn_point_for(self)
+	# fresh goals. Since 2026-08-10 the beam already put us there at
+	# `recovering`; the fallback teleport covers scenes where no beam ran.
+	var point := _arrive_at if _arrive_at != Vector3.INF \
+			else GameState.respawn_point_for(self)
 	if point != Vector3.INF:
 		global_position = point
 		_flat = Vector3.ZERO
 		_goal = point
+	_arrive_at = Vector3.INF
+	_arrive_t = 0.0
 	_wreck_t = 0.0
 	_reset_tumble()
 	_visual.visible = true

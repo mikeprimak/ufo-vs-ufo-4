@@ -46,6 +46,13 @@ func _ready() -> void:
 	_body.add_child(_halo)
 	# a little bigger than the crowd — silhouette backs the glow up
 	_body.scale = Vector3.ONE * 1.15
+	# THE PRIZE STAYS PUT (2026-08-10). The director spawns it at a LIT SITE and
+	# the light is the whole announcement (§8) — a scientist who strolls off it
+	# turns a landmark everyone raced toward into a search. It does not panic
+	# either, which is the better joke: the entire field runs and this one
+	# stands in the beam holding a clipboard.
+	wanders = false
+	panics = false
 
 
 func cargo_worth() -> int:

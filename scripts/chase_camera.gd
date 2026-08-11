@@ -41,6 +41,14 @@ func _ready() -> void:
 	boost = player.get_node_or_null("SpeedBoostItem")
 	beam = player.get_node_or_null("TractorBeam")
 	sniper = player.get_node_or_null("SniperLaser")
+	# THE RECOVERY BEAM CUTS, IT DOES NOT SWOOSH (2026-08-10). A recovery puts the
+	# saucer at the top of a beam on the far side of the arena; lagging the camera
+	# across that gap is a half-second smear that arrives after the interesting
+	# part. Deferred so it lands AFTER the body has teleported, whichever order
+	# the two handlers happen to be connected in.
+	var hp: Node = player.get_node_or_null("Health")
+	if hp != null and hp.has_signal("recovering"):
+		hp.recovering.connect(func(): call_deferred("snap_behind"))
 	# doppler listener half (6.4): the missile whoosh carries it; free otherwise
 	doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
 	fov = Tuning.cam_fov

@@ -28,6 +28,17 @@ func _ready() -> void:
 		t.deactivate()
 		_pellets.append(t)
 	_fire_cd = randf() * Tuning.shotgunner_fire_interval  # desync a group
+	# IT DOES NOT RUN (2026-08-10). It patrols like everyone else, but a nearby
+	# abduction does not scatter it — this is the one abductable that shoots
+	# back (§9), and a gunman who flees is simply a different character. The
+	# contrast is also the read: when the field bolts, the one still standing
+	# there is the one about to shoot you.
+	panics = false
+
+
+## Being taken is a personal defeat for the one abductable that could fight back.
+func voice_lines() -> Array:
+	return Lines.SHOTGUNNER
 
 
 ## Shot = dead, no score for anyone. Grabbing is the scoring route (§9).

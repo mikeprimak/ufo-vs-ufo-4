@@ -29,7 +29,7 @@ func grant_defensive(id: String) -> bool:
 	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
-	defensive_ammo = Tuning.item_defensive_charges
+	defensive_ammo = Tuning.item_full_ammo(id)   # per-item since 2026-08-10
 	return true
 
 

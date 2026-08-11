@@ -37,6 +37,14 @@ signal health_changed(health: float)
 ## off died/regenerated and is reused unchanged); listeners that care about
 ## the spill (H5) subscribe here.
 signal faltered
+## THE RECOVERY BEAM IS STARTING (2026-08-10, user ruling — the respawn is no
+## longer a cut). Fires `Tuning.recovery_beam_s` BEFORE `regenerated`, still
+## inside the same respawn delay: the body uses it to pick its recovery point,
+## put the mothership's beam down on it and start riding the hull to hover
+## height, so that when `regenerated` lands the saucer is already there and
+## simply takes over. Health, groups and targetability are untouched here —
+## this signal is presentation, `regenerated` is still the one that revives.
+signal recovering
 
 var health := 0.0
 var max_health := 0.0    # the ORIGINAL pool (saucer roster durability scales it, Phase 5) — never shrinks; the notches shrink segment_top()
@@ -59,6 +67,7 @@ var _carry := 0.0              # overflow into the next segment (notch_clamp=fal
 var defer_burst := false
 
 var _regen_left := 0.0
+var _recovering := false       # the beam is already down — one `recovering` per death
 ## THE DAMAGE LEDGER (2026-07-28 user call — "I did 80% of the damage, then
 ## another ufo killed it and got credit; it felt unfair"). attacker Node ->
 ## Vector2(damage, seconds_left). The kill goes to the biggest number here, not
@@ -164,6 +173,10 @@ func _physics_process(delta: float) -> void:
 		if eliminated:
 			return   # out of the match (H4) — the corpse never respawns
 		_regen_left -= delta  # the world keeps moving; we're just out for a beat
+		# the last stretch of the downtime is the ride back in, not more waiting
+		if not _recovering and _regen_left <= Tuning.recovery_beam_s:
+			_recovering = true
+			recovering.emit()
 		if _regen_left <= 0.0:
 			_regen()
 		return
@@ -195,6 +208,7 @@ func _age_book(delta: float) -> void:
 ## continuously profitable instead of a gamble on one payoff).
 func _knockdown(killer: Node) -> void:
 	wrecked = true
+	_recovering = false
 	entity.remove_from_group("targets")
 	entity.remove_from_group("ufo_targets")
 	if notches_broken < Tuning.notch_count:
@@ -301,6 +315,7 @@ func set_max_health(value: float) -> void:
 ## overflow rule the carried damage comes off the top.
 func _regen() -> void:
 	wrecked = false
+	_recovering = false
 	health = maxf(segment_top() - _carry, segment_bottom() + 1.0)
 	_carry = 0.0
 	entity.add_to_group("targets")

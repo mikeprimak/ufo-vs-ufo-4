@@ -326,6 +326,13 @@ func _pull_props(centre: Vector3, delta: float) -> void:
 				0.0, Tuning.gravity_well_orbit_max)
 		off = off.rotated(Vector3.UP, spin * delta * _spin_dir)
 		a3.global_position = centre + off
+		# THE CROWD'S CONTRACT (human.gd hold_still, 2026-08-10): abductables
+		# walk and ground-snap themselves now, so while the ball owns this one's
+		# position it has to be told to stand down — otherwise its own snap
+		# yanks it back to the terrain every few frames and the well never
+		# manages to lift anything.
+		if a3.has_method("hold_still"):
+			a3.hold_still()
 
 
 ## The well died (or was recycled): everything hanging in the ball falls back
@@ -354,6 +361,8 @@ func _run_falls(delta: float) -> void:
 			continue
 		_falling[a3] += FALL_GRAVITY * delta
 		a3.global_position.y -= _falling[a3] * delta
+		if a3.has_method("hold_still"):
+			a3.hold_still()   # the fall owns it too, right down to the landing
 		var ground := _ground_y(a3)
 		if not is_nan(ground) and a3.global_position.y <= ground + 0.02:
 			a3.global_position.y = ground + 0.02

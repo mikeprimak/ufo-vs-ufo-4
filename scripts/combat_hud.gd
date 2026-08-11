@@ -264,7 +264,7 @@ func _draw() -> void:
 	# defensive carries charges since 2026-08-01 — same icon-ammo row as RB
 	_draw_slot(left, "LB", COL_DEF, "DEFENSIVE", _def_id,
 			DEF_NAMES.get(_def_id, ""), _def_ammo,
-			Tuning.item_defensive_charges, _def_flash)
+			_ammo_max(_def_id), _def_flash)
 	# The slot empties the instant you deploy drones, and until 2026-07-29 that
 	# was the last the HUD ever said about them — so the four seconds of hull
 	# release + muster before the swarm engages read as the press doing nothing.
@@ -280,9 +280,10 @@ func _draw() -> void:
 				OFF_NAMES.get(_off_id, ""), _off_ammo, _ammo_max(_off_id), _off_flash)
 
 
-## Full magazine size per offensive grant — the pip row's denominator. Reads
-## the SAME map the beam grants/refills from (Tuning.item_full_ammo), read at
-## draw time so a retune never desyncs the bar.
+## Full magazine size for a grant of `id` — the pip row's denominator, for
+## EITHER slot since 2026-08-10 (defensive counts are per item now). Reads the
+## SAME map the beam grants from (Tuning.item_full_ammo), at draw time, so a
+## retune never desyncs the bar.
 func _ammo_max(id: String) -> int:
 	return Tuning.item_full_ammo(id)
 

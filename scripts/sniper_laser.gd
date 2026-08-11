@@ -84,33 +84,23 @@ func _ready() -> void:
 	add_child(_burst)
 	# the on-screen 3-2-1 numeral is GONE (2026-07-27): the scope's countdown
 	# ring around the reticle is the timer now — see sniper_scope.gd
-	GameState.damage_dealt.connect(_on_damage)
 
 
-## ⚑ TAKING A HIT BREAKS THE FOCUS (2026-08-01 user ruling: "someone in sniper
-## rifle focus who takes damage should lose focus").
+## ⚑ DAMAGE DOES NOT BREAK THE FOCUS (2026-08-10 user ruling: "the ufo should be
+## able to retain focus and fire even if taking damage" — REVERSES the
+## 2026-08-01 interrupt, which is deleted, not disabled).
 ##
-## The sniper is the game's one COMMITMENT weapon — two seconds of ~40% speed,
-## with a beam painting your victim the whole time so they can see it coming
-## (§2.5's fairness). Until now the only things that could end that commitment
-## early were your own trigger, an EMP and death, which meant the telegraph's
-## counter-play was incomplete: the victim (or anyone else who noticed the line)
-## could pour fire into the sniper and it changed nothing — they ate the chip
-## damage and fired on schedule. Now any damage at all drops the charge, so
-## interrupting a sniper is a real answer to being painted by one, and standing
-## still for two seconds in the open costs what it looks like it should.
+## The 08-01 rule was reasoning about fairness from the telegraph's side: the
+## beam warns you, so shooting the sniper should be an answer. In play it made
+## the answer unconditional — ANY chip damage from ANY direction, including a
+## stray round from a fight the sniper wasn't in, cancelled the commitment. A
+## two-second window that a single machine-gun tick can always cancel isn't a
+## commitment test, it's a weapon that only works when nobody is looking.
 ##
-## The weapon is RETAINED, exactly like a tap-cancel: you lose the two seconds,
-## not the round. It hangs off `GameState.damage_dealt` because that is where ALL
-## hit feedback hangs (CLAUDE.md) — this needs no knowledge of what hit us, and
-## wiring it weapon-by-weapon is the thing that rule exists to prevent.
-func _on_damage(_attacker: Node, victim: Node, amount: float, _lethal: bool,
-		_weapon := "") -> void:
-	if _charge_t <= 0.0 or victim != body or amount <= 0.0:
-		return
-	_cancel()
-
-
+## So the charge now ends where it always did and nowhere else: your own trigger
+## (tap-cancel, weapon retained), an EMP, the slot emptying, and death. The
+## counter-play to being painted is the one the telegraph actually points at —
+## BREAK LINE OF SIGHT, or kill them inside the two seconds.
 func _make_beam(mat: StandardMaterial3D, width: float) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, width, 1.0)

@@ -104,6 +104,13 @@ The counted-down execution above stands; what changed is that the reticle became
 - **The countdown is a circle INSIDE the reticle that shrinks from the full aperture to the centre dot over the 2s** — when it kisses the dot, the shot goes. Replaces the outer ring, which read as decoration.
 - **A landed shot flashes "HIT!"** in the scope during the post-shot camera hold (`sniper_shot_hold_s`) — the reward lands in the same view the shot did.
 
+**[AMENDED 2026-08-10, user ruling — DAMAGE DOES NOT BREAK THE FOCUS]**
+Mike: *"the sniper rifle right now is disrupted out of focus if the ufo takes damage. Undo that — the ufo should be able to retain focus and fire even if taking damage."*
+
+The 2026-08-01 interrupt is **deleted, not disabled**. Its argument was sound from the telegraph's side (the beam warns you, so shooting the sniper should be an answer) but the rule it produced was unconditional: *any* chip damage from *any* direction, including a stray round from a fight the sniper was not in, cancelled the commitment. A two-second window that a single machine-gun tick can always cancel is not a commitment test — it is a weapon that only works when nobody is looking, which is the opposite of what the mandatory telegraph is for.
+
+The charge now ends where it always did and nowhere else: **your own trigger** (tap-cancel, weapon retained), **an EMP**, **the slot emptying**, and **death**. The counter-play to being painted is the one the telegraph actually points at — **break line of sight**, or kill them inside the two seconds. Note that with the sniper back to **1 round per grant** (HARVEST_SPEC §11.4a), a charge interrupted for free was also the whole item gone for free.
+
 ### 2.6 Scatter Beam **[NEW 2026-07-31, user spec]**
 **Skill demand:** range management.
 

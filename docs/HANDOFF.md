@@ -49,6 +49,56 @@
 > where it conflicts. It is still accurate about systems the pivot does not touch
 > — controls, aim assist, the swipe, the art pipeline, audio, the shell.
 
+> # 🗺️ IN FLIGHT — LEVEL DESIGN FROM MAP IMAGES (2026-08-10, evening)
+>
+> **Mike is drawing a map by hand tomorrow (2026-08-11). Pick this up when he says
+> the file is ready.** Nothing is built and nothing shipping was touched — this is
+> a new authoring pipeline growing alongside the five procedural arena builders,
+> all of which keep working untouched.
+>
+> **The idea:** a colour-keyed PNG *is* the level file — not a picture to be
+> interpreted by eye, but a data file parsed exactly. Mike draws a top-down plan
+> in a paint program; a builder extrudes it into a playable arena.
+>
+> | File | What it is |
+> |---|---|
+> | **`LEVEL_MAP_SPEC.md`** (repo root) | the authoring contract + how-to. **Read it first.** Status DRAFT — the parser does not exist yet |
+> | `levels/_template_640.png` | the canvas Mike draws on (guides in pink, ignored by the parser) |
+> | `levels/_legend.png` | reference sheet: swatch, hex, meaning, height |
+> | `levels/_make_template.py` | generator for those two PNGs — `python levels/_make_template.py`; re-run if the legend changes |
+>
+> **Contract in one line:** 640×640 PNG, **1 px = 1 world unit**, centre pixel =
+> origin, up = north, play area = the 220 px-radius circle. Nine legend colours —
+> five ground fills, four building tiers, one ignored pink for guides.
+>
+> **The insight that makes it work:** building height is COSMETIC. Saucers fly at a
+> fixed `hover_height` 9 with no manual altitude, so a building is a wall you go
+> *around*, never fly over, and anything clearing ~14 u blocks LOS equally. So the
+> four tiers are skyline; the **footprint** is the gameplay, and the plan view Mike
+> draws *is* the maze the fight happens in. No hidden third dimension.
+>
+> **Deliberately NOT drawn** (the builder derives them from the geography):
+> abductable spots, item placement, respawn pads, the bank, scientist sites, decor,
+> fine contour. That is most of a level's tedium and none of its design, and
+> deriving it keeps the MultiMesh draw-call batching intact (PERFORMANCE.md).
+> Add a marker colour only when a playtest says a derived thing lands wrong.
+>
+> **When Mike hands over the PNG:** parse it programmatically (Python + Pillow are
+> both available) rather than eyeballing it — exact beats interpreted, and it costs
+> about the same. Then write the arena builder that consumes the parse. It must
+> satisfy the SAME contract every arena does: `ground_height(x,z)` ·
+> `district_at(p)` [static] · groups `arena_obstacle` / `respawn_point` · a
+> `DistrictRegen` child fed a slot table · `free_spawn(want)` · `_add_harvest()` ·
+> and `ArtPipeline.declare_palette(...)` first thing in `_enter_tree`.
+>
+> **Told Mike:** draw a ROUGH one first — five minutes, blocky. The first map's job
+> is to test whether the legend has the right colours and whether 440 px feels like
+> enough room, not to be a good level.
+>
+> Open questions are listed at the end of `LEVEL_MAP_SPEC.md` (topography as a
+> second greyscale PNG? building yaw from oriented bounding boxes? where the legend
+> lives so it is never declared twice). None blocks the first map.
+
 > # 🔨 HARVEST BUILD STATE (update this table per step)
 >
 > | Step | Tag | State |
@@ -63,6 +113,78 @@
 > | H7 — the scientist | `h7-scientist` | **done — approved** |
 > | H8 — rival harvest AI | `h8-ai` | **done — approved** |
 > | H9 — all arenas + spec reconciliation | `h9-shell` | **done — approved. THE PLAN IS COMPLETE AND PLAYTESTED** |
+>
+> ## 🆕 UNPLAYED SINCE THE APPROVAL (2026-08-10, after the third flight)
+>
+> Three batches sit on top of the approved build and have **not** been flown:
+>
+> 1. **7.6 the coach** (onboarding). Set `Tuning.coach_once_ever = false` to see
+>    it — it is one-shot and PERSISTED, so a save that has already seen a line
+>    will never show it again.
+> 2. **Four retunes from Mike's four-part note** (this commit):
+>    - **Per-item magazines** — torpedo 3 · MG 100 · sniper 1 · shotgun 2 ·
+>      area blast 2 · shield 1 · turbo 1 · cloak 2 · mine 1 · EMP 1.
+>      **The "every item carries ≥2" floor is RETIRED**, and
+>      `Tuning.item_full_ammo(id)` is now the one map for BOTH slots (the
+>      grant and the HUD pip denominator read it). `item_defensive_charges`
+>      survives only as the fallback for the three sidelined defensives.
+>      ⚠ **Watch for:** whether a one-shot shield/turbo/mine/EMP feels like a
+>      real item or like litter. The counter-argument on the page is that
+>      §11.4 makes a one-shot the fastest reroll you can buy — that is the
+>      thing to feel for.
+>    - **The sniper keeps its focus through damage** — the 2026-08-01 interrupt
+>      is deleted, not disabled. The charge now ends only on your own trigger,
+>      an EMP, the slot emptying, or death.
+>    - **The respawn is a recovery beam** (HARVEST_SPEC §5.5) — `Health` gained
+>      a `recovering` signal that fires `recovery_beam_s` **1.5 s before**
+>      `regenerated`, **carved OUT of the 3 s `respawn_delay`, not added to
+>      it**, so a falter costs exactly what it did. The body forms 70 u up
+>      inside an identity-coloured column (`scripts/recovery_beam.gd`) and
+>      eases down; the camera cuts there via `chase_camera.snap_behind()`.
+>      Rivals get the same treatment. ⚠ **Watch for:** whether the ride reads
+>      as a beam or as a fall, and whether the camera cut is jarring.
+>    - **The bank column stands on the LAND** — it was raycasting and climbing
+>      onto rooftops (up to 29 u of float in Kansas). It now samples the
+>      arena's `ground_height` at the centre + 8 rim points and takes the
+>      lowest, so buildings stand *inside* the light.
+>
+>    Acceptance: **`tests/_probe_recovery.tscn`** (27 checks — magazines,
+>    sniper focus, the beam's timing/landing/cleanup, and the column base
+>    against real rooftops). Run it against any arena:
+>    `--headless tests/_probe_recovery.tscn -- res://tests/kansas_test.tscn`.
+>    PASS on Sector 51 and Kansas; `shell_probe` 41/41; `_probe_coach`,
+>    `_probe_cargo`, `_probe_damage`, `_probe_harvest_ai` all still PASS.
+>
+> 3. **THE CROWD** — the abductables walk, panic and scream (`_probe_crowd`
+>    17/17). Mike's ask: *"make them walk around… scream and throw their hands
+>    in the air and run away when a UFO [abducts] someone near them."*
+>    - **People stroll** around their slot spot, pause, stroll again; **cows
+>      graze**; **vehicles stay parked** (ECONOMY_V2 §3.3). Posed static meshes
+>      + a step BOB — no rigged animation, no new draw calls.
+>    - **A beam taking anyone panics everyone within 22 u**: freeze with hands
+>      up (0.45 s) → scream → run away (5 s) → calm down. The **shotgunner
+>      never flees** and the **scientist never moves**, both on purpose.
+>    - ⚑ **RECORDED VOICE IS NOW A THING IN THIS GAME** — Mike's ruling, the one
+>      exception to the synth-only bank. **45 lines in
+>      `scripts/abductee_lines.gd`; the recording pack is
+>      `audio/voice/README.md`.** Drop `audio/voice/<id>.wav` in, open the
+>      editor once, and that line speaks — no code change. Unrecorded lines
+>      play a synthesised scream and show their text, so **nothing is blocked
+>      and any subset can be recorded in any order**.
+>    - ⚠ **Watch for:** whether the wander is too slow/fast to read; whether
+>      the labels clutter (`speech_bubble_max` 5, `_s` 2.0); whether three
+>      bystander voices per abduction is too many or too few
+>      (`panic_max_voices` / `panic_chatter_chance`). Judge the placeholder
+>      screams from **sampler slots 26–30 + `crowd_demo.wav`**, and judge them
+>      as *"does the field read as a frightened crowd"* — not as *"is that a
+>      person"*, which is the entire reason for the recording session.
+>    - 🔜 **NOT DONE, deliberately: the mothership risers still fly up as white
+>      spheres.** `cargo_hold`'s manifest is `Array[int]` (worth only), so by
+>      upload time *what* you abducted is gone. Deferred because
+>      `mothership_bank.gd` was open in a concurrent session. **The same change
+>      fixes a live bug:** `tractor_beam._on_died` spills every worth-1 entry as
+>      `HUMAN_SCENE`, so abduct a cow, take a falter, and a *person* falls out
+>      of the wreck.
 >
 > ## ✅ THE WHOLE HARVEST IS APPROVED (2026-08-10, third flight)
 >
@@ -558,8 +680,8 @@ Menu → SETTINGS. Arrow/stick LEFT-RIGHT on each row, and press a row to cycle 
 
 ### What changed
 - **`tractor_beam.gd`** is the one grant site (player AND rivals): empty slot → random roll from `OFFENSIVE_POOL` (7 weapons) / `DEFENSIVE_POOL` (8 items); occupied slot → `refill_*` tops the HELD item back to full. `_wants` now uses `slot_wants` — the beam still skips a vehicle only when the slot is full AND topped up (never destroy loot for nothing). Drone cap now just drops drones from the roll (the machine-gun fallback is gone). Sandbox (`dev_infinite_items`) keeps deterministic fly-over-to-choose via the vehicle's `item_id`.
-- **`item_slots.gd` / `rival_slots.gd`**: the defensive slot has AMMO now (`defensive_ammo`) — every defensive grant is `Tuning.item_defensive_charges` **2** deploys, one paid per LB press, slot empties on the LAST (supersedes empty-on-deploy). New `refill_offensive/refill_defensive/slot_wants`.
-- **`Tuning.gd`**: missile 3→**2** · radial 2→**3** · drones 1→**2** · sniper 1→**2** · mothership 1→**2** · MG 150 and scatter 3 unchanged · new `item_defensive_charges` 2 · new `item_full_ammo(id)` — THE id→magazine map (beam grant, beam refill and HUD pips all read it).
+- **`item_slots.gd` / `rival_slots.gd`**: the defensive slot has AMMO now (`defensive_ammo`) — one paid per LB press, slot empties on the LAST (supersedes empty-on-deploy). New `refill_offensive/refill_defensive/slot_wants`. *(⚠ HISTORY: `refill_*`/`slot_wants` died with the refill on 2026-08-10; the flat `item_defensive_charges` **2** died with the per-item magazines the same day — see the UNPLAYED block at the top.)*
+- **`Tuning.gd`**: missile 3→**2** · radial 2→**3** · drones 1→**2** · sniper 1→**2** · mothership 1→**2** · MG 150 and scatter 3 unchanged · new `item_defensive_charges` 2 · new `item_full_ammo(id)` — THE id→magazine map (beam grant, beam refill and HUD pips all read it). *(⚠ HISTORY: every number in this line was superseded on 2026-08-10 by the per-item magazines — torpedo 3 · MG 100 · sniper 1 · scatter 2 · radial 2 · shield/turbo/mine/EMP 1 · cloak 2. `item_full_ammo` survives and now answers for BOTH slots.)*
 - **`combat_hud.gd`**: LB panel shows the defensive count + pip row like RB (was permanent READY); `_ammo_max` delegates to `item_full_ammo`.
 - **`abductable_vehicle.gd`**: `item_ammo()` deleted (the roll decides); `item_id` survives as model dressing + sandbox picker. Arena spawn tables untouched — district item cycles now only pick which MODEL parks where.
 

@@ -92,6 +92,10 @@ const GRUMBLE_GAP_S := 1.4              # the hurt voice complains, it doesn't b
 const VARIANTS := {
 	"gun": 4, "hit": 4, "deflect": 3, "voomp": 3, "boom": 3, "scatter": 3,
 	"torpedo": 2, "sniper": 2, "mine_drop": 2, "blast": 2,
+	# the crowd screams constantly once a harvest is running — this is the
+	# highest-repetition family in the game, so it gets the most takes
+	"scream_yelp": 4, "scream_wail": 4, "scream_cheer": 3, "scream_deadpan": 3,
+	"scream_moo": 3,
 }
 
 ## Menu sounds bake synchronously in _ready (the menu is the first thing that
@@ -109,6 +113,13 @@ const LEVELS := {
 	"blast": 0.9, "blast_far": 0.6, "boom": 1.0, "boom_far": 0.75, "hit": 0.35,
 	"wreck_fall": 0.6,
 	"grumble": 0.6, "special": 0.5, "whoosh": 0.25, "kill": 0.7,
+	# THE CROWD (2026-08-10). Sits UNDER the weapons on purpose: a panicking
+	# field is texture, not information — the moment it competes with the gun
+	# you are mixing a crowd sim. `voice_line` is the level a RECORDED take
+	# plays at (see voice()); it is louder than the synth fallback because a
+	# real voice is the joke and the fallback is a placeholder.
+	"scream_yelp": 0.34, "scream_wail": 0.3, "scream_cheer": 0.32,
+	"scream_deadpan": 0.26, "scream_moo": 0.32, "voice_line": 0.55,
 	# the shell's own voice (2026-08-01): the two match beats sit up with the
 	# kill sting because they ARE the headline moments; the cursor tick is the
 	# quietest thing in the bank on purpose — it must never be the loudest thing
@@ -124,6 +135,8 @@ const FAMILY := {
 	"blast": "boom", "blast_far": "boom", "boom": "boom", "boom_far": "boom",
 	"hit": "boom", "wreck_fall": "boom",
 	"grumble": "voice", "special": "voice", "kill": "voice",
+	"scream_yelp": "voice", "scream_wail": "voice", "scream_cheer": "voice",
+	"scream_deadpan": "voice", "scream_moo": "voice", "voice_line": "voice",
 	"match_start": "ui", "match_end": "ui", "ui_move": "ui", "ui_select": "ui",
 }
 
@@ -261,6 +274,69 @@ func voomp(owner: Node, at: Vector3) -> void:
 	play("voomp", at, pow(2.0, float(semis) / 12.0))
 
 
+## ═══════════════════ THE CROWD'S VOICE (2026-08-10) ═════════════════════════
+## Mike's ruling: the abductees' funny lines are RECORDED, the one sanctioned
+## exception to this file's no-audio-files architecture (DECISIONS.md). The
+## deployment step is dropping `audio/voice/<id>.wav` in and letting Godot
+## import it — no code change, no registration, no list to keep in sync.
+##
+## Until a given line's file exists it still SPEAKS, in the synthesised scream
+## of its tone (see _scream), and the text still shows over the specimen's head.
+## Callers never branch on which one they got, so the recording session can be
+## partial, out of order, or never finished, and the game is playable throughout.
+const VOICE_DIR := "res://audio/voice/"
+
+var _voice_cache := {}                  # id -> AudioStream, or null (negative cache)
+
+
+## Speak one abductee_lines.gd entry at a world point.
+func voice(line: Dictionary, at: Vector3, gain := 1.0) -> void:
+	if line.is_empty():
+		return
+	var rec := _voice_stream(String(line.get("id", "")))
+	if rec != null:
+		# a real take barely varies — pitching a recorded human wide reads as a
+		# chipmunk. The synth fallback varies hard because it has to.
+		_play_stream(rec, at, randf_range(0.97, 1.04), _db("voice_line", gain))
+		return
+	play("scream_%s" % String(line.get("tone", "yelp")), at,
+			randf_range(0.88, 1.14), gain)
+
+
+## Is this line recorded yet? (The voice-coverage probe reads this; nothing in
+## the game needs to know.)
+func voice_recorded(id: String) -> bool:
+	return _voice_stream(id) != null
+
+
+## NEGATIVE-CACHED: an unrecorded line costs ONE ResourceLoader.exists() for the
+## whole match, not one per scream — and most lines are unrecorded most of the
+## time, which is exactly the case that must not touch the disk in a hot loop.
+func _voice_stream(id: String) -> AudioStream:
+	if id == "":
+		return null
+	if _voice_cache.has(id):
+		return _voice_cache[id]
+	var path := VOICE_DIR + id + ".wav"
+	var s: AudioStream = load(path) if ResourceLoader.exists(path) else null
+	_voice_cache[id] = s
+	return s
+
+
+## Play an arbitrary stream through the positional pool — the recorded-voice
+## path. Same pool, same steal order, so a crowd can never out-voice the guns.
+func _play_stream(stream: AudioStream, at: Vector3, pitch: float, db: float) -> void:
+	if stream == null or db <= -79.0:
+		return
+	var p := _pool[_pi]
+	_pi = (_pi + 1) % POOL_3D
+	p.stream = stream
+	p.global_position = at
+	p.pitch_scale = pitch
+	p.volume_db = db
+	p.play()
+
+
 ## A ready-configured looping 3D player (missile whoosh, beam hum). Doppler
 ## rides the physics step — the camera opts in on its side (chase_camera).
 ## Loops are load-bearing for their owners, so a not-yet-baked loop bakes on
@@ -342,7 +418,9 @@ static func synth_names() -> Array:
 			"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
 			"special", "whoosh", "scatter", "kill",
 			"match_start", "match_end", "ui_move", "ui_select",
-			"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far"]
+			"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far",
+			"scream_yelp", "scream_wail", "scream_cheer", "scream_deadpan",
+			"scream_moo"]
 
 
 ## Variant 0 of everything — the canonical take the numbered sampler renders.
@@ -371,6 +449,11 @@ static func synth_v(sound: String, v: int) -> PackedFloat32Array:
 		"grumble": return _grumble()
 		"special": return _special()
 		"kill": return _kill_sting()
+		"scream_yelp": return _scream(v, "yelp")
+		"scream_wail": return _scream(v, "wail")
+		"scream_cheer": return _scream(v, "cheer")
+		"scream_deadpan": return _scream(v, "deadpan")
+		"scream_moo": return _scream(v, "moo")
 		"wreck_fall": return _wreck_fall()
 		"match_start": return _match_start()
 		"match_end": return _match_end()
@@ -1380,6 +1463,113 @@ static func _whoosh() -> PackedFloat32Array:
 			var u := float(i - (n - xf)) / float(xf)
 			out[i] = raw[i + xf] * (1.0 - u) + raw[i + xf - n] * u
 	return _norm(_sat(out, 1.4))
+
+
+## ═══════════════════ THE HUMAN VOICE ════════════════════════════════════════
+## SOURCE-FILTER, which is how a vowel is actually made: the cords make a buzz
+## (a sawtooth, jittered — a clean oscillator reads as a theremin, and that is
+## the single tell that kills synthetic speech), the mouth shapes it with three
+## resonances. One buzz, three numbers, and it says AH or OH or EE.
+##
+## ⚑ PLACEHOLDER BY DESIGN (2026-08-10). Mike's recorded lines replace these
+## per-line as the WAVs land — a screaming person is the one thing in this game
+## a synth cannot do convincingly, and pretending otherwise is how you ship a
+## mix full of theremins. What this MUST do until then is carry the panic: right
+## length, right register, right contour, so the field already reads as a
+## frightened crowd and the recording session is a swap rather than a rebuild.
+##
+## Deliberately OUTSIDE the house grit (hold 1, gentle drive): every other body
+## in the bank runs the 11 kHz sample-hold and a voice through that stops being
+## a voice. Cohesion comes from the ROOM instead — the same _slap the outdoor
+## bangs use, so a scream echoes off the same valley wall the rifle does.
+const VOWELS := {
+	"ah": [730.0, 1090.0, 2440.0],   # "father" — the open scream
+	"aa": [660.0, 1720.0, 2410.0],   # "cat" — brighter, more panic in it
+	"oh": [570.0, 840.0, 2410.0],    # "go" — the dark one; the cow's vowel
+	"ee": [270.0, 2290.0, 3010.0],   # "see" — thin and delighted
+	"uh": [520.0, 1190.0, 2390.0],   # neutral — the deadpan's non-committal noise
+}
+
+
+static func _scream(v: int, tone: String) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 151 + v * 101 + absi(tone.hash()) % 997
+	# defaults are the YELP: short, up, and over before you can react
+	var dur := 0.55
+	var f_start := 190.0
+	var f_peak := 430.0
+	var f_end := 260.0
+	var peak_at := 0.15        # where in the line the pitch tops out
+	var vib_hz := 6.0
+	var vib := 0.035
+	var vowel := "aa"
+	var tract := 1.0           # <1 lengthens the throat: the animal
+	var breath := 0.22         # a scream is half air
+	var room := true
+	match tone:
+		"wail":                # long, falling, doppler-ish — the one going UP
+			dur = 1.15; f_start = 360.0; f_peak = 330.0; f_end = 170.0
+			peak_at = 0.1; vib_hz = 5.2; vib = 0.055; vowel = "ah"; breath = 0.18
+		"cheer":               # rises and STAYS up — this one wanted to be taken
+			dur = 0.9; f_start = 250.0; f_peak = 470.0; f_end = 420.0
+			peak_at = 0.35; vib_hz = 6.5; vib = 0.045; vowel = "ee"; breath = 0.14
+		"deadpan":             # low, flat, unbothered; no room, because the joke
+			dur = 0.7; f_start = 135.0; f_peak = 128.0; f_end = 118.0
+			peak_at = 0.3; vib_hz = 4.0; vib = 0.012; vowel = "uh"
+			breath = 0.1; room = false
+		"moo":
+			dur = 1.0; f_start = 170.0; f_peak = 155.0; f_end = 95.0
+			peak_at = 0.12; vib_hz = 4.4; vib = 0.03; vowel = "oh"
+			tract = 0.58; breath = 0.12
+	# every specimen is a different person: the take's whole voice moves, not
+	# just its noise seed, or four variants still read as four
+	f_start *= rng.randf_range(0.88, 1.14)
+	f_peak *= rng.randf_range(0.88, 1.14)
+	f_end *= rng.randf_range(0.9, 1.1)
+	dur *= rng.randf_range(0.9, 1.12)
+	tract *= rng.randf_range(0.94, 1.07)
+
+	var n := int(dur * MIX_RATE)
+	var src := PackedFloat32Array()      # THE CORDS
+	src.resize(n)
+	var ph := 0.0
+	var drift := 0.0
+	for i in n:
+		var u := float(i) / float(n)
+		var t := float(i) / float(MIX_RATE)
+		var f: float
+		if u < peak_at:
+			f = lerpf(f_start, f_peak, u / maxf(peak_at, 0.001))
+		else:
+			f = lerpf(f_peak, f_end, pow((u - peak_at) / maxf(1.0 - peak_at, 0.001), 0.8))
+		f *= 1.0 + vib * sin(TAU * vib_hz * t)
+		drift += (rng.randf_range(-1.0, 1.0) - drift) * 0.002   # slow human wobble
+		f *= 1.0 + 0.02 * drift
+		ph = fmod(ph + TAU * f / MIX_RATE, TAU)
+		src[i] = ph / PI - 1.0
+	var fmt: Array = VOWELS[vowel]       # THE MOUTH
+	var amps := [1.0, 0.62, 0.3]
+	var body := PackedFloat32Array()
+	body.resize(n)
+	for j in 3:
+		var band := _bandpass(src.duplicate(), float(fmt[j]) * tract, 7.0)
+		for i in n:
+			body[i] += band[i] * amps[j]
+	var air := PackedFloat32Array()      # breath, through the same mouth
+	air.resize(n)
+	for i in n:
+		air[i] = rng.randf_range(-1.0, 1.0)
+	air = _bandpass(air, float(fmt[1]) * tract * 1.4, 1.8)
+	for i in n:
+		var u := float(i) / float(n)
+		# a scream STARTS — hard attack, long tail. Calm does not snap on.
+		var atk := 0.12 if tone == "deadpan" else 0.035
+		var fall := 1.1 if tone == "deadpan" else 1.5
+		body[i] = (body[i] + air[i] * breath) * minf(u / atk, 1.0) * pow(1.0 - u, fall)
+	var out := _finish(body, PackedFloat32Array(), 1.5, 1)
+	if not room:
+		return out
+	return _slap(out, 0.09, [[0.15, 0.16, 1200.0], [0.28, 0.08, 700.0]])
 
 
 static func _norm(buf: PackedFloat32Array) -> PackedFloat32Array:

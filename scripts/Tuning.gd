@@ -243,17 +243,34 @@ var scientist_guards := 2                # shotgunners ringing the site — a ca
 # ---- (tractor_beam.gd rolls). Every item still carries ≥2 rounds. ----
 var yield_health_human := 15.0           # DORMANT since H1 (humans are cargo, not health) — kept as the revert dial
 var yield_health_livestock := 30.0       # DORMANT since H1 — ditto
-var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
+var item_mg_rounds := 100                # machine-gun grant: ~5.5s of unbroken hosing at 18/s (2026-08-10 retune: was 150)
 var item_missile_rounds := 3             # torpedo grant (H6, §11.1): 3 rounds, EXACTLY ONE of them
                                          # the lesser missile — shuffled per grant, never a per-shot roll
-var item_defensive_charges := 2          # EVERY defensive item deploys twice per grant (2026-08-01 — the defensive slot has ammo now)
+var item_defensive_charges := 2          # FALLBACK only since the 2026-08-10 per-item pass — the sidelined
+                                         # defensives (decoy / gravity well / plasma trail) still grant this many.
+                                         # The five live ones each declare their own count below.
+
+# ---- PER-ITEM MAGAZINES (2026-08-10 user retune — supersedes both the flat
+# ---- `item_defensive_charges` 2 and the 2026-08-01 "every item carries ≥2"
+# ---- rule). Ammo is how an item is PRICED now, not a uniform floor: the
+# ---- swing-the-fight items (shield · turbo · mine · EMP · sniper) are ONE
+# ---- use, and the ones you spend to stay in a scrap carry more. Emptying the
+# ---- slot is the whole economy (§11.4), so a one-shot item is also the
+# ---- fastest reroll you can buy. ----
+var item_shield_charges := 1
+var item_boost_charges := 1              # "turbo" — star mode
+var item_cloak_charges := 2
+var item_mine_charges := 1
+var item_emp_charges := 1
 
 
-## THE one id → full-magazine map: the beam's grant and the HUD's pip
-## denominator both read this, so a retune can never desync them.
+## THE one id → full-magazine map — BOTH slots since 2026-08-10. The beam's
+## grant (offensive and defensive alike) and the HUD's pip denominator read it,
+## so a retune can never desync them.
 ## Unknown/empty id = 1 (the HUD's single-use fallback).
 func item_full_ammo(id: String) -> int:
 	match id:
+		# offensive
 		"machine_gun": return item_mg_rounds
 		"missile": return item_missile_rounds
 		"radial": return item_radial_charges
@@ -261,6 +278,15 @@ func item_full_ammo(id: String) -> int:
 		"sniper": return item_sniper_rounds
 		"scatter": return item_scatter_rounds
 		# "mothership" dropped at H2 — the strike is cancelled, it is the bank
+		# defensive (the live 5)
+		"shield": return item_shield_charges
+		"boost": return item_boost_charges
+		"mine": return item_mine_charges
+		"cloak": return item_cloak_charges
+		"emp": return item_emp_charges
+		# defensive (SIDELINED — Tuning.legacy_defensives_sidelined); they keep
+		# the old flat count so un-sidelining them changes nothing else
+		"decoy", "gravity_well", "plasma_trail": return item_defensive_charges
 	return 1
 
 
@@ -286,7 +312,7 @@ var radial_damage := 30.0                # per saucer caught AT THE CENTRE — a
 var radial_falloff_min := 0.4            # ...falling linearly to this fraction at the rim (round 4: "less damage the further out")
 var radial_knockback := 40.0             # outward shove, u/s — a STRONG push (user retune: was 26), the escape half of the weapon
 var radial_cooldown := 0.8               # s between charges — both charges can't land in one frame
-var item_radial_charges := 3             # per grant (2026-08-01 random-yield economy: was 2)
+var item_radial_charges := 2             # per grant (2026-08-10 retune: was 3)
 # FX shape (2026-07-27 user call): the VERTICAL half is gone — no shock sphere,
 # no spherical debris. What's left is a fat horizontal slab that spreads along
 # the ground plane: thicker band, wider reach, deeper vertical bite.
@@ -375,7 +401,8 @@ var sniper_turn_settle := 20.0           # /s ease of the turn rate WHILE SCOPED
                                          # the scope wants the turn to ANSWER, not wind up; this is the "starts
                                          # slow" fix's other half
 var sniper_scope_dim := 0.78             # opacity of the blackout outside the scope circle
-var item_sniper_rounds := 2              # shots per grant (2026-08-01 random-yield economy: was 1 — every item carries ≥2)
+var item_sniper_rounds := 1              # shots per grant — ONE shot, the purest commitment weapon in the
+                                         # game (2026-08-10 retune: back to 1; the ≥2 floor is retired)
 
 # ---- Defensive set (4.4 — WEAPONS_SPEC §3: LB deploys, slot empties on
 # ---- deploy (§3.1), vans cycle the whole set. Shield built at 3.3) ----
@@ -468,7 +495,7 @@ var scatter_cone_deg := 12.0             # half-angle of the cone they scatter a
 var scatter_range := 90.0                # u a bolt reaches (2026-07-31 retunes: 30 → 60 "double" → 90 "50% further")
 var scatter_pellet_damage := 3.0         # per bolt that connects (a full point-blank wall is 75)
 var scatter_cooldown := 0.45             # s between blasts (2026-07-31 retune: "shorter reload" — was 0.9)
-var item_scatter_rounds := 3             # blasts per military-vehicle grant
+var item_scatter_rounds := 2             # blasts per military-vehicle grant (2026-08-10 retune: was 3)
 # MOTHERSHIP STRIKE (offensive): a wide continuous beam from orbit onto the
 # point you were aiming at, telegraphed, then it burns for strike_s while
 # CREEPING along your aim line — everyone must run from it, you included.
@@ -500,6 +527,19 @@ var match_time := 180.0                  # s — raised from the 2026-08-01 120s
                                          # by measuring one real cycle and setting the match to ~4 of them.
                                          # The start card reads this, so it announces the length itself
 var respawn_delay := 3.0                 # s wrecked before respawning (was regen_downtime 1.5 — death should sting)
+# ---- THE RECOVERY BEAM (2026-08-10 user ruling: "it should not respawn in a
+# ---- cut scene… it should be regenerated by a mothership or something and
+# ---- transported in a beam to the new respawn"). The arrival is CARVED OUT of
+# ---- respawn_delay, never added to it — the downtime is unchanged, the last
+# ---- stretch of it is just visible now. Control returns at the bottom of the
+# ---- beam, which is also when the saucer becomes targetable again, so the ride
+# ---- down is a free moment of safety, not a helpless one. ----
+var recovery_beam_s := 1.5               # s of the respawn delay spent riding the beam down (must stay
+                                         # under respawn_delay - wreck_tumble_s, or the wreck is still
+                                         # tumbling when its replacement forms)
+var recovery_beam_height := 70.0         # u above the recovery point the saucer forms at — the column's
+                                         # reach. Short of the bank's 140: this is a lift, not a landmark
+var recovery_settle_pow := 2.2           # >1 = falls fast, eases into the hover (the beam setting it down)
 # ---- THE TWO MATCH BEATS (2026-08-01 — JUICE_SPEC §5's last row, the one row
 # ---- on that table with nothing built against it). Both are PRESENTATION ONLY:
 # ---- the intro card blocks nothing (the match runs from frame one — a real 3-2-1
@@ -858,3 +898,56 @@ var relocate_inset := 12.0               # put you back this far INSIDE the rim,
 var oob_grace := 8.0                     # s out of bounds before relocate (user playtest: 0.5 yanked too fast — give a real chance to turn back)
 var relocate_time_cost := 1.0            # s to ramp back to full speed after relocate
 var relocate_start_speed_scale := 0.25   # rolling start — never a dead stop
+
+# ---- THE CROWD (2026-08-10, Mike's session ask: "make them walk around so they
+# ---- look more realistic… scream and throw their hands in the air and run away")
+# The arena carries 80-108 abductables. That number is the whole design
+# constraint here: everything below is written so an ambient crowd costs about
+# what a field of statues cost, because PERFORMANCE.md's budget did not grow.
+# Two levers do the work — walkers past walker_active_range from the camera stop
+# thinking entirely (they are background props; nobody can see them), and the
+# ground raycast that keeps a walker on the terrain is spread over
+# walker_snap_cycle frames instead of running every frame for every walker.
+var crowd_walks := true                  # false = the 2026-08-09 behaviour (everyone a statue) — the revert dial
+var walker_wander_radius := 7.0          # u a person strays from the spot its slot gave it. Small ON PURPOSE: the district_regen slot table is what spreads loot evenly across the map (2026-07-24 abundance ruling), and a wide wander would silently re-cluster it
+var walker_speed := 1.1                  # u/s ambling. Slower than human_walk_speed (3.0) — that one is the diegetic ENTRANCE and wants to be brisk; this is loitering
+var walker_pause_min := 1.2              # s standing still between strolls…
+var walker_pause_max := 5.0              # …to this. Wide, so a crowd never pulses in unison
+var walker_bob_hz := 2.2                 # steps/s of the vertical bob — THE trick that makes a static posed mesh read as walking
+var walker_bob_amp := 0.045              # u of that bob. Bigger looks like hopping; this is a footfall
+var walker_lean := 0.05                  # rad of roll into the step — sells weight for free
+var walker_active_range := 90.0          # u from the camera beyond which a walker freezes solid. Well past the range a person is more than four pixels tall
+var walker_snap_cycle := 6               # frames between a walker's ground raycast (staggered per instance, so ~1/6th of the crowd rays on any frame). At walker_speed that is ~2cm of travel between snaps — invisible
+var livestock_wander_radius := 5.0       # animals graze in a tighter circle than people walk
+var livestock_speed := 0.6               # u/s — a grazing cow barely moves
+var livestock_pause_min := 2.5           # …and stands about a lot more than a person does
+var livestock_pause_max := 9.0
+
+# ---- THE PANIC (same ask). A beam taking someone is the trigger; everyone
+# ---- inside panic_radius freezes, screams, then runs. The freeze is the whole
+# ---- reason it reads: a crowd that simply scatters looks like physics, a crowd
+# ---- that STOPS DEAD and looks up first looks like it understood what it saw.
+var panic_radius := 22.0                 # u from an abduction that panics a bystander
+var panic_freeze_s := 0.45               # s of hands-up staring before the legs work
+var panic_run_s := 5.0                   # s of running away, then back to wandering
+var panic_run_speed := 4.5               # u/s fleeing — faster than the player expects a prop to move, which is the joke
+var panic_livestock_speed := 3.4         # u/s stampede
+var panic_bob_hz := 4.4                  # the bob doubles when running (same trick, faster feet)
+var panic_chatter_chance := 0.3          # chance a panicking BYSTANDER also shouts a line. Not 1.0: twenty people yelling at once is noise, and the abductee's line is the one that must land
+var panic_max_voices := 3                # hard cap on bystander lines per abduction, nearest first — the mix's protection against a crowd out-shouting the guns
+var abductee_speaks := true              # false = the specimen rides up silently (no line, no scream)
+
+# ---- THE SPEECH BUBBLE (the funny line, on screen). Recorded voice is the
+# ---- shipping plan (DECISIONS.md 2026-08-10) but the TEXT ships regardless:
+# ---- it is what makes the joke land at 40 units over engine noise, and it is
+# ---- what carries every line Mike has not recorded yet.
+var speech_bubbles := true               # false = voice only, no text
+var speech_bubble_s := 2.0               # s a line stays up (fades over the last third)
+var speech_bubble_max := 5               # concurrent labels in the world, oldest retired. Label3D is a mesh per line — five is texture, twenty is a wall
+var speech_bubble_size := 0.5            # Label3D font world-size
+var speech_bubble_height := 1.95         # u above the specimen's FEET — the label anchors at
+                                         # its own centre and ModelLib.HUMAN_HEIGHT is 1.5, so
+                                         # anything under ~1.7 lands on the chest and the text
+                                         # tangles with the bodies behind it (caught in the
+                                         # _shot_crowd look-check, first render)
+var speech_bubble_range := 70.0          # u from the camera beyond which a line is not worth a label at all

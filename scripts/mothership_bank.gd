@@ -31,6 +31,11 @@ var _t := 0.0                  # drift clock
 var _timers := {}              # saucer instance id → countdown to next upload
 var _risers: Array = []        # live risers: { "mesh": MeshInstance3D, "t": float }
 
+## The arena's elevation function — the column stands on the LAND, never on
+## whatever the drift happens to be passing over (see _ground_y).
+var _terrain: Node = null
+var _terrain_looked_up := false
+
 var _sheath: MeshInstance3D
 var _sheath_mat: StandardMaterial3D
 var _core: MeshInstance3D
@@ -128,8 +133,22 @@ func _drift(delta: float) -> void:
 	global_position = Vector3(sin(_t * DRIFT_A) * r, 0.0, sin(_t * DRIFT_B + 1.7) * r)
 
 
+## THE COLUMN STANDS ON THE GROUND, NOT ON THE ROOFS (2026-08-10 user report:
+## "if it hits a building, it goes up on the building… the edges, which would
+## naturally go down around the sides of the building, are elevated up off the
+## ground"). The old base was ONE downward ray from the centre, so any solid it
+## landed on — a hangar, a barn, a container stack — jacked the whole 12u disc
+## up to that roof, ring and all, and the light stopped at the rooftop instead
+## of pouring down past it.
+##
+## Two changes, one idea: sample the LAND (`ground_height`, which knows nothing
+## about props) rather than raycasting whatever is in the way, and sample the
+## RIM as well as the centre, taking the LOWEST. A beam is a shaft of light — it
+## should reach the deepest ground it touches and let buildings stand inside it,
+## which is also the failure that reads best: sinking a hand's width into a rise
+## is invisible, floating a body-length over flat ground is the complaint above.
 func _place_column() -> void:
-	var gy := _ground_y(global_position)
+	var gy := _base_y()
 	var top := Tuning.bank_altitude
 	var centre := Vector3(global_position.x, gy + top * 0.5, global_position.z)
 	_sheath.global_position = centre
@@ -235,7 +254,36 @@ func _step_risers(delta: float) -> void:
 		mat.albedo_color.a = 0.9 * (1.0 - t * t)
 
 
+## Lowest land under the disc: the centre plus RIM_SAMPLES points around the
+## rim. Pure arithmetic when the arena exposes ground_height (every one of ours
+## does), so the whole thing costs less than the single ray it replaced.
+const RIM_SAMPLES := 8
+
+func _base_y() -> float:
+	var lowest := _ground_y(global_position)
+	var r := Tuning.bank_radius
+	for i in RIM_SAMPLES:
+		var a := TAU * float(i) / float(RIM_SAMPLES)
+		lowest = minf(lowest, _ground_y(global_position
+				+ Vector3(cos(a) * r, 0.0, sin(a) * r)))
+	return lowest
+
+
+## The LAND at a point. The arena's own elevation function is the authority —
+## it describes terrain and nothing else, which is exactly the question here.
+## The ray is only the fallback for a scene with no arena above us (test beds);
+## it can still be fooled by a prop, and that is acceptable there.
 func _ground_y(at: Vector3) -> float:
+	if not _terrain_looked_up:
+		_terrain_looked_up = true
+		var n: Node = get_parent()
+		while n != null:
+			if n.has_method("ground_height"):
+				_terrain = n
+				break
+			n = n.get_parent()
+	if _terrain != null:
+		return _terrain.ground_height(at.x, at.z)
 	var query := PhysicsRayQueryParameters3D.create(
 			Vector3(at.x, 90.0, at.z), Vector3(at.x, -120.0, at.z))
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)

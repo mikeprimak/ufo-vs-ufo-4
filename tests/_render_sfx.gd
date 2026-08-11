@@ -37,7 +37,17 @@ extends Node
 ##        21 gun_start (the stream opening) · 22 gun_tail (the stream closing) ·
 ##        23 wreck_fall (the dying saucer, hands over to the boom) ·
 ##        24 boom_far · 25 blast_far (what play() swaps in past
-##        Tuning.sfx_far_distance — distance eats transients, so these rumble)
+##        Tuning.sfx_far_distance — distance eats transients, so these rumble) ·
+##        — the crowd (2026-08-10), new slots only —
+##        26 scream_yelp · 27 scream_wail · 28 scream_cheer ·
+##        29 scream_deadpan · 30 scream_moo
+##
+## ⚑ JUDGE 26-30 AS PLACEHOLDERS, NOT AS THE SHIPPING SOUND. Mike ruled the
+## abductees' lines are RECORDED (DECISIONS.md 2026-08-10); these carry the
+## panic until the WAVs land, and per-line they stop being used the moment
+## `audio/voice/<id>.wav` exists. The verdict they need is "does the field read
+## as a frightened crowd", not "is that a person" — it is a synth, and the whole
+## reason for the recording session is that it cannot be.
 
 const SfxLib := preload("res://scripts/sfx.gd")
 const RATE := SfxLib.MIX_RATE
@@ -45,7 +55,9 @@ const ORDER := ["beam_loop", "voomp", "swipe", "gun", "sniper", "torpedo",
 		"mine_drop", "deflect", "blast", "boom", "hit", "grumble",
 		"special", "whoosh", "scatter", "kill",
 		"match_start", "match_end", "ui_move", "ui_select",
-		"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far"]
+		"gun_start", "gun_tail", "wreck_fall", "boom_far", "blast_far",
+		"scream_yelp", "scream_wail", "scream_cheer", "scream_deadpan",
+		"scream_moo"]
 const REPEAT_GAP := 0.35
 const SOUND_GAP := 0.8
 
@@ -90,6 +102,7 @@ func _ready() -> void:
 	_save(dir.path_join("sfx_variants.wav"), variants)
 
 	_save(dir.path_join("combat_demo.wav"), _combat_demo())
+	_save(dir.path_join("crowd_demo.wav"), _crowd_demo())
 
 	var run := PackedFloat32Array()
 	var voomp: PackedFloat32Array = SfxLib.synth("voomp")
@@ -118,6 +131,49 @@ func _ready() -> void:
 	run = _overlay(run, hum, 0)
 	_save(dir.path_join("voomp_run_demo.wav"), run)
 	get_tree().quit()
+
+
+## ONE ABDUCTION, EVERYTHING THAT SPEAKS DURING IT, mixed at LEVELS — the
+## question this file exists to answer is NOT "is that a convincing scream" (it
+## is a synth; see the header) but "can I still hear the beam, the voomp and the
+## guns underneath a panicking field". That is the balance that decides
+## Tuning.panic_max_voices and panic_chatter_chance, and it is un-judgeable one
+## sound at a time.
+func _crowd_demo() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var events := [
+		[0.30, "scream_yelp", 0, 1.06],       # the beam catches somebody
+		[0.55, "scream_wail", 0, 0.98],       # …and they realise where they're going
+		[0.72, "scream_yelp", 1, 1.11],       # the neighbours, rationed to three
+		[1.05, "scream_moo", 0, 1.0],
+		[1.40, "scream_cheer", 0, 1.03],
+		[1.95, "voomp", 0, 1.0],              # the catch lands
+		[2.35, "scream_deadpan", 0, 1.0],     # …and one of them is unimpressed
+		[3.10, "gun", 0, 1.0], [3.20, "gun", 1, 1.0], [3.30, "gun", 2, 1.0],
+		[3.55, "scream_yelp", 2, 0.94],       # can you still hear the gun?
+		[4.10, "boom", 0, 1.0],
+	]
+	for e in events:
+		var buf: PackedFloat32Array = SfxLib.synth_v(e[1], e[2])
+		if absf(float(e[3]) - 1.0) > 0.001:
+			buf = _repitch(buf, float(e[3]))
+		var g: float = SfxLib.LEVELS[e[1]]
+		for i in buf.size():
+			buf[i] *= g
+		out = _overlay(out, buf, int(float(e[0]) * RATE))
+	# the sustained beam hum under the whole grab, as tractor_beam runs it
+	var hum_raw: PackedFloat32Array = SfxLib.synth("beam_loop")
+	var hum := PackedFloat32Array()
+	while hum.size() < int(2.1 * RATE):
+		hum.append_array(hum_raw)
+	hum = hum.slice(0, int(2.1 * RATE))
+	var hg: float = SfxLib.LEVELS["beam_loop"]
+	for i in hum.size():
+		var u := float(i) / float(hum.size())
+		hum[i] *= hg * minf(u / 0.06, 1.0) * minf((1.0 - u) / 0.12, 1.0)
+	out = _overlay(out, hum, int(0.15 * RATE))
+	out = _gap(out, 0.8)
+	return out
 
 
 ## THE ONE-WORLD LISTEN: a scripted skirmish mixed at LEVELS, exactly how the

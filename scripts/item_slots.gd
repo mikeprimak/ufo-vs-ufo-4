@@ -12,9 +12,11 @@ extends Node
 ## RANDOM item of the category — spend to empty, then take what the roll
 ## gives. The roll lives in tractor_beam._on_abducted (the one grant site,
 ## shared with rivals); this node only banks what it's told.
-## The DEFENSIVE slot carries ammo too now (Tuning.item_defensive_charges
-## deploys per grant) — it empties when the last charge is spent, not on the
-## first deploy.
+## The DEFENSIVE slot carries ammo too — it empties when the last charge is
+## spent, not on the first deploy. Since 2026-08-10 the count is PER ITEM and
+## comes from the same `Tuning.item_full_ammo(id)` map the offensive slot uses
+## (shield/turbo/mine/EMP 1, cloak 2) — the flat "every item carries ≥2" floor
+## is retired.
 ## There is no default weapon: the machine gun is a regular ammo item like
 ## everything else. The firing engines (MachineGun/MissileLauncher) stay
 ## separate components — they ask this node who owns the trigger and pay ammo
@@ -60,7 +62,7 @@ func grant_defensive(id: String) -> bool:
 	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
-	defensive_ammo = Tuning.item_defensive_charges
+	defensive_ammo = Tuning.item_full_ammo(id)
 	changed.emit()
 	return true
 

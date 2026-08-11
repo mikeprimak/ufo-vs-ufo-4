@@ -22,6 +22,35 @@ const PEOPLE := [
 	"Male_PickingUp", "Female_PickingUp",
 	"Male_Standing_CoveringEyes", "Female_Standing_CoveringEyes",
 ]
+
+## THE POSE SET (2026-08-10 — the crowd walks and panics). The pack's people are
+## POSED STATIC MESHES, not rigged animation, and that is enough: a walking pose
+## sliding forward under a step bob reads as walking at every distance this game
+## ever shows a person at (human.gd owns the bob). What matters here is that a
+## given specimen keeps ONE BODY through every pose — swapping a man's panic for
+## a woman's run is the kind of flicker you can't un-see, so the set is keyed by
+## figure and a pose change never re-rolls it.
+##
+## Poses are swapped by assigning a different mesh to the SAME MeshInstance3D
+## (set_pose below), which costs a resource-pointer write and nothing else: no
+## new nodes, no new draw calls, and the palette's material_override /
+## surface-override survives untouched because every merged people mesh is
+## one surface carrying the same kind of material.
+const PEOPLE_POSES := {
+	"Male": {
+		"idle": "Male_Standing", "walk": "Male_Walking", "run": "Male_Running",
+		"look": "Male_LookingUp", "cover": "Male_Standing_CoveringEyes",
+		"pick": "Male_PickingUp",
+	},
+	"Female": {
+		"idle": "Female_Standing", "walk": "Female_Walking", "run": "Female_Running",
+		"look": "Female_LookingUp", "cover": "Female_Standing_CoveringEyes",
+		"pick": "Female_PickingUp",
+	},
+}
+## What an unbothered person is doing when you find them. Weighted toward
+## standing: a field where everyone is looking up has already seen a saucer.
+const IDLE_POSES := ["idle", "idle", "idle", "pick", "look"]
 const TANKS := ["Tank", "Tank2", "Tank3", "Tank4"]
 const CARS := ["NormalCar1", "NormalCar2", "SUV", "Taxi", "Cop", "SportsCar", "SportsCar2"]
 ## Animals fit by HEIGHT (a pig is not a scaled-down horse).
@@ -170,10 +199,23 @@ static func _merge(src: Mesh, path: String) -> Mesh:
 ## the pickup dresser, left off for arena decor that reads per-surface colours.
 static func fitted(path: String, size: Vector3, uniform := false,
 		merge := false) -> Node3D:
-	var m := merged_mesh(path) if merge else mesh(path)
 	var mi := MeshInstance3D.new()
-	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	apply_fit(mi, path, size, uniform, merge)
+	var root := Node3D.new()
+	root.add_child(mi)
+	return root
+
+
+## The fit itself, on an EXISTING instance — mesh, scale and the offset that
+## puts the model's base at the wrapper's y=0. Split out of `fitted` so a pose
+## change can re-fit in place (each pose's AABB differs: a running figure is
+## shorter and longer than a standing one, and without the re-fit it would sink
+## into the ground or hover).
+static func apply_fit(mi: MeshInstance3D, path: String, size: Vector3,
+		uniform := false, merge := false) -> void:
+	var m := merged_mesh(path) if merge else mesh(path)
+	mi.mesh = m
 	var aabb := m.get_aabb()
 	var s: Vector3
 	if uniform:
@@ -186,9 +228,6 @@ static func fitted(path: String, size: Vector3, uniform := false,
 	mi.scale = s
 	var c := aabb.get_center()
 	mi.position = Vector3(-c.x * s.x, -aabb.position.y * s.y, -c.z * s.z)
-	var root := Node3D.new()
-	root.add_child(mi)
-	return root
 
 
 ## Uniform fit by the mesh's LONGEST horizontal axis (vehicle/animal length),
@@ -235,14 +274,51 @@ static func dress_pickup(root: Node3D) -> void:
 			wrapper = fitted("res://assets/models/animals/%s.obj" % pick,
 					Vector3.ONE * float(ANIMALS[pick]), true, true)
 		_:
-			wrapper = fitted("res://assets/models/people/%s.obj"
-					% PEOPLE[randi() % PEOPLE.size()],
+			# ONE FIGURE PER SPECIMEN, and every pose comes from that figure's
+			# set (see PEOPLE_POSES) — the pose can change a hundred times; the
+			# person may not.
+			var keys: Array = PEOPLE_POSES.keys()
+			var figure: String = keys[randi() % keys.size()]
+			var poses: Dictionary = PEOPLE_POSES[figure]
+			var start: String = IDLE_POSES[randi() % IDLE_POSES.size()]
+			wrapper = fitted(_person_path(poses[start]),
 					Vector3.ONE * HUMAN_HEIGHT, true, true)
+			root.set_meta("pose_set", poses)
+			root.set_meta("pose_mesh", wrapper.get_child(0))
+			root.set_meta("pose_now", start)
 	for child in body.get_children():
 		if child is MeshInstance3D and not KEEP_ACCENTS.has(String(child.name)):
 			body.remove_child(child)
 			child.free()
 	body.add_child(wrapper)
+
+
+static func _person_path(name: String) -> String:
+	return "res://assets/models/people/%s.obj" % name
+
+
+## Swap a dressed human to another pose from its own figure's set. Silently
+## no-ops for anything with no pose set (livestock, vehicles, the primitive
+## fallback) so every caller can ask unconditionally — the crowd code should not
+## have to know what a given abductable is wearing.
+## Returns true if the pose actually changed.
+static func set_pose(root: Node3D, pose: String) -> bool:
+	if not root.has_meta("pose_set") or String(root.get_meta("pose_now")) == pose:
+		return false
+	var poses: Dictionary = root.get_meta("pose_set")
+	if not poses.has(pose):
+		return false
+	var mi := root.get_meta("pose_mesh") as MeshInstance3D
+	if mi == null or not is_instance_valid(mi):
+		return false
+	apply_fit(mi, _person_path(poses[pose]), Vector3.ONE * HUMAN_HEIGHT, true, true)
+	root.set_meta("pose_now", pose)
+	return true
+
+
+## Does this specimen have poses at all? (human.gd asks once, at spawn.)
+static func has_poses(root: Node3D) -> bool:
+	return root.has_meta("pose_set")
 
 
 static func _tank_path(item_id: String) -> String:

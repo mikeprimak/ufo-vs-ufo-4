@@ -10,6 +10,7 @@ func _ready() -> void:
 			"Hoover an olive MILITARY vehicle -> RB becomes a RANDOM weapon (ammo-",
 			"limited, slot empties at zero); while RB is stocked the beam LEAVES ",
 			"vehicles parked (occupied slot = locked, no refill). White VAN -> LB ",
-			"random defensive, %d deploys; same lock. " % Tuning.item_defensive_charges,
+			"random defensive (1 deploy, or %d for the cloak); same lock. " %
+			Tuning.item_cloak_charges,
 			"Humans and cows are CARGO (H1): the hold fills to %d, then the beam " %
 			Tuning.cargo_hold_cap, "leaves them parked.")
