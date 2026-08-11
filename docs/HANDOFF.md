@@ -2,6 +2,57 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> # 🗓 2026-08-11 — **WHAT COMES AFTER THE HARVEST: a design conversation, no code.**
+>
+> Mike asked how a 12-mission campaign should be structured, and what brings a
+> player back after twenty years. The session produced **two new root specs and two
+> new ROADMAP phases. Nothing was built and nothing existing changed.**
+>
+> | File | What it is | Status |
+> |---|---|---|
+> | **`CAMPAIGN_SPEC.md`** | the missions, three acts of four | CONVERSATION — one ruling landed |
+> | **`DAILY_RUN_SPEC.md`** | the seeded daily run, the global leaderboard, run recording | CONVERSATION — fourth pass |
+>
+> **Mike's ruling: "campaign is on ramp."** The campaign is not the product — the
+> **seeded daily run** is. Five consequences in `CAMPAIGN_SPEC` §1.1: nothing may be
+> locked behind the campaign · twelve missions is now under real pressure (an
+> on-ramp wants to be short) · Act 3 is a showroom for free-play parameters, not a
+> difficulty climax · the last mission ends on a door, not credits · completion is
+> no longer the success metric. It does **not** license under-building it.
+>
+> **The daily run:** one arena, one seed, five minutes, one number. The world is a
+> pure function of the UTC date, so **everyone on Earth flies the identical run with
+> no server involved** — arithmetic agrees, not infrastructure. Mike then asked for
+> a **global leaderboard** (reversing the spec's own §9 rejection, worked through in
+> §12) and for the **leader's run to be watchable** (§13).
+>
+> **The three things a future session must not get wrong:**
+>
+> 1. **Per-stream RNGs, not one global seed** (§3). A single shared generator's
+>    sequence depends on how many times each system has drawn, which depends on
+>    play — so a pilot who fires more bullets gets different item rolls. It looks
+>    like it works, passes a casual test, and is wrong. `tests/daily_probe.tscn`
+>    exists to catch exactly this, because it rots *silently*.
+> 2. **Record a tape, not inputs** (§13.1). Input replay needs the deterministic sim
+>    `DAILY_RUN_SPEC` §2 explicitly declines to build; a desynced replay is fiction
+>    claiming to be evidence. Transforms at 20 Hz can't desync — nothing is running.
+> 3. **The seed only reproduces a world within one build** (§5.2). Stamp the build
+>    everywhere. **A balance patch invalidates every score ever set** — which is why
+>    Phase 10 is gated behind the unplayed playtest batch rather than started now.
+>
+> ✅ **STEAM CONFIRMED (Mike, 2026-08-11)** — §11 Q7 answered, and it settles three
+> problems at once: the leaderboard's hosting/identity/moderation (§12.1), and
+> **tape hosting too**, since Steam attaches UGC files to leaderboard entries
+> natively. Two consequences to carry forward: GodotSteam ships per-platform
+> binaries so **7.7's export step grows**, and **the HTML5 demo gets local bests
+> only** — a browser build can't reach Steamworks, and a parallel backend for the
+> demo reintroduces every cost §9 rejected.
+>
+> **Next action is still not code.** Both specs remain conversation status with open
+> questions at their ends (twelve missions or eight · best-attempt or first-attempt
+> board · the coach reconciliation). And the playtest queue — 7.6 onboarding · the
+> four-part retune · THE CROWD — gates everything in Phase 10 regardless.
+
 > # 🛸 2026-08-10 — **THE GAME PIVOTED. READ THIS BEFORE ANYTHING ELSE.**
 >
 > **The deathmatch is over.** After a long design conversation Mike pivoted the
