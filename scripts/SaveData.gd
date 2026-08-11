@@ -35,6 +35,14 @@ const SAVE_PATH := "user://save.cfg"
 var best_results := {}
 var settings := {}
 
+## ONE-SHOT TEACHING (ROADMAP 7.6, ONBOARDING_SPEC §1) — teach id → true for
+## every line the player has already been shown. This is the whole reason the
+## coach can be unmissable without ever being a nag: a lesson is posted once, in
+## the moment it first matters, and then never again for that player, across
+## sessions. It is NOT progression — nothing here unlocks, scores or ranks
+## anything, and losing the file costs a returning player six sentences.
+var taught := {}
+
 var _defaults := {}
 var _loaded := false
 
@@ -83,6 +91,9 @@ func load_data() -> void:
 	var best = cfg.get_value("results", "best", {})
 	if best is Dictionary:
 		best_results = best
+	var seen = cfg.get_value("coach", "taught", {})
+	if seen is Dictionary:
+		taught = seen
 
 
 func save_data() -> void:
@@ -90,6 +101,7 @@ func save_data() -> void:
 	for key in settings:
 		cfg.set_value("settings", key, settings[key])
 	cfg.set_value("results", "best", best_results)
+	cfg.set_value("coach", "taught", taught)
 	cfg.save(SAVE_PATH)
 
 
@@ -157,6 +169,31 @@ func record_match(arena_id: String, banked: int, rank: int) -> bool:
 func best_for(arena_id: String) -> Dictionary:
 	var entry: Variant = best_results.get(arena_id)
 	return entry if entry is Dictionary else {}
+
+
+# ------------------------------------------------------------ teaching ---
+## Has this player already been shown `id`? (ROADMAP 7.6.)
+func has_taught(id: String) -> bool:
+	return bool(taught.get(id, false))
+
+
+## Remember that `id` has been shown. Written straight through, like a setting:
+## six writes in a player's lifetime, on a file under a kilobyte, and the
+## alternative loses the flag to any exit that isn't the results screen — which
+## would show a first-timer the same line twice on their second run.
+func mark_taught(id: String) -> void:
+	if taught.has(id):
+		return
+	taught[id] = true
+	save_data()
+
+
+## Forget every lesson — the coach starts over. Used by the probe, and it is the
+## non-destructive way to re-see the teaching (deleting the save would also drop
+## settings and arena bests). See also `Tuning.coach_once_ever`.
+func forget_teaching() -> void:
+	taught.clear()
+	save_data()
 
 
 ## Back to shipping values, forgetting the save file's settings section.

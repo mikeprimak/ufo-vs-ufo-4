@@ -250,6 +250,19 @@ func _loads() -> void:
 		# would mean two drifting deposit points and a broken compass)
 		var banks := get_tree().get_nodes_in_group("bank").size()
 		_ck("round%d_one_bank" % r, banks == 1, "banks=%d" % banks)
+		# 7.6: the coach is wired in the REAL player scene, not just in its own
+		# probe — it teaches through the banner beside it, so a rename or a move
+		# of either node silently un-teaches the whole game
+		var players := get_tree().get_nodes_in_group("player")
+		var coach: Node = null
+		if not players.is_empty():
+			coach = players[0].get_node_or_null("AimSystem/UI/Coach")
+		var wired: bool = coach != null
+		if coach != null:
+			for part in ["_cargo", "_health", "_slots", "_intro"]:
+				wired = wired and coach.get(part) != null
+		_ck("round%d_coach_wired" % r, wired,
+				"coach=%s" % ("missing" if coach == null else "unwired"))
 		if not _headless():
 			_ck("round%d_camera_current" % r,
 					get_viewport().get_camera_3d() != null)

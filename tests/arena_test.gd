@@ -21,8 +21,8 @@ func _ready() -> void:
 			Tuning.cargo_hold_cap,
 			"number), fly the drifting beam column, and upload one specimen ",
 			"per half-second: each banks a point AND heals — the ONLY heal in ",
-			"the game. Rivals still run the dumb deathmatch brain until H8; ",
-			"they fill holds by accident and never bank. ",
+			"the game. Rivals play the same loop — they harvest, they run for ",
+			"the bank when hurt or loaded, and they hunt whoever is carrying. ",
 			"F3 = FPS overlay (perf check!). R = relocate; R = play again.")
 
 

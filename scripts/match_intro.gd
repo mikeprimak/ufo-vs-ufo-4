@@ -147,6 +147,14 @@ func announce(text: String, tint: Color) -> void:
 	queue_redraw()
 
 
+## Is the banner line free to take a post? (7.6 — the coach queues on this so a
+## lesson can never stomp SCIENTIST SPOTTED, or be stomped by it.) The count-in
+## counts as busy: a note posted under the 3·2·1 is drawn by nobody and its own
+## clock is frozen, so it would surface late and out of context.
+func note_free() -> bool:
+	return _note < 0.0 and _t < 0.0
+
+
 func _tick_note(delta: float) -> void:
 	if _note < 0.0:
 		return
@@ -254,10 +262,23 @@ func _draw_header(cx: float, vp: Vector2, u: float) -> void:
 	# minutes only, and the user's own wording: the round is a whole number of
 	# them, and a "2:00" would read as a clock — there is already a clock.
 	# H3: the header announces THE HARVEST — the quota is the win condition,
-	# and it is the one number a new player needs before the first bank run.
+	# and it is the one number a new player needs before the first run home.
+	#
+	# ⚑ IT SAYS *SEND*, NOT *BANK* (Mike, 2026-08-10: "the phrase 'bank it' is
+	# not to be used — we're going to use the phrasing SEND IT TO THE
+	# MOTHERSHIP"). This card is the FIRST words of the match and the coach's
+	# lines are the next ones; teaching two different verbs for one action, four
+	# seconds apart, is exactly the confusion 7.6 exists to remove.
 	var mins: int = int(maxf(1.0, round(Tuning.match_time / 60.0)))
-	_centred("THE HARVEST  ·  BANK %d TO WIN  ·  %d MIN" % [Tuning.harvest_quota, mins],
-			Vector2(cx - travel, y), HEAD_PX, Color(0.94, 0.97, 1.0, a), true)
+	var head := "THE HARVEST  ·  SEND %d TO THE MOTHERSHIP  ·  %d MIN" \
+			% [Tuning.harvest_quota, mins]
+	# the longer wording can outrun a narrow window, so the face steps down to
+	# fit rather than running off both edges (combat_hud's _fit_px precedent)
+	var px := HEAD_PX
+	while px > 20 and _bold.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			px).x > vp.x * 0.92:
+		px -= 2
+	_centred(head, Vector2(cx - travel, y), px, Color(0.94, 0.97, 1.0, a), true)
 	var w: float = 250.0 * slide
 	draw_rect(Rect2(cx - w, y + 20.0, w * 2.0, 3.0),
 			Color(_tint.r, _tint.g, _tint.b, a * 0.55))

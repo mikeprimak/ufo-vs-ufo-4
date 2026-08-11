@@ -251,6 +251,85 @@
 > steal). Sandbox (`dev_infinite_items`) behaviour unchanged: beam grabs
 > everything, grants replace, vehicles stay a deterministic weapon picker.
 
+> # 🎓 2026-08-10 — **7.6 ONBOARDING BUILT (⏳ UNPLAYED).** The last Phase-7 design step.
+>
+> **New spec: `ONBOARDING_SPEC.md` (repo root).** New script: `scripts/coach.gd`,
+> at `AimSystem/UI/Coach` beside the banner it posts through. New probe:
+> `tests/_probe_coach.tscn` (18/18). `shell_probe` is **41/41** — it now checks
+> the coach is wired in the REAL player scene on every arena load.
+>
+> **What it is: six one-shot sentences, and that is the entire teaching surface.**
+> The deathmatch honoured `PROJECT_BRIEF` pillar 1 ("no tutorial required") for
+> free — shoot the saucer, get a point. THE HARVEST does not: a capped hold, a
+> roving bank, banking as the only heal, notch falters that spill everything, and
+> an item economy whose central rule is a *refusal*. None of it was ever taught,
+> because it was built for the person who designed it.
+>
+> Each line is posted through `match_intro.announce()` — the H7 event banner —
+> the first time its situation arises, and **never shown to that player again**,
+> persisted in `user://save.cfg` under `[coach]`:
+>
+> | id | fires when | line |
+> |---|---|---|
+> | `first_cargo` | first specimen ever aboard | SPECIMEN ABOARD · SEND IT TO THE MOTHERSHIP |
+> | `item_taken` | first item ever fills a slot | WEAPON PICKED UP / DEFENSIVE ITEM PICKED UP |
+> | `hold_full` | **EVERY TIME** the hold fills | CARGO HOLD FULL · RETURN TO MOTHERSHIP BEAM |
+> | `first_bank` | first specimen ever sent up | SENT TO THE MOTHERSHIP · THE ONLY HEAL IN THE GAME |
+> | `hurt_no_heal` | hurt, having never sent any up | SEND ABDUCTED ITEMS TO THE MOTHERSHIP TO HEAL YOUR UFO |
+> | `first_falter` | your first knockdown | PERMANENT DAMAGE TAKEN · YOUR CARGO IS LOST |
+>
+> **⚑ MIKE RULED THE WORDING (2026-08-10), and three of those are LANGUAGE RULES
+> that bind the whole game, not just the coach:**
+> - **"BANK IT" is not to be used anywhere.** The action is **SEND IT TO THE
+>   MOTHERSHIP**, one verb everywhere it is named. **The intro card changed with
+>   it** — `THE HARVEST · BANK 20 TO WIN` is now `SEND %d TO THE MOTHERSHIP`,
+>   because the card is the first words of the match and the coach's lines are
+>   the next ones; two verbs for one action four seconds apart is exactly the
+>   confusion 7.6 exists to remove. (The header now steps its face size down to
+>   fit, so the longer string is safe on a narrow window.) **⚠ STILL SAYING
+>   BANKED, awaiting a call:** the HUD's `BANKED n/20`, the results board column,
+>   and the `banked` save key — those are the score NOUN, not the verb.
+> - **The item line does not say LOCKED**, it says what you picked up. ⚠ Worth
+>   knowing this was a trade: the LOCK rule (an occupied slot refuses loot at any
+>   ammo level) is now **unstated**, and it is the one rule in the game that
+>   reads as a bug. Smallest fix if it wants it back: a second clause in
+>   `coach.gd`'s `ITEM_LINES`.
+> - **"NOTCH" is not a player-facing word.** The knockdown line names its costs.
+>
+> **⚑ THE FULL HOLD IS AN ALERT, NOT A LESSON** (Mike: *"it should say that every
+> time your hold is full, not just the very first time"*). It is the only line
+> outside the one-shot system: never written to the save, and it does NOT spend
+> the per-match lesson cap — one greedy run would otherwise eat a first-timer's
+> whole budget of real teaching.
+>
+> **⚑ HOW TO PLAYTEST IT.** The flags are saved, so a second run teaches nothing.
+> Set **`Tuning.coach_once_ever = false`** to make every lesson fire once per
+> MATCH instead of once per save — that is the playtest setting. (`SaveData.
+> forget_teaching()` is the other way; deleting `user://save.cfg` also drops your
+> settings and arena bests.) Note `_probe_coach` calls `forget_teaching()` on the
+> way out, so running it clears the flags on this machine too.
+>
+> **Dials:** `coach_enabled` · `coach_once_ever` · `coach_max_per_match` (2 —
+> six lessons exist, but a first match that narrates itself is the tutorial this
+> step avoids; a withheld lesson is NOT marked taught, so it keeps for next time)
+> · `coach_hurt_frac`.
+>
+> **A bug the build found and fixed:** "below half your health" is UNREACHABLE.
+> Damage clamps at the notch, so health inside a segment only ever falls from its
+> top to 3/4 of it — `coach_hurt_frac` is a fraction of the SEGMENT's span. Worth
+> remembering for any future rule phrased as a fraction of the bar.
+>
+> **Deliberately NOT built** (flagged, not forgotten): **HARVEST_SPEC §9's leader
+> hull marker** — *"the match leader carries a marker on the hull"* 〔ASSUMED,
+> proposed and unopposed〕 — was never built and is the natural next step; it is
+> legibility, not onboarding (veterans ask "who do I stop" too), and the
+> scientist's carrier tell is the pattern to copy. And **a pause menu**:
+> `player_ufo.gd:252` still reads *"until a real pause menu exists, Esc frees the
+> mouse"* — a 7.7 shipping gap.
+>
+> **Also struck:** the arena intro text still said rivals *"run the dumb
+> deathmatch brain until H8 and never bank"*, three steps after H8 taught them to.
+
 > # 📒 SESSION INDEX — 2026-08-10 (one sitting, six commits)
 >
 > Everything below in one list, newest last. Each item has its own banner further down and its own DECISIONS entry.
@@ -267,6 +346,8 @@
 > **Two things I got wrong mid-session and corrected in place, both worth knowing about:** I reported a performance REGRESSION that did not exist (the old baseline number doesn't reproduce — see the 7.5 banner), and I built a first-use stall probe that was measuring machine noise and deleted it rather than keep a tool that lies.
 >
 > **Where the project stands: Phases 0-6 complete, Phase 7 has ONE step left (7.6 onboarding), then 7.7 ship.** Unplayed: 7.3 and 7.4.
+>
+> *(Superseded later the same day: PHASE 9 — THE HARVEST was built and approved in full, and **7.6 onboarding is now built too** — see the banners above. **Phase 7's only remaining step is 7.7 SHIP.**)*
 
 ---
 

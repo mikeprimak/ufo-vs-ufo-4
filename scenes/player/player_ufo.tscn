@@ -1,4 +1,4 @@
-[gd_scene load_steps=43 format=3]
+[gd_scene load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://scripts/match_intro.gd" id="24_intro"]
 [ext_resource type="Script" path="res://scripts/saucer_damage.gd" id="25_damage"]
 [ext_resource type="Script" path="res://scripts/cargo_hold.gd" id="26_cargo"]
+[ext_resource type="Script" path="res://scripts/coach.gd" id="27_coach"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -196,6 +197,9 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("24_intro")
+
+[node name="Coach" type="Node" parent="AimSystem/UI"]
+script = ExtResource("27_coach")
 
 [node name="MatchResult" type="Control" parent="AimSystem/UI"]
 anchors_preset = 15

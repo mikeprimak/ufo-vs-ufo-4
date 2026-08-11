@@ -526,6 +526,21 @@ var match_end_anim_s := 1.05             # s for the results screen to assemble 
 var match_warn_s := 10.0                 # s left when the warning fires and the clock starts growing
 var match_warn_count_s := 5.0            # s left when the big centred numerals take over (≤ match_warn_s)
 var match_warn_clock_swell := 0.45       # extra scale on the HUD clock at 0:00 (0.45 = 145% of its normal face)
+# ---- ONBOARDING (ROADMAP 7.6 — ONBOARDING_SPEC.md; teach-by-design, NO tutorial)
+# Six one-shot lines posted through the H7 event banner at the moment each rule
+# first bites. No modal, no gate, no control prompts, and never a second time.
+var coach_enabled := true                # false = the game explains nothing, ever
+var coach_once_ever := true              # true = once per SAVE (the shipping behaviour: a returning player is
+                                         # never narrated). false = once per MATCH — ⚑ THE PLAYTEST SETTING,
+                                         # and how to re-see every line without deleting user://save.cfg
+var coach_max_per_match := 2             # lessons one match may post (§3) — six teaches exist, but a first
+                                         # match that narrates itself is the tutorial this step exists to avoid;
+                                         # the rest keep, because they are one-shot EVER, not one-shot per match
+var coach_hurt_frac := 0.5               # how far DOWN THE CURRENT SEGMENT "no repairs out here" fires — only for a
+                                         # player who has never banked, since banking IS the answer. ⚑ a fraction of
+                                         # the SEGMENT's span, not of the bar: damage clamps at the notch (§5.3), so
+                                         # health inside a segment never falls below 3/4 of its top and a "half your
+                                         # health" threshold could never be reached at all
 # KILL CREDIT IS **SHARED** (2026-07-28, third pass — both halves of the unfair
 # feeling reported, one rule that answers them together). Whoever a saucer's
 # damage ledger says did real work on it gets a kill: the finisher ALWAYS, and

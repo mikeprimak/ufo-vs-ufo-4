@@ -379,6 +379,42 @@ ladder. `shell_probe` asserts this per row. ⚑ *Direction keys CLAMP, pressing 
 at zero volume must not wrap to 100%, so boolean rows are ordered **OFF then ON** without
 exception and LEFT always means "less".
 
+## Onboarding — THE COACH (ROADMAP 7.6, 2026-08-10 — ONBOARDING_SPEC.md)
+
+`PROJECT_BRIEF` pillar 1 is **"no tutorial required"**, and the Harvest is a bigger machine
+than the deathmatch it replaced. The whole teaching surface is **six lines** posted through
+the H7 event banner (`match_intro.announce`) at the moment each rule first bites — no modal,
+no gate, no control prompts. **Five are one-shot lessons** (never a second time for that
+player, ever); **one is a recurring ALERT** — the full hold, which fires *every* time the
+hold fills, never enters the save, and never spends the per-match cap, because it reports the
+state of your ship rather than teaching a rule.
+
+⚑ **LANGUAGE RULINGS (Mike, 2026-08-10), and they bind the whole game, not just the coach:**
+**"BANK IT" is not to be used anywhere** — the action is **SEND IT TO THE MOTHERSHIP**, one
+verb in every line that names it (the intro card was changed from `BANK 20 TO WIN` to
+`SEND 20 TO THE MOTHERSHIP` for the same reason). The item line does **not** say LOCKED — it
+says `WEAPON PICKED UP` / `DEFENSIVE ITEM PICKED UP`. **"NOTCH" is not a player-facing word**
+— the knockdown line names its costs: `PERMANENT DAMAGE TAKEN · YOUR CARGO IS LOST`.
+*(Still using the noun BANKED and awaiting a call: the HUD's `BANKED n/20`, the results board
+column, and the `banked` save key.)*
+
+| Dial | Value | Note |
+|---|---|---|
+| `coach_enabled` | `true` | false = the game explains nothing, ever |
+| `coach_once_ever` | `true` | once per SAVE. **`false` = once per MATCH — the playtest setting**, and how to re-see every line without deleting `user://save.cfg` |
+| `coach_max_per_match` | `2` | LESSONS per match — five exist, but a first match that narrates itself is the tutorial this step avoids; the rest keep, being one-shot EVER, not per match. The full-hold ALERT is outside the cap |
+| `coach_hurt_frac` | `0.5` | how far down the CURRENT SEGMENT "no repairs out here" fires. ⚑ **of the segment's span, not of the bar** — damage clamps at the notch, so health never falls below 3/4 of its segment top and a "half your health" threshold could never be reached at all |
+
+The six, ranked by how badly the game reads without each: `item_taken` (the only rule that
+looks like a BUG — an occupied slot refuses loot at any ammo level) · `hurt_no_heal` (the
+absence of health pickups cannot announce itself; suppressed forever once you have sent
+anything up, because that IS the answer) · `first_cargo` · `first_bank` (the only heal) ·
+`hold_full` (the recurring one) · `first_falter`. Flags live in `user://save.cfg` under
+`[coach]`.
+
+⚑ **It may NAME the pillar of light, it may not POINT at it** — HARVEST_SPEC §3.2 rules that
+the beam IS the compass. No waypoint marker, no off-screen arrow, ever.
+
 ## Crash + wipeout (2026-07-27 user call — the Twisted Metal beat)
 | Value | Start | Notes |
 |---|---|---|
