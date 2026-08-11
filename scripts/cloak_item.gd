@@ -178,7 +178,9 @@ func _build_shell(visual: Node3D) -> void:
 	_ghost.cull_mode = BaseMaterial3D.CULL_BACK
 	_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-	var c := ArtPipeline.body_color(body).lerp(Color(1, 1, 1), 0.35)
+	# H6 (HARVEST_SPEC §10.1): the ghost shell is CLOAK WHITE for everyone —
+	# a cloaking saucer stops broadcasting anything, colour included
+	var c := ArtPipeline.weapon_color("cloak")
 	_ghost.albedo_color = Color(c.r, c.g, c.b, 1.0)
 	_shell = MeshInstance3D.new()
 	_shell.name = "GhostShell"     # ArtPipeline.SKIP_IN_HULL — a repaint leaves it alone

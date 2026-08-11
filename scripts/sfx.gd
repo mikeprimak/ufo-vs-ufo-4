@@ -287,7 +287,8 @@ func db_for(sound: String) -> float:
 ## THE hit-feedback chokepoint subscription: a soft tick at the victim (yes,
 ## even walls — they hit for 1 and the tick is the graze) and the grumble when
 ## YOUR saucer takes a real bite.
-func _on_damage(_attacker: Node, victim: Node, damage: float, _lethal: bool) -> void:
+func _on_damage(_attacker: Node, victim: Node, damage: float, _lethal: bool,
+		_weapon := "") -> void:
 	var v := victim as Node3D
 	if v == null:
 		return

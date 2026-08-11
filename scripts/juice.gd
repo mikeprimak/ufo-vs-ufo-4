@@ -131,7 +131,8 @@ func hit_stop(seconds: float) -> void:
 ## hard you were hit. Damage you DEAL gets nothing — the splatch on their hull and
 ## the hitmarker on your crosshair already report it, and shaking the camera every
 ## machine-gun tick is the "juicy everywhere" failure §2 names.
-func _on_damage(_attacker: Node, victim: Node, amount: float, lethal: bool) -> void:
+func _on_damage(_attacker: Node, victim: Node, amount: float, lethal: bool,
+		_weapon := "") -> void:
 	if victim == null or not victim.is_in_group("player"):
 		return
 	var k := clampf(amount / maxf(Tuning.shake_hit_full_damage, 0.001), 0.0, 1.0)

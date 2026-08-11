@@ -157,10 +157,10 @@ func _can_fire() -> bool:
 func _fire() -> void:
 	_slots.consume_offensive()
 	if not _tinted:
-		# identity paint (2026-07-27): the wave is the firer's colour, so a blast
-		# going off in a furball says WHO panicked
+		# H6 (HARVEST_SPEC §10): the wave is BLAST YELLOW for every firer —
+		# yellow ring going off next to you = area damage, get out of the disc
 		_tinted = true
-		var c := ArtPipeline.body_color(body)
+		var c := ArtPipeline.weapon_color("radial")
 		_ring_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 		_inner_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 		var debris := c.lerp(Color(1, 1, 1), 0.4)
@@ -194,7 +194,7 @@ func _fire() -> void:
 		# but the shockwave's shove is mass, not a projectile — it still lands
 		if not (e.has_method("missile_blocked") and e.missile_blocked()) \
 				and e.has_method("take_hit"):
-			e.take_hit(Tuning.radial_damage * _falloff(d), body)  # kill credit (3.4)
+			e.take_hit(Tuning.radial_damage * _falloff(d), body, "radial")  # kill credit (3.4)
 		if e.has_method("apply_shove"):
 			e.apply_shove(out * Tuning.radial_knockback)
 

@@ -58,46 +58,46 @@
 > | H2 — the bank | `h2-bank` | **done** |
 > | H3 — score/heal/win | `h3-score` | **done** |
 > | H4 — notched health | `h4-notches` | **done** |
-> | H5 — dropped cargo → ⛳ PLAYTEST GATE | `h5-drops` | **done — GATE OPEN, see below** |
+> | H5 — dropped cargo → ⛳ playtest gate | `h5-drops` | **done — GATE CLEARED, see below** |
+> | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — untested by Mike** |
 >
-> ## ⛳ THE PLAYTEST GATE IS OPEN (2026-08-10, end of the H0–H5 build)
+> ## ⛳ THE GATE CLEARED (2026-08-10, second flight)
 >
-> **The loop is complete and playable in Sector 51: harvest → carry → bank →
-> get knocked down → lose the hold → scramble.** Mike needs to fly it before
-> H6+ gets built — that ordering is the plan's whole point (H8's rival
-> harvest AI is the largest cost in the direction and must not be built
-> before the loop is judged). Rivals still run the DUMB DEATHMATCH BRAIN on
-> purpose: they fill holds by accident and never bank.
+> First flight: *"i need to be way more resilient — dying very quickly at the
+> quarter notches."* → one-dial retune (`max_health` 150 → **300**,
+> `bank_heal_per_specimen` 12 → **24** so the heal's bar-fraction held).
+> Second flight, on the retune: **"ok tested and good. keep building."** The
+> loop (H0–H5) is APPROVED as a blanket verdict; later contradicting notes
+> are retunes, not reversals. Building continues H6 → H7 → H8 → H9.
 >
-> **First flight verdict (2026-08-10): "i need to be way more resilient — i am
-> dying very quickly at the quarter notches."** Retuned same day, one dial:
-> `max_health` 150 → **300** (a segment is 75 hp now — half the OLD full pool
-> per knockdown; the 150 pool split four ways had made a falter arrive 4×
-> faster than the deathmatch death everything was tuned against).
-> `bank_heal_per_specimen` doubled with it, 12 → **24**, so the heal's
-> fraction of the bar held (sip 8%, feast ≈ half). Weapon damage untouched.
-> **Awaiting the second flight.**
+> **Still owed from the gate list (carry to the next playtest):** time one
+> full harvest→bank cycle and set `match_time` to ~4 of them; watch whether
+> the 4th notch is ever approached (§6.3 — if never seen, shorten the bar or
+> lengthen the match).
 >
-> **What to judge on the flight:**
-> - Resilience after the retune — does a segment now last long enough to
->   operate in? (Next dials if not: another pool bump, or shave the hottest
->   weapon numbers.)
-> - The loop's pulse — does "bank at 3 or push for 6" ever feel like a
->   decision? (`cargo_hold_cap` 6 / `harvest_quota` 20)
-> - `bank_heal_per_specimen` 24 — the most important dial in the game; is
->   hurt-and-empty survivable? (The declined hedge — a small sip on
->   abduction — is one number if not.)
-> - The notches: does the clamp feel fair? Does the shrinking bar read? Is
->   the 4th notch ever even approached? (§6.3: if it is never seen, shorten
->   the bar or lengthen the match.)
-> - `match_time` 180 — TIME one full harvest→bank cycle and set the match to
->   ~4 of them.
-> - The bank: findable by the beam alone? Crossable? Is 3s of upload
->   exposure at full hold dramatic or annoying?
+> **H6 notes (2026-08-10):** colour answers WHAT now. `ArtPipeline` owns
+> `WEAPON_COLORS` + `weapon_color()` / `scatter_color()` — three consumers:
+> projectile FX (torpedo red · MG green · sniper purple · scatter rainbow ·
+> radial yellow · mine black-with-red, plus the defensive world FX: shield
+> blue, boost gold, cloak white, EMP cyan), HUD ammo icons (filled = solid
+> weapon colour, spent = hollow same colour; panel frames keep the red/amber
+> ROLE colours), and the hull splatch — `take_hit` gained `weapon := ""`,
+> `damage_dealt` carries it, `hit_feedback` colours by it (ram falls back to
+> rammer identity, terrain stays hot red, scatter cycles the rainbow).
+> Torpedo: `missile_salvo` 1 (pair retired, machinery dormant as revive
+> path), `item_missile_rounds` 3, **one lesser (wild) missile per grant in a
+> random position** — shuffle rolled on the first round of a fresh magazine
+> in both launchers; the lesser round's launch thump is pitched down.
+> Drones sidelined (`Tuning.drone_sidelined`, §11.2). **⚠ ASSUMED, flag for
+> Mike: decoy / gravity well / plasma trail also sidelined**
+> (`Tuning.legacy_defensives_sidelined`) to match §11.3's clean 5/5 roster —
+> scripts + nodes intact, one flag restores them. Saucer identity colour
+> (hull, tractor beam, scoreboard, kill feed) deliberately untouched — §10
+> parks it.
 >
-> **After the verdict:** H6 (weapon colours + torpedo rework) → H7
-> (scientist) → H8 (rival harvest AI) → H9 (all arenas + spec reconciliation,
-> incl. the CLAUDE.md rewrites listed in HARVEST_PLAN.md).
+> **Next:** H7 (the scientist) → H8 (rival harvest AI — the big one) → H9
+> (all arenas + spec reconciliation, incl. the CLAUDE.md rewrites listed in
+> HARVEST_PLAN.md).
 >
 > **H5 notes (2026-08-10):** the spill moved from Health to the beam:
 > `tractor_beam._on_died` dumps the WHOLE `CargoHold` (died fires on falters

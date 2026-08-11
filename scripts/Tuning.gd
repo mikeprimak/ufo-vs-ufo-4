@@ -185,7 +185,8 @@ var missile_speed := 55.0                # slow enough to watch — protect
 var missile_turn_rate_deg := 90.0        # dumb enough to miss
 var missile_lifetime := 6.0              # 55 u/s × 6s ≈ 330u reach — carries to lock-on range
 var missile_cooldown := 0.6
-var missile_salvo := 2                   # torpedoes per pull, ONE ammo — the TNG pair
+var missile_salvo := 1                   # ONE torpedo per pull since H6 (HARVEST_SPEC §11.1 —
+                                         # the TNG pair is retired; >1 revives the delayed-tube salvo)
 var missile_spread := 1.6                # u the pair are separated by at launch (they leave as two)
 # ---- THE SECOND TORPEDO (2026-07-28 user rework: 40° off the nose "looked like
 # ---- a faulty gun". It is a SECOND TUBE now, not a shotgun barrel: it leaves a
@@ -238,7 +239,8 @@ var cargo_drop_lifetime := 25.0          # s a spilled hold stays grabbable at t
 var yield_health_human := 15.0           # DORMANT since H1 (humans are cargo, not health) — kept as the revert dial
 var yield_health_livestock := 30.0       # DORMANT since H1 — ditto
 var item_mg_rounds := 150                # machine-gun grant: ~8s of unbroken hosing at 18/s
-var item_missile_rounds := 2             # missile grant (2026-08-01 random-yield economy: was 3)
+var item_missile_rounds := 3             # torpedo grant (H6, §11.1): 3 rounds, EXACTLY ONE of them
+                                         # the lesser missile — shuffled per grant, never a per-shot roll
 var item_defensive_charges := 2          # EVERY defensive item deploys twice per grant (2026-08-01 — the defensive slot has ammo now)
 
 
@@ -298,6 +300,17 @@ var drone_lifetime_s := 6.0              # 2026-07-31 user ruling: drones die 6s
                                          # BACK (partially supersedes the 2026-07-24 "shot budget bounds them"
                                          # call: the budget and fragility still apply, this is just a fourth exit)
 var drone_cap := 2                       # GLOBAL owner cap: holding unfired OR flying a live swarm counts; at cap the vehicle yields its machine gun instead
+## ⚑ DRONES ARE SIDELINED (H6, HARVEST_SPEC §11.2 — user: "drones are sidelined
+## for now. I don't like the current iteration of them and I'm not sure what to
+## do"). SIDELINED, NOT DELETED — exactly the saucer_hull_override pattern:
+## drone.gd/drone_swarm.gd are untouched, the roll (tractor_beam) just skips the
+## swarm while this is true. Flip to false to restore the item wholesale.
+var drone_sidelined := true
+## The 2026-07-31 defensive experiments leave the pool too (H6 — HARVEST_SPEC
+## §11.3's roster is a clean 5/5, and §10.1 gives colours to exactly five
+## defensive items). Scripts and saucer nodes stay intact; flip to restore.
+## ⚠ ASSUMED from §11.3's arithmetic — flagged for Mike in HANDOFF.
+var legacy_defensives_sidelined := true  # decoy / gravity_well / plasma_trail
 var drone_scale := 0.22                  # of the owner's Visual (user retune: was 0.35 — smaller)
 var drone_shot_budget := 10              # lasers per drone — the 10th shot is its last (replaces the lifetime)
 var drone_release_interval := 0.3        # s between drones leaving the hull — they come out the bottom ONE BY ONE

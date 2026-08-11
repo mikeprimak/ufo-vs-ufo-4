@@ -192,7 +192,7 @@ func _deactivate() -> void:
 	set_physics_process(false)
 
 
-func take_hit(damage: float, _attacker: Node = null) -> void:
+func take_hit(damage: float, _attacker: Node = null, _weapon := "") -> void:
 	if not active:
 		return
 	_hp -= damage

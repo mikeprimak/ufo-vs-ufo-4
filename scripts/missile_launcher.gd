@@ -16,8 +16,16 @@ const MUZZLE_OFFSET := 2.5
 
 var _want_fire := false
 var _cooldown := 0.0
-## Torpedoes waiting on their tube (2026-07-28): {t, target, index}. The pair no
-## longer leaves in the same instant — see _fire.
+## THE MAGAZINE SHUFFLE (H6, HARVEST_SPEC §11.1): each torpedo grant is 3
+## rounds, EXACTLY ONE of which is the lesser (wild) missile — its position
+## rolled once per grant, never per shot. A per-shot 50/50 could make a pickup
+## a dud twice over; the shuffle means you never know WHICH pull is the weak
+## one, but the grant as a whole is never cheated. Rolled lazily on the first
+## round of a fresh magazine (see _fire).
+var _wild_at := -1
+## Torpedoes waiting on their tube (2026-07-28): {t, target, index}. Dormant
+## while missile_salvo is 1 (H6 — one projectile per pull); kept intact as the
+## salvo's revive path.
 var _pending: Array[Dictionary] = []
 var _missiles: Array[Node3D] = []
 var _explosions: Array[CPUParticles3D] = []
@@ -107,10 +115,20 @@ func _run_pending(delta: float) -> void:
 
 
 func _fire() -> void:
+	# which round of the magazine is this? (0-based, read BEFORE the consume).
+	# The first round of a fresh grant rolls the shuffle: one of the
+	# item_missile_rounds pulls is the lesser missile, position unknowable.
+	# In the sandbox ammo never drains, so every shot is "round 0" and the wild
+	# odds collapse to 1-in-3 per pull — acceptable there.
+	var shot_i: int = maxi(Tuning.item_missile_rounds - slots.offensive_ammo, 0)
+	if shot_i == 0:
+		_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
 	slots.consume_offensive()
 	if not _tinted:
 		_tinted = true
-		var c := ArtPipeline.body_color(player)
+		# H6 (HARVEST_SPEC §10): the torpedo is RED, whoever fires it — weapon
+		# colour, not identity. The white-hot core is missile.gd's half.
+		var c := ArtPipeline.weapon_color("missile")
 		for m in _missiles:
 			m.set_look(c)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
@@ -123,15 +141,13 @@ func _fire() -> void:
 	if Tuning.missile_point_and_shoot and is_instance_valid(aim.highlighted_target):
 		target = aim.highlighted_target
 
-	# TNG fires them in PAIRS (2026-07-27 user call): missile_salvo torpedoes for
-	# the ONE round consumed above. #0 leaves immediately on the normal lazy
-	# pursuit; every one after it is WILD and QUEUED — 2026-07-28 user rework,
-	# because two torpedoes leaving the same tube in the same frame, one of them
-	# 40° off the nose, read as a faulty gun. They leave on their own beat now
-	# (missile_wild_delay_s each), barely off the line, slow, and accelerate as
-	# they correct. See missile.gd's header.
+	# ONE projectile per pull since H6 (§11.1 — the TNG pair is retired; the
+	# salvo loop below survives as the revive path and does nothing at salvo 1).
+	# Whether THIS pull is the lesser missile comes from the magazine shuffle,
+	# not from a second tube: same wild flight (slow, off-line, lazy pursuit),
+	# new reason to fly it.
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	_launch(0, dir, target)
+	_launch(0, dir, target, shot_i == _wild_at)
 	for i in range(1, n):
 		_pending.append({
 			"t": Tuning.missile_wild_delay_s * float(i),
@@ -140,18 +156,19 @@ func _fire() -> void:
 		})
 
 
-## One torpedo out of tube `index` (0 = the straight one, anything else wild).
-func _launch(index: int, dir: Vector3, target: Node3D) -> void:
+## One torpedo out of tube `index`. `wild` = the lesser missile (H6: decided by
+## the magazine shuffle for tube 0; any revived extra tube is wild by nature).
+func _launch(index: int, dir: Vector3, target: Node3D, wild := false) -> void:
 	var right := dir.cross(Vector3.UP)
 	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
 	var n: int = maxi(Tuning.missile_salvo, 1)
 	# spread the tubes across the nose: -half .. +half
 	var lateral := 0.0 if n < 2 else (float(index) / float(n - 1) - 0.5) * Tuning.missile_spread
 	var muzzle := player.global_position + dir * MUZZLE_OFFSET + right * lateral
-	_next_missile().activate(muzzle, dir, target, player, index > 0)
-	# every tube thumps on ITS beat — the delayed second launch should be heard
-	# as a second launch, exactly like it now reads
-	Sfx.play("torpedo", muzzle, 1.0 if index == 0 else 0.92)
+	var is_wild := wild or index > 0
+	_next_missile().activate(muzzle, dir, target, player, is_wild)
+	# the lesser round thumps lower — the gamble is audible at the trigger
+	Sfx.play("torpedo", muzzle, 0.92 if is_wild else 1.0)
 
 
 func _next_missile() -> Node3D:
@@ -172,7 +189,7 @@ func _on_exploded(explode_position: Vector3, collider: Object) -> void:
 	if node and node.has_method("missile_blocked") and node.missile_blocked():
 		return  # shield ate it — boom played above, nothing gets through
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.missile_damage, player)  # kill credit (3.4)
+		node.take_hit(Tuning.missile_damage, player, "missile")  # kill credit (3.4)
 		# missile = small stagger + decaying speed dip, damage w/o control loss
 		# (GAME_SPEC); gun stays chip-only. Guards keep bare dummies valid.
 		if node is Node3D and node.has_method("apply_shove"):

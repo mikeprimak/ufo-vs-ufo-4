@@ -83,9 +83,11 @@ func _ready() -> void:
 func activate() -> void:
 	if not _tinted:
 		_tinted = true
-		var c := ArtPipeline.body_color(body)
-		# washed hard toward white: a spark is mostly white-hot, and the flicker
-		# pattern (not the hue) is what carries "whose" anyway
+		# H6 (HARVEST_SPEC §10.1): the pulse is EMP CYAN for every deployer —
+		# cyan, never shield blue, so the two electric-looking defensives can't
+		# be mistaken for each other
+		var c := ArtPipeline.weapon_color("emp")
+		# washed toward white: a spark is mostly white-hot
 		var hot := c.lerp(Color(1, 1, 1), 0.45)
 		_ring_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)
 		_spoke_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)

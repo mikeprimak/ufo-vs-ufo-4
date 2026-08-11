@@ -117,7 +117,12 @@ func segment_bottom() -> float:
 ## overflow rule waits behind `Tuning.notch_clamp = false`: damage then carries
 ## into the next segment (never two notches in one hit) and the falter respawn
 ## comes back short by the overflow.
-func take_hit(damage: float, attacker: Node = null) -> void:
+## `weapon` (H6, HARVEST_SPEC §10.3) is the id of what dealt it ("missile",
+## "machine_gun", "ram", …, "" = anonymous/terrain) — carried through
+## damage_dealt so the hull splatch can wear the WEAPON'S colour. One more
+## parameter down the path every weapon already walks, not a new wiring
+## pattern.
+func take_hit(damage: float, attacker: Node = null, weapon := "") -> void:
 	if wrecked:
 		return
 	var bottom := segment_bottom()
@@ -134,7 +139,7 @@ func take_hit(damage: float, attacker: Node = null) -> void:
 	# THE hit-feedback chokepoint (2026-07-27): every weapon, ram and wall in the
 	# game lands here, so the victim flash / hitmarker / enemy health tag all
 	# subscribe once instead of being wired weapon by weapon.
-	GameState.damage_dealt.emit(attacker, entity, damage, health <= 0.0)
+	GameState.damage_dealt.emit(attacker, entity, damage, health <= 0.0, weapon)
 	if health <= bottom:
 		_carry = bottom - health          # 0 in clamp mode
 		_knockdown(attacker)

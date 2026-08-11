@@ -149,18 +149,17 @@ func activate() -> void:
 	Sfx.play("special", player.global_position)
 
 
-## The bubble wears the owner's colour like everything else it emits (CLAUDE.md's
-## one-colour ruling). Washed toward white so it still reads as GLASS rather than
-## as a coloured blob, and resolved here rather than at _ready because the owner
-## is not registered with GameState until its TractorBeam readies.
+## The bubble is SHIELD BLUE since H6 (HARVEST_SPEC §10.1 — weapon colour, not
+## the owner's identity): blue bubble = "my shots will bounce, don't waste
+## them", whoever is wearing it. Washed toward white so it still reads as GLASS
+## rather than as a coloured blob.
 func _apply_identity() -> void:
 	if _tinted:
 		return
 	_tinted = true
 	# white-lerps kept LOW (render-tuned): the glow and the bands are additive, so
-	# over anything pale they wash toward white on their own. Pre-whitening them
-	# as well left the bubble reading as generic glass rather than as YOURS.
-	var c := ArtPipeline.body_color(player)
+	# over anything pale they wash toward white on their own
+	var c := ArtPipeline.weapon_color("shield")
 	var shell := c.lerp(Color(1, 1, 1), 0.35)
 	_mat.albedo_color = Color(shell.r, shell.g, shell.b, _mat.albedo_color.a)
 	var glow := c.lerp(Color(1, 1, 1), 0.18)

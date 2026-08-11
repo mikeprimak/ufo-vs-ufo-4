@@ -54,22 +54,30 @@ func _ready() -> void:
 		_explosions.append(p)
 
 
+## The rival's copy of the magazine shuffle (H6, HARVEST_SPEC §11.1) — you face
+## the weapon you use, so a rival's torpedo grant must gamble exactly like
+## yours: 3 rounds, one lesser missile, position rolled per grant.
+var _wild_at := -1
+
+
 ## Brain interface: fire one at the target if the slot allows it.
 func try_fire(target: Node3D) -> void:
 	if not _slots.offensive_is("missile") or not is_instance_valid(target):
 		return
+	var shot_i: int = maxi(Tuning.item_missile_rounds - _slots.offensive_ammo, 0)
+	if shot_i == 0:
+		_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
 	_slots.consume_offensive()
 	if not _tinted:
-		_tinted = true      # identity paint on first shot (2026-07-27)
-		var c := ArtPipeline.body_color(body)
+		_tinted = true      # H6: torpedo RED (weapon colour, HARVEST_SPEC §10)
+		var c := ArtPipeline.weapon_color("missile")
 		for m in _missiles:
 			m.set_look(c)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.4)
-	# same TNG pair the player fires, including the 2026-07-28 delayed second tube
-	# — you face the weapon you use, and a rival's salvo has to read the same way
-	# yours does or the tell you learn from one won't work on the other
+	# one projectile per pull since H6 (§11.1); the salvo loop is the pair's
+	# revive path and does nothing at salvo 1
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	_launch(0, target)
+	_launch(0, target, shot_i == _wild_at)
 	for i in range(1, n):
 		_pending.append({"t": Tuning.missile_wild_delay_s * float(i), "target": target,
 				"index": i})
@@ -89,15 +97,17 @@ func _physics_process(delta: float) -> void:
 
 
 ## One torpedo out of tube `index`, aimed from wherever the saucer is right now.
-func _launch(index: int, target: Node3D) -> void:
+## `wild` = the lesser missile (H6: the magazine shuffle's call for tube 0).
+func _launch(index: int, target: Node3D, wild := false) -> void:
 	var dir := (target.global_position - body.global_position).normalized()
 	var right := dir.cross(Vector3.UP)
 	right = right.normalized() if right.length() > 0.01 else Vector3.RIGHT
 	var n: int = maxi(Tuning.missile_salvo, 1)
 	var lateral := 0.0 if n < 2 else (float(index) / float(n - 1) - 0.5) * Tuning.missile_spread
 	var muzzle := body.global_position + dir * MUZZLE_OFFSET + right * lateral
-	_next_missile().activate(muzzle, dir, target, body, index > 0)
-	Sfx.play("torpedo", muzzle, 1.0 if index == 0 else 0.92)
+	var is_wild := wild or index > 0
+	_next_missile().activate(muzzle, dir, target, body, is_wild)
+	Sfx.play("torpedo", muzzle, 0.92 if is_wild else 1.0)
 
 
 func _next_missile() -> Node3D:
@@ -118,7 +128,7 @@ func _on_exploded(explode_position: Vector3, collider: Object) -> void:
 	if node and node.has_method("missile_blocked") and node.missile_blocked():
 		return  # a shield ate it — boom played above, nothing gets through
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.missile_damage, body)  # kill credit (3.4)
+		node.take_hit(Tuning.missile_damage, body, "missile")  # kill credit (3.4)
 		if node is Node3D and node.has_method("apply_shove"):
 			var away: Vector3 = node.global_position - explode_position
 			if away.length() > 0.01:

@@ -100,7 +100,9 @@ func _build_fx() -> void:
 		return
 	_built = true
 	_size = visual.scale.x
-	var c := ArtPipeline.body_color(body)
+	# H6 (HARVEST_SPEC §10.1): star mode is GOLD/WHITE for everyone — the
+	# swipe-proof bank-run tell must mean the same thing on every hull
+	var c := ArtPipeline.weapon_color("boost")
 
 	# the sparkle: chips shed into WORLD space (local_coords off is the default,
 	# and load-bearing here) so they hang in the air behind a moving saucer

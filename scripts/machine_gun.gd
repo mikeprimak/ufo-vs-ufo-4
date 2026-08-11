@@ -97,12 +97,13 @@ func _ready() -> void:
 	add_child(_flash)
 
 
-## Identity paint, applied once on the first shot: the owner is not registered
-## with GameState at _ready (its TractorBeam readies after this node), so the
-## colour genuinely cannot be resolved earlier.
+## Weapon paint (H6, HARVEST_SPEC §10 — supersedes the 2026-07-27 identity
+## paint): the machine gun is GREEN whoever fires it. Colour answers WHAT now,
+## not who. Still applied lazily on the first shot — the pool is built before
+## Tuning/ArtPipeline matter, and one resolve site beats twenty-four.
 func _apply_identity() -> void:
 	_tinted = true
-	var c := ArtPipeline.body_color(player)
+	var c := ArtPipeline.weapon_color("machine_gun")
 	for t in _tracers:
 		t.set_look(c)
 	_spark_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.55)
@@ -231,7 +232,7 @@ func _on_tracer_hit(hit_position: Vector3, collider: Object) -> void:
 	_spawn_spark(hit_position)
 	var node := collider as Node
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.gun_damage, player)  # kill credit (3.4)
+		node.take_hit(Tuning.gun_damage, player, "machine_gun")  # kill credit (3.4)
 
 
 func _spawn_spark(spark_position: Vector3) -> void:

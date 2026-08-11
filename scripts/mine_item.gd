@@ -3,7 +3,8 @@ extends Node
 ##
 ## 2026-07-31 USER REWORK — A TIMED BOMB, NOT A PROXIMITY MINE (supersedes both
 ## the arm-delay/trigger-radius model and the dark-shell-with-beacon look):
-##   · dropped in place as a GLOWING BALL in the owner's identity colour;
+##   · dropped in place as a dark casing under a pulsing RED halo (H6,
+##     HARVEST_SPEC §10.1 "black with red" — was the owner's identity colour);
 ##   · as the fuse burns it PULSES — swelling in size, throbbing in brightness,
 ##     faster and faster toward zero (the pulse rate IS the countdown readout);
 ##   · at mine_fuse_s it EXPLODES with a VISIBLE blast ring out to mine_radius,
@@ -177,16 +178,20 @@ func _ready() -> void:
 ## is no grace and no trigger — three seconds later it goes, whoever is around.
 func activate() -> void:
 	if not _tinted:
-		_tinted = true      # identity paint (2026-07-27): whose bomb is this?
-		_color = ArtPipeline.body_color(body)
-		var hot := _color.lerp(Color(1, 1, 1), 0.75)
-		_core_mat.albedo_color = hot
-		_halo_mat.albedo_color = Color(_color.r, _color.g, _color.b, 0.4)
+		# H6 (HARVEST_SPEC §10.1): the mine is BLACK WITH RED, whoever drops
+		# it — a near-black casing under a red halo, so the pulsing throb is a
+		# red warning light on a dark bomb instead of a glowing identity ball.
+		# "Whose bomb" no longer matters (no owner immunity anyway); "that is a
+		# MINE" is the read the colour buys.
+		_tinted = true
+		_color = ArtPipeline.weapon_color("mine")
+		_core_mat.albedo_color = Color(0.10, 0.08, 0.09)          # the black half
+		_halo_mat.albedo_color = Color(_color.r, _color.g, _color.b, 0.5)
 		_ring_mat.albedo_color = Color(_color.r, _color.g, _color.b, 0.0)
 		_burst_mat.albedo_color = _color.lerp(Color(1, 1, 1), 0.4)
-		# the fireball wears the colour too — everything a saucer emits does
-		# (2026-07-27). Whiter than the rest of the bomb because it IS the hottest
-		# part, but not pure white: at a glance you still know whose it was.
+		# the fireball is the hottest part of the detonation — red pushed toward
+		# white, the §10.4 core of a weapon whose glow is the red ring
+		var hot := _color.lerp(Color(1, 1, 1), 0.6)
 		_fire_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.0)
 	var i := _next
 	_next = (_next + 1) % _mines.size()
@@ -292,6 +297,6 @@ func _detonate(i: int) -> void:
 		# missile-class hit: a shield absorbs it and pops (3.3 rule)
 		if not (e.has_method("missile_blocked") and e.missile_blocked()) \
 				and e.has_method("take_hit"):
-			e.take_hit(Tuning.mine_damage * falloff, body)  # kill credit → the owner
+			e.take_hit(Tuning.mine_damage * falloff, body, "mine")  # kill credit → the owner
 		if e.has_method("apply_shove"):
 			e.apply_shove(out * Tuning.mine_knockback * falloff)

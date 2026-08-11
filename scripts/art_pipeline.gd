@@ -159,8 +159,57 @@ static func identity_color(index: int) -> Color:
 	return pool[index % pool.size()]
 
 
-## The colour of whatever a weapon/beam/mine belongs to. Every FX builder calls
-## this instead of hard-coding a hue. Guarded for bodies with no roster (bare
+## ---- WEAPON COLOURS (H6, HARVEST_SPEC §10 — 2026-08-10 user ruling: "we're
+## abandoning the idea of each UFO having its own color. I'd rather use color to
+## signify specific items — each weapon will have its own color").
+## In a deathmatch colour answered WHO; in an objective game it answers WHAT —
+## incoming fire is more useful telling you whether to dodge or eat it than who
+## sent it. ONE table, THREE consumers: the projectile FX, the HUD item icon,
+## and the hull splatch (hit_feedback). Never re-declared per weapon.
+## Saucer identity is PARKED, not resolved (§10) — body_color below still
+## exists for the things a saucer IS (hull, beam, scoreboard), just no longer
+## for the things it FIRES.
+const WEAPON_COLORS := {
+	# offensive (§10.1)
+	"missile":     Color("ff3b3b"),   # torpedo — red
+	"machine_gun": Color("3dff74"),   # laser — green
+	"sniper":      Color("b84dff"),   # purple
+	"radial":      Color("ffe14d"),   # area blast — yellow
+	"scatter":     Color("f2f4f8"),   # marker only — the shotgun is a RAINBOW (SCATTER_COLORS)
+	# defensive (§10.1 — turbo/cloak/EMP hues ASSUMED, form is the secondary read)
+	"shield":      Color("3d8bff"),   # blue
+	"boost":       Color("ffd98f"),   # star mode — gold/white
+	"cloak":       Color("f2f2f8"),   # white
+	"mine":        Color("ff2e2e"),   # black WITH red — this is the red half; the casing is dark
+	"emp":         Color("4df2ff"),   # cyan/white-hot (never shield blue — they'd collide)
+}
+
+## The shotgun's pellets are multicoloured BY RULE (§10.1: "reads as a category,
+## not a hue") — bolts, icon strokes and splatches index into this.
+const SCATTER_COLORS: Array[Color] = [
+	Color("ff3b3b"), Color("ff9e3d"), Color("ffe14d"),
+	Color("3dff74"), Color("3d8bff"), Color("b84dff"),
+]
+
+
+## The one lookup. Unknown ids (a ram, a wall, a legacy item) get white — the
+## splatch and icons treat "not in the table" as "no weapon colour" and fall
+## back themselves.
+static func weapon_color(id: String) -> Color:
+	return WEAPON_COLORS.get(id, Color(1, 1, 1))
+
+
+static func has_weapon_color(id: String) -> bool:
+	return WEAPON_COLORS.has(id)
+
+
+static func scatter_color(i: int) -> Color:
+	return SCATTER_COLORS[absi(i) % SCATTER_COLORS.size()]
+
+
+## The colour of whatever a saucer ITSELF is painted/registered as — hull,
+## tractor beam, scoreboard row, kill feed. NO LONGER the weapons' colour
+## (H6: weapons own their own, above). Guarded for bodies with no roster (bare
 ## harness dummies, drones whose owner died mid-frame) — they fall back to the
 ## player's azure rather than erroring.
 static func body_color(body: Node) -> Color:

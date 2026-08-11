@@ -59,6 +59,8 @@ extends Control
 ## instead — ONE per round, stacked into BAR_ROWS half-height rows (2026-08-01
 ## follow-ups: "100 little vertical laser bars", then "no make it 150 bars each
 ## half ish height so its two rows") — plus a small numeric count by the name.
+const ArtPipeline := preload("res://scripts/art_pipeline.gd")
+
 const TIMER_PX := 54
 const TIMER_PANEL := Vector2(178.0, 58.0)
 const LOW_TIME := 30.0      # clock turns red and pulses under this
@@ -501,16 +503,23 @@ func _draw_slot(r: Rect2, key: String, accent: Color, role: String, id: String,
 	var npx := _fit_px(label, name_w, 24, 14)
 	_text(label, Vector2(body.position.x, body.position.y + 22.0), npx, COL_TEXT, true, _bold)
 
-	# the ammo row — item shapes, except deep magazines' wall of laser bars
+	# the ammo row — item shapes, except deep magazines' wall of laser bars.
+	# H6 (HARVEST_SPEC §10.2): the icons and bars wear the WEAPON'S colour —
+	# filled = solid weapon colour, spent = hollow outline in the same colour.
+	# The panel's frame and role band keep the §4.3 role colours (red/amber):
+	# the frame says WHICH SLOT, the icon says WHAT'S IN IT. Ids without a
+	# table entry (legacy items, the drones-out readout) keep the role colour.
+	var icon_col := ArtPipeline.weapon_color(id) \
+			if ArtPipeline.has_weapon_color(id) else accent
 	var row := Rect2(body.position.x, body.position.y + 30.0,
 			body.size.x, body.end.y - body.position.y - 30.0)
 	if deep:
 		var lit := ammo_max if ammo < 0 else clampi(ammo, 0, ammo_max)
-		_draw_laser_bars(row, lit, ammo_max, accent)
+		_draw_laser_bars(row, lit, ammo_max, icon_col)
 	else:
 		var total := maxi(ammo_max, 1)
 		var filled := total if ammo < 0 else clampi(ammo, 0, total)
-		_draw_ammo_icons(row, id, filled, total, accent)
+		_draw_ammo_icons(row, id, filled, total, icon_col)
 
 
 ## The machine gun's counter: ONE thin bright bar per round, stacked into
@@ -635,14 +644,19 @@ func _icon_sniper(c: Color) -> void:
 	draw_line(Vector2(0.11, 0.0), Vector2(0.45, 0.0), c, 0.03)
 
 
-func _icon_scatter(c: Color) -> void:
-	# a laser shotgun: distinct bolts fanning out of one point — spray, not wall
+func _icon_scatter(_c: Color) -> void:
+	# a laser shotgun: distinct bolts fanning out of one point — spray, not
+	# wall. H6 (§10.1): every bolt its own hue — the RAINBOW is the shotgun's
+	# whole colour identity, so the icon teaches it.
+	var i := 0
 	for a in [-0.42, -0.25, -0.08, 0.08, 0.25, 0.42]:
+		var c := ArtPipeline.scatter_color(i)
+		i += 1
 		var d := Vector2.RIGHT.rotated(a)
 		var reach: float = 0.46 - 0.10 * absf(a)
 		draw_line(Vector2(-0.38, 0.0) + d * 0.10, Vector2(-0.38, 0.0) + d * reach,
 			Color(c.r, c.g, c.b, 0.95 - absf(a)), 0.05)
-	draw_circle(Vector2(-0.38, 0.0), 0.09, c)
+	draw_circle(Vector2(-0.38, 0.0), 0.09, Color(0.95, 0.96, 1.0))
 
 
 func _icon_strike(c: Color) -> void:

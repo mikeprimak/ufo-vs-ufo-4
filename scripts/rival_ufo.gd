@@ -164,13 +164,13 @@ func beam_transit_time() -> float:
 
 ## Body-level contracts (§5b pattern) — weapons, rams, and the beam talk to
 ## the body; it forwards to components. `attacker` (3.4) feeds kill credit.
-func take_hit(damage: float, attacker: Node = null) -> void:
+func take_hit(damage: float, attacker: Node = null, weapon := "") -> void:
 	# provocation: a hit re-arms the fight (clears the bout timer and the
 	# break-off cooldown) — you can't snipe a disengaged rival for free
 	_fight_t = 0.0
 	_reengage_cd = 0.0
 	_kick_tumble(damage * Tuning.tumble_hit_kick)  # damage ROCKS the hull (2026-07-27)
-	_health.take_hit(damage, attacker)
+	_health.take_hit(damage, attacker, weapon)
 	# banked defensive judgement (3.6, widened at 4.4): getting hurt while it
 	# matters = pop whatever's in the slot — shield/cloak/decoy all make
 	# sense as a flinch response (boost and mine wait for the FLEE read)
@@ -701,7 +701,7 @@ func _try_ram(other: Node, normal: Vector3, speed: float, at: Vector3) -> void:
 		# does an unboosted one at speed: same shared curve as the player uses.
 		var dmg: float = Tuning.ram_damage_for(frac,
 				_boost != null and _boost.is_boosting())
-		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
+		other.take_hit(dmg, self, "ram")  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 	_ram_fx_at(at, normal, frac)
 

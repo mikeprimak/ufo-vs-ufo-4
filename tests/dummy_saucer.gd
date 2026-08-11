@@ -30,12 +30,12 @@ func _ready() -> void:
 
 
 ## Body-level damage entry (§5b pattern) — weapons and rams talk to the body.
-func take_hit(damage: float, attacker: Node = null) -> void:
+func take_hit(damage: float, attacker: Node = null, weapon := "") -> void:
 	if _health.wrecked:
 		return
 	_flash_left = FLASH_TIME
 	_mesh.set_surface_override_material(0, _flash_mat)
-	_health.take_hit(damage, attacker)
+	_health.take_hit(damage, attacker, weapon)
 
 
 ## Any real shove opens the slam window — being bounced into a wall is the

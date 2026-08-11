@@ -32,7 +32,7 @@ func _ready() -> void:
 	_flash_mat.albedo_color = Color(1, 1, 1)
 
 
-func take_hit(damage: float, _attacker: Node = null) -> void:
+func take_hit(damage: float, _attacker: Node = null, _weapon := "") -> void:
 	if _down_left > 0.0:
 		return
 	health -= damage

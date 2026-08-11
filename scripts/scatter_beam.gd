@@ -12,7 +12,8 @@ extends Node
 ## bolts scatter around it. A shielded target deflects bolts (no damage, the
 ## bubble flashes) — pellets never pop shields, same rule as the drone lasers.
 ## One script serves player and rival (try_fire(target)). Pooled beam flashes
-## in the owner's identity colour, no lights (PERFORMANCE.md).
+## in the RAINBOW since H6 (HARVEST_SPEC §10.1 — the shotgun is multicoloured
+## by rule, a category rather than a hue), no lights (PERFORMANCE.md).
 ##
 ## ⚑ THE BOLT LOOK IS A 2026-07-31 ROUND-4 REBUILD (user: "make the lasers
 ## remain on screen longer… can the lasers degrade from their posterior to their
@@ -196,13 +197,17 @@ func _fire(target: Node3D) -> void:
 	_slots.consume_offensive()
 	_cooldown = Tuning.scatter_cooldown
 	if not _tinted:
+		# H6 (HARVEST_SPEC §10.1): the shotgun is the RAINBOW — every bolt its
+		# own hue, cycling the scatter palette, so the spray reads as a CATEGORY
+		# rather than a colour. Sparks and muzzle stay white-hot: they are the
+		# §10.4 core, the bolts are the glow.
 		_tinted = true
-		var c := ArtPipeline.body_color(body)
-		for mat in _mats:
-			mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+		for i in _mats.size():
+			var c := ArtPipeline.scatter_color(i)
+			_mats[i].albedo_color = Color(c.r, c.g, c.b, 0.0)
 		for sm in _spark_mats:
-			sm.albedo_color = c.lerp(Color(1, 1, 1), 0.55)
-		_muzzle_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
+			sm.albedo_color = Color(1.0, 0.97, 0.9)
+		_muzzle_mat.albedo_color = Color(1.0, 0.95, 0.85, 0.0)
 
 	# the cone's centreline: the facing — pitched to the assist mark (player) or
 	# the handed target (rival), because elevation is never the skill test
@@ -246,7 +251,7 @@ func _cast_bolt(i: int, from: Vector3, dir: Vector3, excludes: Array[RID]) -> vo
 			# shielded targets deflect pellets — no damage, never pops the bubble
 			if not (node.has_method("bullet_deflect")
 					and node.bullet_deflect(end, from) != Vector3.ZERO):
-				node.take_hit(Tuning.scatter_pellet_damage, body)  # kill credit (3.4)
+				node.take_hit(Tuning.scatter_pellet_damage, body, "scatter")  # kill credit (3.4)
 	_flash(i, from, end)
 
 

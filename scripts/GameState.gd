@@ -25,7 +25,10 @@ signal match_ended(winner: String, reason: String)
 ## the ONE place hit feedback (2026-07-27) has to hang off: the victim's flash,
 ## the attacker's hitmarker, and the floating enemy health tag all listen here
 ## instead of each weapon learning about FX. `attacker` may be null (terrain).
-signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool)
+## `weapon` (H6, HARVEST_SPEC §10.3) names WHAT dealt it — the id every weapon
+## passes to take_hit ("" = anonymous: terrain, walls) — so the splatch can
+## wear the weapon's colour. Colour answers what, not who, since the Harvest.
+signal damage_dealt(attacker: Node, victim: Node, amount: float, lethal: bool, weapon: String)
 ## A kill was CREDITED (2026-07-28). Separate from damage_dealt's `lethal` flag
 ## on purpose: since credit follows damage rather than the killing blow, the
 ## saucer that fired the last shot is no longer necessarily the one that scores.

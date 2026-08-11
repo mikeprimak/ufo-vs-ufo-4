@@ -2,11 +2,11 @@ extends Node
 ## Victim-side hit feedback (2026-07-27 user call: "make it much more obvious
 ## when your shot connects with someone — this is a reward moment").
 ##
-## When this saucer takes damage its hull FLASHES, in the ATTACKER'S identity
-## colour. That last part is the whole design: in a five-way furball the flash
-## doesn't just say "that one got hurt", it says "YOU hurt that one" to the one
-## player whose colour it is, and "someone else is working on it" to everybody
-## else. A killing blow flashes longer and blows out to white.
+## When this saucer takes damage its hull FLASHES — in the WEAPON'S colour
+## since H6 (HARVEST_SPEC §10.3, superseding the attacker-identity read):
+## position says where it came from, colour says WHAT hit you, which is the
+## dodge-or-eat information an objective game wants. A killing blow flashes
+## longer and blows out to white.
 ##
 ## Implementation is one unshaded ADDITIVE shell sized to the hull — a single
 ## extra draw call, and only while a flash is actually running (PERFORMANCE.md).
@@ -127,11 +127,26 @@ func _build_shards() -> ArrayMesh:
 	return mesh
 
 
-func _on_damage(attacker: Node, victim: Node, amount: float, lethal: bool) -> void:
+## H6 (HARVEST_SPEC §10.3 — "the hull splatch changes owner"): the burst wears
+## the WEAPON'S colour now, not the attacker's identity. Position still says
+## where it came from; colour says what hit you — dodge or eat it. The scatter
+## is the one multicoloured weapon (§10.1), so its splatches cycle the rainbow —
+## a speckle of mixed hues IS the shotgun read. Anything without a table entry
+## (a ram, a legacy item) falls back to the old attacker-colour read, and
+## terrain stays plain hot red.
+func _on_damage(attacker: Node, victim: Node, amount: float, lethal: bool,
+		weapon := "") -> void:
 	if victim != body:
 		return
-	var c := ArtPipeline.body_color(attacker) if attacker != null \
-			else Color(1.0, 0.35, 0.3)      # terrain/anonymous damage: plain hot red
+	var c: Color
+	if weapon == "scatter":
+		c = ArtPipeline.scatter_color(randi())
+	elif ArtPipeline.has_weapon_color(weapon):
+		c = ArtPipeline.weapon_color(weapon)
+	elif attacker != null:
+		c = ArtPipeline.body_color(attacker)
+	else:
+		c = Color(1.0, 0.35, 0.3)      # terrain/anonymous damage: plain hot red
 	if lethal:
 		c = c.lerp(Color(1, 1, 1), 0.5)     # the kill blows out toward white
 	_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)

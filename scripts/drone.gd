@@ -129,7 +129,7 @@ func die() -> void:
 
 ## Weapons contract (shared with every "targets" member): ONE hit from anyone
 ## but the owner destroys the drone — no HP pool (user ruling).
-func take_hit(_damage: float, attacker: Node = null) -> void:
+func take_hit(_damage: float, attacker: Node = null, _weapon := "") -> void:
 	if not active or attacker == owner_body:
 		return
 	die()
@@ -259,7 +259,7 @@ func _try_laser() -> void:
 	if not (target.has_method("bullet_deflect")
 			and target.bullet_deflect(hit_pos, global_position) != Vector3.ZERO) \
 			and target.has_method("take_hit"):
-		target.take_hit(Tuning.drone_laser_damage, owner_body)  # kill credit → the owner
+		target.take_hit(Tuning.drone_laser_damage, owner_body, "drone_swarm")  # kill credit → the owner
 	_shots_left -= 1
 	if _shots_left <= 0:
 		die()

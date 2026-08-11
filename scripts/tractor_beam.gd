@@ -104,10 +104,14 @@ func _grab(obj: Node3D) -> void:
 # "mothership" left the pool at H2 — the strike item is CANCELLED (HARVEST_SPEC
 # §3.1): its column visuals are the bank now, and a beam-from-above must only
 # ever mean one thing. mothership_strike.gd survives as the donor/revive path.
+# H6 (§11.2/§11.3): drones and the legacy defensive trio are SIDELINED behind
+# Tuning flags — the consts keep the full sets, _roll_* prunes them, so a flag
+# flip restores an item with zero pool edits. The live roster is the clean 5/5.
 const OFFENSIVE_POOL: Array[String] = ["machine_gun", "missile", "radial",
 		"drone_swarm", "sniper", "scatter"]
 const DEFENSIVE_POOL: Array[String] = ["shield", "boost", "mine", "cloak",
 		"decoy", "gravity_well", "plasma_trail", "emp"]
+const LEGACY_DEFENSIVES: Array[String] = ["decoy", "gravity_well", "plasma_trail"]
 
 
 ## The voomp lands — route the yield by category (3.3, ECONOMY_V2 §5):
@@ -148,11 +152,11 @@ func _roll_offensive(obj: Node3D) -> String:
 	if Tuning.dev_infinite_items and obj.item_id != "":
 		return obj.item_id
 	var pool := OFFENSIVE_POOL.duplicate()
-	# drone entity budget (4.2 — WEAPONS_SPEC §2.3): while two other saucers
-	# already own drones (held unfired OR flying), the swarm "cannot be granted
-	# by any pickup" — it simply leaves the pool, so the roll stays fair across
-	# the rest instead of collapsing to a machine-gun fallback
-	if GameState.drone_owners(player) >= Tuning.drone_cap:
+	# drones sidelined (H6, §11.2) — the one-line diversion, exactly like
+	# saucer_hull_override. The entity budget below still applies if restored:
+	# while two other saucers already own drones, the swarm leaves the roll.
+	if Tuning.drone_sidelined \
+			or GameState.drone_owners(player) >= Tuning.drone_cap:
 		pool.erase("drone_swarm")
 	return pool.pick_random()
 
@@ -160,7 +164,11 @@ func _roll_offensive(obj: Node3D) -> String:
 func _roll_defensive(obj: Node3D) -> String:
 	if Tuning.dev_infinite_items and obj.item_id != "":
 		return obj.item_id
-	return DEFENSIVE_POOL.pick_random()
+	var pool := DEFENSIVE_POOL.duplicate()
+	if Tuning.legacy_defensives_sidelined:
+		for id in LEGACY_DEFENSIVES:      # H6 §11.3: the roster is a clean 5/5
+			pool.erase(id)
+	return pool.pick_random()
 
 
 ## THE ABDUCTION SWIPE (WEAPONS_SPEC §4 — the signature mechanic), detected

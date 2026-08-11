@@ -63,11 +63,12 @@ func _ready() -> void:
 		_sparks.append(p)
 
 
-## Identity paint on first shot (2026-07-27) — the rival's tracers are its own
-## colour, which is the whole point: you can tell WHICH saucer is shooting you.
+## Weapon paint (H6, HARVEST_SPEC §10 — supersedes the 2026-07-27 identity
+## paint): a rival's machine gun is the SAME green as yours. "Who is shooting
+## me" retired in favour of "what is being fired at me" — dodge or eat it.
 func _apply_identity() -> void:
 	_tinted = true
-	var c := ArtPipeline.body_color(body)
+	var c := ArtPipeline.weapon_color("machine_gun")
 	for t in _tracers:
 		t.set_look(c)
 	_spark_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.55)
@@ -151,4 +152,4 @@ func _on_tracer_hit(hit_position: Vector3, collider: Object) -> void:
 			break
 	var node := collider as Node
 	if node and node.is_in_group("targets") and node.has_method("take_hit"):
-		node.take_hit(Tuning.gun_damage, body)  # kill credit (3.4)
+		node.take_hit(Tuning.gun_damage, body, "machine_gun")  # kill credit (3.4)

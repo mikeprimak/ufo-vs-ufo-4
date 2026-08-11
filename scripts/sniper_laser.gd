@@ -104,7 +104,8 @@ func _ready() -> void:
 ## not the round. It hangs off `GameState.damage_dealt` because that is where ALL
 ## hit feedback hangs (CLAUDE.md) — this needs no knowledge of what hit us, and
 ## wiring it weapon-by-weapon is the thing that rule exists to prevent.
-func _on_damage(_attacker: Node, victim: Node, amount: float, _lethal: bool) -> void:
+func _on_damage(_attacker: Node, victim: Node, amount: float, _lethal: bool,
+		_weapon := "") -> void:
 	if _charge_t <= 0.0 or victim != body or amount <= 0.0:
 		return
 	_cancel()
@@ -222,12 +223,13 @@ func _stunned() -> bool:
 
 func _start(target: Node3D) -> void:
 	if not _tinted:
-		# identity paint (2026-07-27): the telegraph is the SHOOTER'S colour, so
-		# the line painting you also tells you who is about to pull the trigger —
-		# strictly more information than the old universal red, and the same
-		# three-second warning (§2.5's fairness) either way.
+		# H6 (HARVEST_SPEC §10): the telegraph is SNIPER PURPLE for every
+		# shooter. Purple painting you now means exactly one thing — "a sniper
+		# is charging on you, interrupt it or break LOS" — which is the
+		# dodge-or-eat answer the weapon-colour system exists to give. The
+		# three-second warning (§2.5's fairness) is unchanged.
 		_tinted = true
-		var c := ArtPipeline.body_color(body)
+		var c := ArtPipeline.weapon_color("sniper")
 		_telegraph_mat.albedo_color = Color(c.r, c.g, c.b, TELEGRAPH_ALPHA)
 		_flash_mat.albedo_color = Color(c.r, c.g, c.b, 0.0)
 		_burst_mat.albedo_color = c.lerp(Color(1, 1, 1), 0.45)
@@ -317,7 +319,7 @@ func _fire() -> void:
 func _impact(target: Node, at: Vector3) -> void:
 	if target.has_method("missile_blocked") and target.missile_blocked():
 		return  # the bubble ate the biggest hit in the game — and popped
-	target.take_hit(Tuning.sniper_damage, body)  # kill credit (3.4)
+	target.take_hit(Tuning.sniper_damage, body, "sniper")  # kill credit (3.4)
 	_shot_hit = true  # damage actually landed — the scope's "HIT!" fires off this
 
 

@@ -114,7 +114,7 @@ func _physics_process(delta: float) -> void:
 		if e.has_method("is_wrecked") and e.is_wrecked():
 			continue
 		if _in_cloud(e.global_position) and e.has_method("take_hit"):
-			e.take_hit(Tuning.plasma_tick_damage, body)  # kill credit → the duster (self-kill credits nobody)
+			e.take_hit(Tuning.plasma_tick_damage, body, "plasma_trail")  # kill credit → the duster (self-kill credits nobody)
 
 
 func _drop_puff() -> void:

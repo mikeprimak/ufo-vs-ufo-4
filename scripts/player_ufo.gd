@@ -155,9 +155,9 @@ func beam_transit_time() -> float:
 ## Body-level damage entry (§5b pattern: weapons talk to the body, the body
 ## forwards to its components — they never probe for a Health node).
 ## `attacker` (3.4) is whoever dealt it — Health remembers it for kill credit.
-func take_hit(damage: float, attacker: Node = null) -> void:
+func take_hit(damage: float, attacker: Node = null, weapon := "") -> void:
 	_kick_tumble(damage * Tuning.tumble_hit_kick)  # damage ROCKS the hull (2026-07-27)
-	_health.take_hit(damage, attacker)
+	_health.take_hit(damage, attacker, weapon)
 
 
 ## Banking heals (H3) — the mothership pays this per uploaded specimen, the
@@ -519,7 +519,9 @@ func _try_ram(other: Node, normal: Vector3, speed: float, at: Vector3) -> void:
 		# rammed on purpose. The curve lives in Tuning so the rival shares it.
 		var dmg: float = Tuning.ram_damage_for(frac,
 				_boost != null and _boost.is_boosting())
-		other.take_hit(dmg, self)  # attribution: a slam kill inside the window credits us
+		# "ram" has no table colour (H6) — the splatch falls back to the rammer's
+		# identity, which is right: a ram IS the saucer itself arriving
+		other.take_hit(dmg, self, "ram")  # attribution: a slam kill inside the window credits us
 	apply_shove(-dir * Tuning.ram_knockback * frac * Tuning.ram_reaction_frac)
 	_ram_fx_at(at, normal, frac)
 

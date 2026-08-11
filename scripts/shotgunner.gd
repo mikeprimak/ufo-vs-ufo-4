@@ -31,7 +31,7 @@ func _ready() -> void:
 
 
 ## Shot = dead, no score for anyone. Grabbing is the scoring route (§9).
-func take_hit(_damage: float, _attacker: Node = null) -> void:
+func take_hit(_damage: float, _attacker: Node = null, _weapon := "") -> void:
 	if _dead or _beaming:
 		return
 	_dead = true

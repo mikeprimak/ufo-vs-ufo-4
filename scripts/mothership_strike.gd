@@ -339,7 +339,7 @@ func _burn_targets() -> void:
 		if flat.length() > Tuning.strike_radius:
 			continue
 		if e.has_method("take_hit"):
-			e.take_hit(Tuning.strike_tick_damage, body)  # kill credit → the caller
+			e.take_hit(Tuning.strike_tick_damage, body, "mothership")  # kill credit → the caller
 
 
 func _ground_y(at: Vector3) -> float:

@@ -53,7 +53,8 @@ func _ready() -> void:
 	GameState.kill_scored.connect(_on_kill)
 
 
-func _on_damage(attacker: Node, victim: Node, _amount: float, _lethal: bool) -> void:
+func _on_damage(attacker: Node, victim: Node, _amount: float, _lethal: bool,
+		_weapon := "") -> void:
 	if attacker != _player or victim == _player:
 		return
 	_mark_t = Tuning.hitmarker_s

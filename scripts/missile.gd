@@ -4,11 +4,15 @@ extends Node3D
 ## of light. It is still the anticipation weapon underneath — slow enough to
 ## watch, lazy enough to miss — and it still pursues the target it was fired
 ## with (the assist mark at launch), dumbfiring straight otherwise. Cover is
-## real: pursuit AND retargeting drop any target without LOS (§6). Painted in
-## the SHOOTER'S identity colour — see set_look().
+## real: pursuit AND retargeting drop any target without LOS (§6). Painted
+## TORPEDO RED since H6 (HARVEST_SPEC §10 — weapon colour, not the shooter's
+## identity) — see set_look().
 ##
-## TNG fires them in PAIRS, so the launcher fires two per pull for one round of
-## ammo. This script serves both halves: the second is flagged WILD.
+## ⚑ H6 (HARVEST_SPEC §11.1): the TNG PAIR IS RETIRED — one torpedo per pull,
+## 3 rounds per grant, and the WILD flight below is the "lesser missile" of the
+## magazine shuffle now (exactly one per grant, random position, decided by the
+## launcher). The wild flight itself is unchanged: it is precisely the
+## worse-torpedo behaviour the shuffle wants to gamble with.
 ##
 ## 2026-07-28 USER REWORK OF THE WILD ONE — "the second missile fires on too much
 ## of an angle; it looks like a faulty gun." It did: 40° off the nose reads as a
@@ -48,11 +52,11 @@ var _whoosh: AudioStreamPlayer3D = null  # flight loop; doppler rides the physic
 @onready var trail: CPUParticles3D = $Trail
 
 
-## Identity paint + the orb itself (2026-07-27). The scene's baked mesh is a
-## shared sub-resource across every saucer's pool, so the torpedo is REBUILT
-## here per pool rather than tinted in place — otherwise one saucer firing would
-## repaint everybody's. A near-white core inside an additive halo in the
-## shooter's colour: a ball of light that still tells you who launched it.
+## Weapon paint + the orb itself (H6: torpedo red for every shooter). The
+## scene's baked mesh is a shared sub-resource across every saucer's pool, so
+## the torpedo is REBUILT here per pool rather than tinted in place. A
+## near-white core inside an additive halo in the weapon's colour — §10.4's
+## white-hot-core rule, which this orb had from birth.
 func set_look(color: Color) -> void:
 	if _looked:
 		return

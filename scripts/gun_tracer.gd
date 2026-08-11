@@ -5,10 +5,11 @@ extends Node3D
 ##
 ## THE LOOK (user call: "larger, thicker, longer laser beams"): two nested
 ## unshaded boxes built in code — a hot near-white CORE inside an ADDITIVE
-## sheath in the SHOOTER'S identity colour, so a stream reads as a fat glowing
-## bolt and you can tell at a glance who is firing it. Two draw calls per live
-## tracer, no lights, no textures, no transparency sorting worth caring about
-## (PERFORMANCE.md). Sizes are Tuning dials, not constants — they're feel.
+## sheath in the WEAPON'S colour (H6: machine-gun green, HARVEST_SPEC §10 —
+## colour answers WHAT, not who; the white core is §10.4's any-background
+## guarantee). Two draw calls per live tracer, no lights, no textures, no
+## transparency sorting worth caring about (PERFORMANCE.md). Sizes are Tuning
+## dials, not constants — they're feel.
 
 signal hit(position: Vector3, collider: Object)
 
@@ -21,9 +22,9 @@ var _core: MeshInstance3D = null
 var _glow: MeshInstance3D = null
 
 
-## Identity paint (2026-07-27): called once per pooled tracer by the gun that
-## owns it, the first time that gun fires (the owner isn't registered with
-## GameState yet at _ready, so the colour can't be resolved any earlier).
+## Paint (H6: the WEAPON'S colour — the gun passes weapon_color now, identity
+## before): called once per pooled tracer by the gun that owns it, the first
+## time that gun fires.
 func set_look(color: Color) -> void:
 	if _core == null:
 		_core = _make_bolt(Tuning.gun_tracer_width, Tuning.gun_tracer_length, false)
