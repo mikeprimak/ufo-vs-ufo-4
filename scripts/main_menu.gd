@@ -30,6 +30,8 @@ const HULL := Color(0.102, 0.102, 0.141)    # §4.6 saucer value
 var _stars: Array[Vector3] = []   # x, y as 0-1 of the viewport, z = radius
 var _box: VBoxContainer           # the two buttons
 var _starting := false            # one start per menu, whatever pressed it
+var _items_btn: Button            # ⚡ the A/B mode toggle — cycles in place, no scene change
+var _hint: Label                  # bottom control hints — reworded per mode
 
 
 func _ready() -> void:
@@ -82,6 +84,14 @@ func _build() -> void:
 	var settings := _button("SETTINGS")
 	settings.pressed.connect(_settings)
 	_box.add_child(settings)
+	# ⚡ THE A/B SWITCH (2026-08-11 experiment, ENERGY_ITEMS_SPEC.md): one press
+	# flips the whole item model — pickup economy ⇄ energy battery — applied via
+	# SaveData so it persists and every saucer in the NEXT match obeys it. A
+	# cycle-in-place button, not a departure: _starting is never set here. THIRD
+	# entry on purpose — shell_probe pins SETTINGS as the menu's second.
+	_items_btn = _button(_items_label())
+	_items_btn.pressed.connect(_toggle_items)
+	_box.add_child(_items_btn)
 	var quit := _button("QUIT")
 	quit.pressed.connect(_quit)
 	_box.add_child(quit)
@@ -90,18 +100,36 @@ func _build() -> void:
 	var nav := MenuNav.new()
 	nav.name = "MenuNav"
 	add_child(nav)
-	nav.setup([start, settings, quit])
+	nav.setup([start, settings, _items_btn, quit])
 
-	var hint := Label.new()
-	hint.text = "WASD / STICK move  ·  MOUSE / STICK aim  ·  LMB / RB offensive  ·  E / LB defensive"
-	hint.add_theme_font_size_override("font_size", 15)
-	hint.add_theme_color_override("font_color", Color(INK.r, INK.g, INK.b, 0.5))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_top = -54.0
-	hint.offset_bottom = -24.0
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hint)
+	_hint = Label.new()
+	_hint.text = _hint_text()
+	_hint.add_theme_font_size_override("font_size", 15)
+	_hint.add_theme_color_override("font_color", Color(INK.r, INK.g, INK.b, 0.5))
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_top = -54.0
+	_hint.offset_bottom = -24.0
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
+
+
+func _items_label() -> String:
+	return "ITEMS: ENERGY" if Tuning.items_energy_based else "ITEMS: PICKUPS"
+
+
+func _hint_text() -> String:
+	if Tuning.items_energy_based:
+		return "WASD / STICK move  ·  MOUSE / STICK aim  ·  LMB gun  ·  RMB torpedo  ·  E shield  ·  Q cloak  ·  SHIFT turbo"
+	return "WASD / STICK move  ·  MOUSE / STICK aim  ·  LMB / RB offensive  ·  E / LB defensive"
+
+
+func _toggle_items() -> void:
+	if _starting:
+		return
+	SaveData.set_setting("energy_items", not Tuning.items_energy_based)
+	_items_btn.text = _items_label()
+	_hint.text = _hint_text()
 
 
 func _button(text: String) -> Button:

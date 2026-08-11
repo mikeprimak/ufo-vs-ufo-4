@@ -92,6 +92,20 @@
 | Shield LOOK (2026-07-28 user ask: "punch it up, stay low-spec") | **OVAL**: horizontal radius `shield_radius` 2.2, vertical squashed to `shield_height_scale` **0.58** · front-culled additive inner glow at 98% · **two counter-rotating additive bands** (equator + one tilted 34°) at `shield_spin_deg` **22**°/s · opacity breathes at `shield_breath_hz` **0.55** · deflect flash also swells the bubble 7% · tinted with the OWNER'S identity colour | **cost: 4 unshaded meshes, no shader, no texture, no light, no particle** — and only while a shield is actually up. The oval is the user's own suggestion ("more reflective of the ufo shape"); the front-culled shell is a free fresnel (path through the bubble is longest at the rim, which is where a force field should light up) out of geometry rather than a fragment program. Render-tuned: white-lerps kept LOW (shell 0.35, glow 0.18, bands 0.00) because additive layers wash toward white on their own and a pre-whitened bubble read as generic glass instead of YOURS |
 | Vehicles placed (Sector 51) | test range 3 military · facility 1 mil + 2 civ · crater 1 + 1 · dry wash 5 livestock + 1 civ · mesa maze none | per-district economy (§8); NO regeneration until 3.5 — stripped stays stripped |
 
+## ⚡ ITEMS ARE ENERGY-BASED (2026-08-11 Mike's experiment — ENERGY_ITEMS_SPEC.md; A/B MODE, toggled on the main menu, persisted as `energy_items`; everything here dormant while `items_energy_based` is false)
+| Value | Start | Notes |
+|---|---|---|
+| `items_energy_based` | **false** | THE A/B SWITCH — false = the shipping pickup economy, byte-identical to before the experiment |
+| `energy_max` | 100 | the one battery, player and rivals alike |
+| `energy_regen` | 4 /s | trickle recharge — empty→full ~25s. 〔ASSUMED: Mike specced the drains, not the refill〕 0 = never refills |
+| `energy_gun_shot` | 0.6 | ~10.8/s at the 18/s rate → ~9s of unbroken hosing from full; an empty battery sputters at the regen rate instead of going silent |
+| `energy_torpedo_cost` | 20 | five torpedoes per full charge; own trigger now (RMB / RT) |
+| `energy_shield_drain` | 8 /s | toggle on E / LB; a missile-class hit still pops it |
+| `energy_cloak_drain` | 5 /s | toggle on Q / X; the battery is the clock (not `cloak_s`) and firing still breaks it |
+| `energy_boost_drain` | 12 /s | HELD on SHIFT / LT — the thirstiest function. ⚠ star mode's swipe-proof carry now costs energy, not an item slot |
+| `energy_min_activate` | 10 | a toggle needs this much to switch ON — no on/off flicker around an empty battery |
+| The roster of five (MG · torpedo · shield · cloak · turbo) and NO vehicle pickups / sniper / blast / mine / EMP / scatter / drones | — | **RULED** (the ask). Vehicles stay parked; cargo/banking/harvest untouched; rivals run the same battery with `defensive_id` pinned "shield" |
+
 ## THE HARVEST (2026-08-10 pivot — HARVEST_SPEC.md is the authority; all first-guess numbers 〔ASSUMED〕 unless marked)
 | Value | Start | Notes |
 |---|---|---|

@@ -102,6 +102,19 @@ const COL_TRACK := Color(0.17, 0.17, 0.23, 0.92)  # the bar's empty half — the
 												  # visible floor of its own
 const COL_OFF := Color("ff3b3b")   # §4.3 military red — the jeep's running light
 const COL_DEF := Color("ffc857")   # §4.3 civilian amber — the van's beacon
+# ⚡ energy mode (2026-08-11 experiment): the battery meter's key colour —
+# electric cyan, owned by no other meter (health green, off red, def amber)
+const COL_ENERGY := Color("3fd2ff")
+const ENERGY_PANEL_H := 116.0      # replaces BOTH item panels in energy mode
+## The five functions, in trigger order. [keys, name, cost-kind] — cost-kind
+## picks which affordability question the legend asks the battery.
+const ENERGY_FNS := [
+	["LMB/RB", "GUN", "gun"],
+	["RMB/RT", "TORPEDO", "torpedo"],
+	["E/LB", "SHIELD", "toggle"],
+	["Q/X", "CLOAK", "toggle"],
+	["SHIFT/LT", "TURBO", "any"],
+]
 const COL_HP := Color("42d152")    # health TRADITIONAL green (2026-08-01 verdict —
 								   # the cyan-green didn't read as "health")
 const COL_HP_MID := Color("ffc857")
@@ -137,6 +150,9 @@ var _banked := -1        # specimens banked — THE score (H3)
 var _rivals := -1        # rivals remaining — load-bearing once wreck-the-field wins (H4)
 var _notches := 0        # broken notches — the bar visibly shortens (H4)
 
+var _energy_i := -1      # ⚡ whole units of battery shown — repaint on change only
+var _fn_sig := -1        # ⚡ active-function bitmask (shield/cloak/boost) — ditto
+
 var _ghost := 0.0
 var _ghost_hold := 0.0
 var _off_flash := 0.0
@@ -151,6 +167,7 @@ var _bold: FontVariation        # embolden over the fallback font — the headli
 @onready var _health: Node = get_node_or_null("../../../Health")
 @onready var _player: Node = get_node_or_null("../../..")
 @onready var _swarm: Node = get_node_or_null("../../../DroneSwarm")
+@onready var _energy: Node = get_node_or_null("../../../EnergySystem")  # ⚡ energy mode
 @onready var _font: Font = ThemeDB.fallback_font
 
 
@@ -179,7 +196,8 @@ func _process(delta: float) -> void:
 	if _off_flash > 0.0 or _def_flash > 0.0 or _cargo_pop > 0.0 \
 			or (_cargo != null and _cargo_n >= _cargo.cap()) \
 			or (_hp_max > 0.0 and _hp / _hp_max < 0.25) \
-			or (GameState.match_running and GameState.match_time_left < LOW_TIME):
+			or (GameState.match_running and GameState.match_time_left < LOW_TIME) \
+			or (Tuning.items_energy_based and _energy != null and _energy.frac() < 0.2):
 		dirty = true
 	if dirty:
 		queue_redraw()
@@ -243,6 +261,18 @@ func _poll() -> bool:
 	if rr != _rivals:
 		_rivals = rr
 		dirty = true
+	# ⚡ energy mode: repaint when the battery crosses a whole unit or a
+	# function switches on/off — never per frame (regen would otherwise make
+	# the HUD a 60Hz repaint, which PERFORMANCE.md exists to prevent)
+	if Tuning.items_energy_based and _energy != null:
+		var e := int(_energy.energy)
+		var sig := (1 if _energy.shield_up() else 0) \
+				| (2 if _energy.cloak_up() else 0) \
+				| (4 if _energy.boost_up() else 0)
+		if e != _energy_i or sig != _fn_sig:
+			_energy_i = e
+			_fn_sig = sig
+			dirty = true
 	return dirty
 
 
@@ -256,6 +286,12 @@ func _draw() -> void:
 	var bar := Rect2(bx + (bw - hw) * 0.5, STRIP_TOP, hw, BAR_H)
 	_draw_bar(bar)
 	_draw_timer(size.x * 0.5, bar.end.y + 8.0)
+	# ⚡ energy mode: ONE battery panel where the two item panels were — the
+	# five functions are permanent, so the panel teaches the keys instead of
+	# naming a held item
+	if Tuning.items_energy_based:
+		_draw_energy_panel(bx, bw)
+		return
 	# item panels at the band's bottom corners — LB left, RB right
 	var pw := (bw - GAP) * 0.5
 	var py := size.y - MARGIN - PANEL_H
@@ -452,6 +488,73 @@ func _draw_bar(r: Rect2) -> void:
 	var top_hp := _hp_max * (1.0 - float(_notches) / float(Tuning.notch_count + 1))
 	var label := "DOWN" if _hp <= 0.0 else "%d / %d" % [int(ceilf(_hp)), int(top_hp)]
 	_text_centered(label, r, 26, COL_TEXT, true, _bold)
+
+
+# ---------------------------------------------------------------- ⚡ energy panel
+
+## Energy mode's whole bottom HUD: the battery bar with the five functions'
+## legend under it. Same grammar as every other meter — the frame wears the
+## meter's key colour, the fill says how you're doing — plus one row of
+## key + function labels: LIT in energy cyan while that function is running,
+## normal text when the battery can afford it, dimmed when it can't. That row
+## is the mode's control teaching AND its "what just switched off" tell.
+func _draw_energy_panel(band_x: float, band_w: float) -> void:
+	if _energy == null:
+		return
+	var pw := band_w * 0.72
+	var r := Rect2(band_x + (band_w - pw) * 0.5,
+			size.y - MARGIN - ENERGY_PANEL_H, pw, ENERGY_PANEL_H)
+	_panel(r, COL_BG, COL_ENERGY.lerp(COL_BG, 0.3), 2, 10)
+
+	# role band, like the item panels had — this panel's role is the battery
+	var head := Rect2(r.position.x + 3.0, r.position.y + 3.0, r.size.x - 6.0, HEADER_H)
+	draw_rect(head, Color(COL_ENERGY.r, COL_ENERGY.g, COL_ENERGY.b, 0.20))
+	_text("ENERGY", Vector2(head.position.x + 10.0, head.end.y - 7.0), 14,
+			COL_ENERGY, false, _bold)
+	var frac: float = clampf(_energy.frac(), 0.0, 1.0)
+	_text_right("%d%%" % int(round(frac * 100.0)),
+			Vector2(head.end.x - 10.0, head.end.y - 7.0), 14, COL_ENERGY, false, _bold)
+
+	# the bar — low-battery pulse borrows the health bar's warning grammar
+	var fill := COL_ENERGY
+	if frac < 0.2:
+		fill = fill.lerp(Color(1, 1, 1), 0.25 + 0.25 * sin(_t * 9.0))
+	var bar := Rect2(r.position.x + 14.0, head.end.y + 8.0, r.size.x - 28.0, 26.0)
+	draw_rect(bar, COL_TRACK)
+	if frac > 0.0:
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), fill)
+
+	# the five functions, each centred in its fifth of the row
+	var row_y := bar.end.y + 10.0
+	var cell := (r.size.x - 28.0) / float(ENERGY_FNS.size())
+	for i in ENERGY_FNS.size():
+		var fn: Array = ENERGY_FNS[i]
+		var cx: float = r.position.x + 14.0 + cell * (float(i) + 0.5)
+		var on := false
+		match fn[1]:
+			"SHIELD": on = _energy.shield_up()
+			"CLOAK": on = _energy.cloak_up()
+			"TURBO": on = _energy.boost_up()
+		var afford := false
+		match fn[2]:
+			"gun": afford = _energy.can_pay(Tuning.energy_gun_shot)
+			"torpedo": afford = _energy.can_pay(Tuning.energy_torpedo_cost)
+			"toggle": afford = _energy.can_pay(Tuning.energy_min_activate)
+			"any": afford = _energy.energy > 0.0
+		var col := COL_ENERGY if on else (COL_TEXT if afford else COL_DIM)
+		if on:
+			# a lit plate under a running function — readable from the corner
+			# of an eye mid-dogfight, which is where this row lives
+			_panel(Rect2(cx - cell * 0.46, row_y - 4.0, cell * 0.92, 44.0),
+					Color(COL_ENERGY.r, COL_ENERGY.g, COL_ENERGY.b, 0.14),
+					COL_ENERGY, 1, 6)
+		var kpx := 12
+		var kw := _font.get_string_size(fn[0], HORIZONTAL_ALIGNMENT_LEFT, -1, kpx).x
+		_text(fn[0], Vector2(cx - kw * 0.5, row_y + 12.0), kpx,
+				Color(col.r, col.g, col.b, 0.75))
+		var npx := 15
+		var nw := _bold.get_string_size(fn[1], HORIZONTAL_ALIGNMENT_LEFT, -1, npx).x
+		_text(fn[1], Vector2(cx - nw * 0.5, row_y + 32.0), npx, col, false, _bold)
 
 
 # ---------------------------------------------------------------- item panel

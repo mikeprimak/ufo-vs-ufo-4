@@ -36,6 +36,7 @@ var _tinted := false     # identity paint applied yet? (see machine_gun — the
 @onready var player: CharacterBody3D = get_parent()
 @onready var aim: Node = get_parent().get_node("AimSystem")
 @onready var slots: Node = get_parent().get_node("ItemSlots")
+@onready var _energy: Node = get_parent().get_node_or_null("EnergySystem")
 
 
 func _ready() -> void:
@@ -72,18 +73,29 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# held, not tapped: RT is the one trigger, so a loaded launcher hoses at
-	# its own cooldown for as long as you hold it (and as long as it lasts)
-	_want_fire = Input.is_action_pressed("fire_gun")
+	# its own cooldown for as long as you hold it (and as long as it lasts).
+	# ⚡ Energy mode: the torpedo gets its OWN trigger (RMB / RT) — five
+	# functions need five inputs, and the gun keeps fire_gun.
+	_want_fire = Input.is_action_pressed(
+			"fire_torpedo" if Tuning.items_energy_based else "fire_gun")
 
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_run_pending(delta)
-	if _want_fire and slots.offensive_is("missile") \
+	if _want_fire and _loaded() \
 			and not player.is_wrecked() and _cooldown == 0.0 \
 			and not (player.has_method("is_stunned") and player.is_stunned()):
 		_fire()
 		_cooldown = Tuning.missile_cooldown
+
+
+## ⚡ Energy mode: "loaded" means the battery can cover a torpedo. Pickup mode:
+## the slot decides, as ever.
+func _loaded() -> bool:
+	if Tuning.items_energy_based:
+		return _energy != null and _energy.can_pay(Tuning.energy_torpedo_cost)
+	return slots.offensive_is("missile")
 
 
 ## The delayed tubes. Each one launches from where the saucer is NOW and along
@@ -120,10 +132,17 @@ func _fire() -> void:
 	# item_missile_rounds pulls is the lesser missile, position unknowable.
 	# In the sandbox ammo never drains, so every shot is "round 0" and the wild
 	# odds collapse to 1-in-3 per pull — acceptable there.
-	var shot_i: int = maxi(Tuning.item_missile_rounds - slots.offensive_ammo, 0)
-	if shot_i == 0:
-		_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
-	slots.consume_offensive()
+	var wild := false
+	if Tuning.items_energy_based:
+		# ⚡ no magazine → no shuffle: every torpedo is the true round, priced in
+		# energy. pay_fire is the cloak's fire-reveal chokepoint here.
+		_energy.pay_fire(Tuning.energy_torpedo_cost)
+	else:
+		var shot_i: int = maxi(Tuning.item_missile_rounds - slots.offensive_ammo, 0)
+		if shot_i == 0:
+			_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
+		wild = shot_i == _wild_at
+		slots.consume_offensive()
 	if not _tinted:
 		_tinted = true
 		# H6 (HARVEST_SPEC §10): the torpedo is RED, whoever fires it — weapon
@@ -147,7 +166,7 @@ func _fire() -> void:
 	# not from a second tube: same wild flight (slow, off-line, lazy pursuit),
 	# new reason to fly it.
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	_launch(0, dir, target, shot_i == _wild_at)
+	_launch(0, dir, target, wild)
 	for i in range(1, n):
 		_pending.append({
 			"t": Tuning.missile_wild_delay_s * float(i),

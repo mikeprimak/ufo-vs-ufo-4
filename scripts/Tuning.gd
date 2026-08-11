@@ -263,6 +263,31 @@ var item_cloak_charges := 2
 var item_mine_charges := 1
 var item_emp_charges := 1
 
+# ---- ⚡ ITEMS ARE ENERGY-BASED (2026-08-11 user experiment — an A/B MODE
+# ---- against the whole pickup economy above, toggled on the MAIN MENU and
+# ---- persisted as the "energy_items" setting; ENERGY_ITEMS_SPEC.md).
+# ---- One battery, like an EV: FIVE always-available functions — machine gun ·
+# ---- photon torpedo · shield · cloak · turbo — all draw from the ONE meter.
+# ---- NO vehicle pickups (the beam leaves jeeps/vans parked), no sniper, no
+# ---- radial, no mine/EMP/scatter/drones in this mode. Cargo/banking untouched.
+# ---- Nothing below is read while the flag is false — the pickup game is
+# ---- byte-identical with the toggle off.
+var items_energy_based := false          # THE A/B SWITCH — false = the shipping pickup economy
+var energy_max := 100.0                  # the battery. One number, both player and rivals
+var energy_regen := 4.0                  # /s trickle recharge — a drained battery is ~25s to full
+                                         # (⚠ ASSUMED: the user spec says functions drain, not how
+                                         # it refills; passive regen is the simplest loop that keeps
+                                         # "unlimited use" true. 0 = never refills — the revert dial)
+var energy_gun_shot := 0.6               # per round: ~10.8/s at the 18/s rate — a full battery is
+                                         # ~9s of unbroken hosing, and an empty one sputters at the
+                                         # regen rate instead of going silent
+var energy_torpedo_cost := 20.0          # per torpedo — five from a full charge
+var energy_shield_drain := 8.0           # /s while the bubble is up (a missile hit still pops it)
+var energy_cloak_drain := 5.0            # /s while invisible (firing still breaks it, as ever)
+var energy_boost_drain := 12.0           # /s while the turbo is HELD — the thirstiest function
+var energy_min_activate := 10.0          # a toggle needs this much to switch ON — stops shield/cloak
+                                         # flickering on-off around an empty battery
+
 
 ## THE one id → full-magazine map — BOTH slots since 2026-08-10. The beam's
 ## grant (offensive and defensive alike) and the HUD's pip denominator read it,

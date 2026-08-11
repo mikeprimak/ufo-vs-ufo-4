@@ -2,6 +2,35 @@
 
 > Read me first each session. Update at the end of every change set.
 
+> # ⚡ 2026-08-11 — **"ITEMS ARE ENERGY-BASED": the A/B mode is BUILT, unplayed.**
+>
+> Mike's ask, built same-day: a second item model to playtest against the pickup
+> economy — **one EV-style battery, five always-available functions (machine gun ·
+> photon torpedo · shield · cloak · turbo), each draining the meter; no vehicle
+> pickups, no sniper, no area blast.** Spec: **`ENERGY_ITEMS_SPEC.md`** (root,
+> status EXPERIMENT). Decision log has the full implementation rationale.
+>
+> **The A/B switch: main menu, third entry — `ITEMS: PICKUPS ⇄ ENERGY`** —
+> persisted as SaveData `energy_items` → `Tuning.items_energy_based`. Applies to
+> the next match. **Toggle off = the pickup game byte-identical.**
+>
+> Controls in energy mode: LMB/RB gun · **RMB/RT torpedo** · E/LB shield toggle ·
+> **Q/X cloak toggle** · **SHIFT/LT turbo (hold)**. The menu hint line rewords
+> itself per mode.
+>
+> Shape (don't fight it, reuse it): the mode lives at the **slot layer** —
+> `item_slots`/`rival_slots` answer the old ammo questions from the new
+> `EnergySystem` sibling, so engines/beam/rival-brain/coach/HUD run unmodified.
+> Every branch is marked ⚡; grep `items_energy_based`.
+>
+> Green: `tests/_probe_energy.tscn` 20/20 · `shell_probe` 41/41 · crucible smoke.
+> Numbers are all first guesses (NUMBERS.md ⚡ table); the refill model (trickle
+> regen 4/s) is the biggest 〔ASSUMED〕 — open questions at the spec's end, incl.
+> the ⚠ swipe-proof turbo hold.
+>
+> **PLAYTEST QUEUE (now FOUR):** 7.6 onboarding · the 2026-08-10 four-part
+> retune · THE CROWD · **the energy-mode A/B**.
+
 > # 🗓 2026-08-11 — **WHAT COMES AFTER THE HARVEST: a design conversation, no code.**
 >
 > Mike asked how a 12-mission campaign should be structured, and what brings a

@@ -83,6 +83,19 @@ func notify_fire() -> void:
 	_left = 0.0
 
 
+## ⚡ Energy mode (2026-08-11): the battery is the clock, not cloak_s. The
+## EnergySystem tops the timer up every tick the toggle is on, so the cloak
+## lasts exactly as long as the meter does. No-ops in pickup mode.
+func sustain(min_s: float) -> void:
+	_left = maxf(_left, min_s)
+
+
+## ⚡ Energy mode: the toggle switched off, or the battery emptied. Same effect
+## as the clock running out — the restore path in _physics_process handles it.
+func shut_down() -> void:
+	_left = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	var was := _left > 0.0
 	if body.is_wrecked():

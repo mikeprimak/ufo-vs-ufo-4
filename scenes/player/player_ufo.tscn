@@ -1,4 +1,4 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=45 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_ufo.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/aim_system.gd" id="2_aim"]
@@ -33,6 +33,7 @@
 [ext_resource type="Script" path="res://scripts/saucer_damage.gd" id="25_damage"]
 [ext_resource type="Script" path="res://scripts/cargo_hold.gd" id="26_cargo"]
 [ext_resource type="Script" path="res://scripts/coach.gd" id="27_coach"]
+[ext_resource type="Script" path="res://scripts/energy_system.gd" id="28_energy"]
 
 [sub_resource type="CylinderShape3D" id="disc_shape"]
 height = 0.8
@@ -226,6 +227,9 @@ script = ExtResource("10_sniper")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("7_health")
+
+[node name="EnergySystem" type="Node" parent="."]
+script = ExtResource("28_energy")
 
 [node name="ItemSlots" type="Node" parent="."]
 script = ExtResource("8_slots")

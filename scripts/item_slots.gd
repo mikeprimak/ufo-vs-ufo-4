@@ -21,6 +21,15 @@ extends Node
 ## everything else. The firing engines (MachineGun/MissileLauncher) stay
 ## separate components — they ask this node who owns the trigger and pay ammo
 ## per shot. Input buffered in _process; consumed in _physics_process.
+##
+## ⚡ ENERGY MODE (2026-08-11 experiment, Tuning.items_energy_based — see
+## ENERGY_ITEMS_SPEC.md): this node becomes the ADAPTER between the old slot
+## questions and the new battery. offensive_is/consume_offensive answer from
+## the EnergySystem sibling instead of ammo, slot_free answers "no" so the
+## beam leaves every vehicle parked, and the "defensive" button belongs to the
+## EnergySystem (shield toggle) instead of the deploy queue. offensive_id is
+## pinned to "machine_gun" so the reticle and the coach read the mode
+## correctly. Every engine and HUD consumer runs unmodified.
 
 signal changed
 
@@ -32,9 +41,17 @@ var defensive_ammo := 0      # deploys left — the defensive slot is a magazine
 var _deploy_queued := false
 
 @onready var player: CharacterBody3D = get_parent()
+@onready var _energy: Node = get_node_or_null("../EnergySystem")
+
+
+func _ready() -> void:
+	if Tuning.items_energy_based:
+		offensive_id = "machine_gun"  # pinned: the MG reticle IS the mode's crosshair
 
 
 func _process(_delta: float) -> void:
+	if Tuning.items_energy_based:
+		return  # ⚡ "defensive" is the EnergySystem's shield toggle in this mode
 	if Input.is_action_just_pressed("defensive"):
 		_deploy_queued = true
 
@@ -50,6 +67,8 @@ func _physics_process(_delta: float) -> void:
 ## (dev_infinite_items sandbox: grants REPLACE, and the beam grants the
 ## vehicle's own item_id there, so parked jeeps stay a weapon picker.)
 func grant_offensive(id: String, ammo: int) -> bool:
+	if Tuning.items_energy_based:
+		return false  # ⚡ no item pickups in energy mode (stolen-transit edge case)
 	if offensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	offensive_id = id
@@ -59,6 +78,8 @@ func grant_offensive(id: String, ammo: int) -> bool:
 
 
 func grant_defensive(id: String) -> bool:
+	if Tuning.items_energy_based:
+		return false  # ⚡ ditto
 	if defensive_id != "" and not Tuning.dev_infinite_items:
 		return false
 	defensive_id = id
@@ -71,6 +92,8 @@ func grant_defensive(id: String) -> bool:
 ## an occupied slot is locked, so "would grant" and "worth lifting" are the
 ## same question again.
 func slot_free(kind: String) -> bool:
+	if Tuning.items_energy_based:
+		return false  # ⚡ the beam leaves every vehicle parked — cargo only
 	if Tuning.dev_infinite_items:
 		return true  # sandbox: the beam grabs everything, grants replace
 	match kind:
@@ -82,7 +105,13 @@ func slot_free(kind: String) -> bool:
 
 
 ## Trigger arbitration: does `id` own RB right now?
+## ⚡ Energy mode: the machine gun ALWAYS owns RB and the battery is the ammo —
+## every other engine's claim is refused (the torpedo has its own trigger and
+## pays the battery directly; sniper/radial/scatter/drones don't exist here).
 func offensive_is(id: String) -> bool:
+	if Tuning.items_energy_based:
+		return id == "machine_gun" and _energy != null \
+				and _energy.can_pay(Tuning.energy_gun_shot)
 	return offensive_id == id and offensive_ammo > 0
 
 
@@ -90,6 +119,14 @@ func offensive_is(id: String) -> bool:
 ## Also the cloak's fire-reveal chokepoint (4.4): every weapon pays here, so
 ## firing-while-cloaked shows the saucer without any weapon knowing cloaks.
 func consume_offensive() -> void:
+	if Tuning.items_energy_based:
+		# ⚡ the round is priced in energy. pay_fire is ALSO the cloak's
+		# fire-reveal chokepoint in this mode — don't notify twice below. No
+		# changed.emit(): the slot ids never move here, and the HUD polls the
+		# battery itself — a per-shot signal would just spam the coach.
+		if _energy != null:
+			_energy.pay_fire(Tuning.energy_gun_shot)
+		return
 	if not Tuning.dev_infinite_items:  # sandbox: the magazine is bottomless
 		offensive_ammo -= 1
 		if offensive_ammo <= 0:

@@ -20,6 +20,7 @@ var _pending: Array[Dictionary] = []    # delayed second tube — see the player
 
 @onready var body: CharacterBody3D = get_parent()
 @onready var _slots: Node = get_parent().get_node("ItemSlots")
+@onready var _energy: Node = get_parent().get_node_or_null("EnergySystem")
 
 
 func _ready() -> void:
@@ -64,10 +65,18 @@ var _wild_at := -1
 func try_fire(target: Node3D) -> void:
 	if not _slots.offensive_is("missile") or not is_instance_valid(target):
 		return
-	var shot_i: int = maxi(Tuning.item_missile_rounds - _slots.offensive_ammo, 0)
-	if shot_i == 0:
-		_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
-	_slots.consume_offensive()
+	var wild := false
+	if Tuning.items_energy_based:
+		# ⚡ the torpedo pays its own, bigger price — consume_offensive is the
+		# gun's till in this mode (see rival_slots). No magazine, no shuffle.
+		if _energy != null:
+			_energy.pay_fire(Tuning.energy_torpedo_cost)
+	else:
+		var shot_i: int = maxi(Tuning.item_missile_rounds - _slots.offensive_ammo, 0)
+		if shot_i == 0:
+			_wild_at = randi() % maxi(Tuning.item_missile_rounds, 1)
+		wild = shot_i == _wild_at
+		_slots.consume_offensive()
 	if not _tinted:
 		_tinted = true      # H6: torpedo RED (weapon colour, HARVEST_SPEC §10)
 		var c := ArtPipeline.weapon_color("missile")
@@ -77,7 +86,7 @@ func try_fire(target: Node3D) -> void:
 	# one projectile per pull since H6 (§11.1); the salvo loop is the pair's
 	# revive path and does nothing at salvo 1
 	var n: int = maxi(Tuning.missile_salvo, 1)
-	_launch(0, target, shot_i == _wild_at)
+	_launch(0, target, wild)
 	for i in range(1, n):
 		_pending.append({"t": Tuning.missile_wild_delay_s * float(i), "target": target,
 				"index": i})

@@ -77,6 +77,26 @@ func is_boosting() -> bool:
 	return _t > 0.0
 
 
+## ⚡ Energy mode (2026-08-11): hold-to-boost. Called every physics tick the
+## throttle is held; the short top-up means releasing leaves a ~0.3s tail
+## rather than a banked 8-second star window. The full star-mode package rides
+## along while it lasts — handling, ram curve, lamp chase, AND the swipe-proof
+## carry (flagged in ENERGY_ITEMS_SPEC: holding turbo now guards your catch
+## for as long as the battery holds).
+func hold() -> void:
+	if _t <= 0.0:
+		if not _built:
+			_build_fx()
+		Sfx.play("special", (get_parent() as Node3D).global_position, 1.15)
+	_t = maxf(_t, 0.3)
+
+
+## ⚡ Energy mode: the battery emptied mid-hold — the star goes out now, not in
+## a third of a second.
+func shut_down() -> void:
+	_t = 0.0
+
+
 ## Handling multiplier for accel and turn — 1.0 when idle, so callers can
 ## multiply unconditionally. Speed uses boost_speed_mult directly (it's a
 ## different, gentler number: star mode is more about control than top end).

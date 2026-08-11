@@ -149,6 +149,13 @@ func activate() -> void:
 	Sfx.play("special", player.global_position)
 
 
+## ⚡ The quiet off-switch (energy mode, 2026-08-11): drop the bubble without
+## the missile-pop flash — the player toggled it off, or the battery died.
+## Harmless in pickup mode (nothing calls it there).
+func deactivate() -> void:
+	active = false
+
+
 ## The bubble is SHIELD BLUE since H6 (HARVEST_SPEC §10.1 — weapon colour, not
 ## the owner's identity): blue bubble = "my shots will bounce, don't waste
 ## them", whoever is wearing it. Washed toward white so it still reads as GLASS

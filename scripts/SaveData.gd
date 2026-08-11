@@ -56,6 +56,9 @@ func _ready() -> void:
 		"render_scale": Tuning.render_scale,
 		"screen_shake": Tuning.shake_enabled,
 		"fullscreen": false,
+		# ⚡ the 2026-08-11 A/B experiment (ENERGY_ITEMS_SPEC.md) — persisted so
+		# a playtest session stays in its mode across launches
+		"energy_items": Tuning.items_energy_based,
 	}
 	load_data()
 	apply()
@@ -112,6 +115,7 @@ func apply() -> void:
 	Tuning.aim_sensitivity = get_setting("aim_sensitivity")
 	Tuning.render_scale = get_setting("render_scale")
 	Tuning.shake_enabled = get_setting("screen_shake")
+	Tuning.items_energy_based = get_setting("energy_items")
 
 	AudioServer.set_bus_mute(0, Tuning.master_volume <= 0.0)
 	if Tuning.master_volume > 0.0:
@@ -216,6 +220,6 @@ func _validate(key: String, value: Variant) -> Variant:
 					Tuning.aim_sensitivity_max)
 		"render_scale":
 			return clampf(float(value), 0.5, 1.0)
-		"screen_shake", "fullscreen":
+		"screen_shake", "fullscreen", "energy_items":
 			return bool(value)
 	return value
