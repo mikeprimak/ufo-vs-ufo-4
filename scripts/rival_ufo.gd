@@ -1,16 +1,29 @@
 extends CharacterBody3D
 ## Rival brawler (1.8, full brawl AI at 3.6 — GAME_SPEC §14): lives under the
 ## SAME economy as the player — spawns unarmed, arms itself only by abducting
-## vehicles (ItemSlots + the shared beam's yield routing), eats humans for its
-## only healing, and steals from beams on purpose. Three states re-picked at a
-## slow think tick: HUNT (need-driven: steal chance > food when low > weapon
-## when dry > defense > graze), FIGHT (nearest saucer — player OR rival — when
-## armed: orbit, slot-gated gun bursts / occasional missiles, ram charges),
-## FLEE (run for food). Whisker avoidance steers around walls instead of
-## grinding (the 3.6 nav fix). Moderate skill, beatable, imperfect on purpose
-## (no target leading, slow think tick, aim scatter).
+## vehicles (ItemSlots + the shared beam's yield routing), and steals from
+## beams on purpose. States re-picked at a slow think tick. Whisker avoidance
+## steers around walls instead of grinding (the 3.6 nav fix). Moderate skill,
+## beatable, imperfect on purpose (no target leading, slow think tick, aim
+## scatter).
+##
+## ⚑ H8 — THE RIVALS PLAY THE HARVEST (HARVEST_SPEC §12, the largest single
+## cost in the pivot and the one that decides whether the mode works). Two new
+## states join the 3.6 trio:
+##   · HARVEST — the default life: fill the hold (steal > arm when dry >
+##     specimens). Fights still interrupt it, which is correct — killing a
+##     loaded rival IS harvesting (§6.1).
+##   · BANK — run for the mothership column and hold the beam. Entered when
+##     the hold is FULL, when HURT with anything aboard (banking is the only
+##     heal — a wounded rival that never banks simply dies), or when the
+##     CLOCK is short and there is cargo to convert. Chased on a bank run, it
+##     pops whatever its defensive slot holds — the five defensive items are
+##     five answers to "how do I get my cargo home" (§11.5).
+## Plus one sense: _nearest_enemy weights LOADED targets closer (cargo lust),
+## so a fat hold is hunted by rivals exactly as the hull tell promises — and
+## the scientist's carrier doubly so.
 
-enum State { HUNT, FIGHT, FLEE }
+enum State { HUNT, FIGHT, FLEE, HARVEST, BANK }
 
 ## TEST scaffolding (swipe_test): park at spawn — the brain never runs, so no
 ## hunting, no gun, no rams. Hover, the shared beam, and the swipe dive stay
@@ -88,6 +101,7 @@ var _emp_dark := false
 @onready var _damage: Node = get_node_or_null("DamageStates")
 @onready var _scatter: Node = get_node_or_null("ScatterBeam")
 @onready var _strike: Node = get_node_or_null("MothershipStrike")
+@onready var _cargo: Node = get_node_or_null("CargoHold")
 
 
 ## DEV: an enemy-free sandbox (2026-07-31 user ask). Freed in _enter_tree so
@@ -304,14 +318,27 @@ func _think() -> void:
 
 	_reengage_cd = maxf(_reengage_cd - Tuning.rival_think_interval, 0.0)
 
+	# THE BANK CALL (H8) — outranks everything but a critical FLEE, because the
+	# hold converts to score and health ONLY at the column. Three triggers, per
+	# the spec: full hold · hurt with cargo aboard (banking is the only heal) ·
+	# short clock with cargo to convert.
+	var hold_n: int = _cargo.count if _cargo != null else 0
+	var want_bank: bool = hold_n > 0 and _bank_node() != null and ( \
+			not _cargo.has_room() \
+			or _health.health <= _health.segment_top() * Tuning.rival_bank_hurt_frac \
+			or (GameState.match_running \
+				and GameState.match_time_left < Tuning.rival_bank_clock_s))
+
 	# state pick, with hysteresis on both the fight range and the flee health.
 	# Since 3.6 a rival only PICKS fights it can shoot in — unarmed, it works
 	# the economy instead (rams still answer anyone who corners it).
-	if _health.health <= Tuning.rival_flee_health:
+	if _health.health <= Tuning.rival_flee_health and not want_bank:
 		_state = State.FLEE
+	elif want_bank:
+		_state = State.BANK
 	elif _state == State.FLEE:
 		if _health.health >= Tuning.rival_recover_health:
-			_state = State.HUNT
+			_state = State.HARVEST
 	elif _state == State.FIGHT:
 		_fight_t += Tuning.rival_think_interval
 		if not enemy_alive or enemy_dist > Tuning.rival_disengage_range \
@@ -320,7 +347,7 @@ func _think() -> void:
 		elif _fight_t >= Tuning.rival_fight_commit_s:
 			# the bout is over — break off and work the economy (fights resolve
 			# instead of orbiting forever; getting hit re-provokes via take_hit)
-			_state = State.HUNT
+			_state = State.HARVEST
 			_reengage_cd = Tuning.rival_reengage_cd
 	elif enemy_alive and enemy_dist < Tuning.rival_engage_range \
 			and _reengage_cd == 0.0 and _armed():
@@ -329,12 +356,38 @@ func _think() -> void:
 		_orbit_sign = 1.0 if randf() < 0.5 else -1.0
 		_orbit_dist = Tuning.rival_orbit_dist
 		_orbit_flip_cd = 0.0
+	else:
+		# the default life (H8): fill the hold while there is room for more;
+		# HUNT survives as the full-hold-can't-bank-yet edge and the dry spell
+		_state = State.HARVEST if _cargo != null and _cargo.has_room() else State.HUNT
 
 	match _state:
 		State.HUNT:
 			_face_target = null
 			_gun.set_target(null)
 			_goal = _hunt_goal()
+		State.HARVEST:
+			_face_target = null
+			_gun.set_target(null)
+			_goal = _harvest_goal()
+		State.BANK:
+			_face_target = null
+			_gun.set_target(null)
+			_ram_left = 0.0
+			var bank := _bank_node()
+			if bank != null:
+				_goal = Vector3(bank.global_position.x, global_position.y,
+						bank.global_position.z)
+			# DEFEND THE RUN (H8/§11.5): chased while carrying → whatever the
+			# defensive slot holds is the answer — survive it (shield), outrun
+			# it (boost), avoid it (cloak), deny (mine), disable (EMP)
+			if enemy_alive and enemy_dist < Tuning.rival_bank_defend_range \
+					and _slots.defensive_id != "":
+				_deploy_defensive()
+			# the panic button still fires on a pursuer inside the wave
+			if _radial and _slots.offensive_is("radial") and enemy_alive \
+					and enemy_dist <= Tuning.radial_radius * 0.7:
+				_radial.try_fire()
 		State.FIGHT:
 			_face_target = _enemy
 			# weave: reroll the ring radius + sometimes reverse direction, so
@@ -408,8 +461,11 @@ func _think() -> void:
 			# well drags the pursuers off it (2026-07-31 additions)
 			if _slots.defensive_id in ["boost", "mine", "plasma_trail", "gravity_well"]:
 				_deploy_defensive()
-			# no auto-heal (3.4): the only way back up is EATING — run for the
-			# nearest food that isn't at the threat's feet
+			# no auto-heal — and since the Harvest, no healing FOOD either: a
+			# grabbed specimen fills the HOLD, and the BANK trigger above takes
+			# over the moment anything is aboard. So the flee run is "grab the
+			# nearest safe specimen, then run it to the column" — which is
+			# exactly the wounded player's own best line (§4)
 			var snack := _flee_snack(_enemy if enemy_alive else null)
 			if snack != null:
 				_goal = snack.global_position
@@ -511,6 +567,29 @@ func _hunt_goal() -> Vector3:
 	return _goal
 
 
+## The harvest life (H8): fill the hold. A steal still beats everything
+## (someone else did the finding), a DRY rival arms itself first (fights fund
+## harvesting — an unarmed carrier is everyone's lunch), then specimens.
+## Falls back to the 3.6 need list when the map offers nothing.
+func _harvest_goal() -> Vector3:
+	var victim := _swipe_target()
+	if victim != null:
+		return victim.global_position
+	if not _slots.has_offensive():
+		var weapon := _nearest_yield("offensive")
+		if weapon != null:
+			return weapon.global_position
+	var specimen := _nearest_yield("health")
+	if specimen != null:
+		return specimen.global_position
+	return _hunt_goal()
+
+
+## The mothership column (H8) — one per arena since H2, group "bank".
+func _bank_node() -> Node3D:
+	return get_tree().get_first_node_in_group("bank") as Node3D
+
+
 ## Deliberate swipe-seeking (3.6, WEAPONS_SPEC §4): an enemy beam mid-transit
 ## nearby is the best loot on the map. §4.2 gate: not while we're abducting.
 func _swipe_target() -> Node3D:
@@ -530,8 +609,11 @@ func _swipe_target() -> Node3D:
 	return null
 
 
-## Nearest living enemy saucer — player or rival, everyone is a target in a
-## deathmatch (3.6; was player-only through 3.5).
+## Nearest living enemy saucer — player or rival. CARGO-WEIGHTED since H8
+## (HARVEST_SPEC §12): a loaded hold reads CLOSER than it is, so fat saucers
+## get hunted exactly as the hull tell promises — a knockdown spills the whole
+## hold (§6.2), which makes a carrier the best loot in the sky. The scientist's
+## carrier is weighted as the several specimens the prize is worth.
 func _nearest_enemy() -> Node3D:
 	var best: Node3D = null
 	var best_d := INF
@@ -544,6 +626,12 @@ func _nearest_enemy() -> Node3D:
 		if e.has_method("is_cloaked") and e.is_cloaked():
 			continue  # the cloak (4.4): invisible to AI senses too
 		var d := global_position.distance_squared_to(e.global_position)
+		var hold: Node = e.get_node_or_null("CargoHold")
+		if hold != null and hold.count > 0:
+			var lust: float = float(hold.count)
+			if hold.has_prize():
+				lust += float(Tuning.rival_prize_lust)
+			d /= 1.0 + Tuning.rival_cargo_lust * lust
 		if d < best_d:
 			best = e
 			best_d = d

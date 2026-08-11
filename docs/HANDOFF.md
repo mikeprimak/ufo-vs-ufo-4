@@ -61,6 +61,7 @@
 > | H5 — dropped cargo → ⛳ playtest gate | `h5-drops` | **done — GATE CLEARED, see below** |
 > | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — untested by Mike** |
 > | H7 — the scientist | `h7-scientist` | **done — untested by Mike** |
+> | H8 — rival harvest AI | `h8-ai` | **done — untested by Mike** |
 >
 > ## ⛳ THE GATE CLEARED (2026-08-10, second flight)
 >
@@ -115,8 +116,25 @@
 > director spawn. No announce STING yet — the banner + beacon carry it;
 > flag if it needs audio.
 >
-> **Next:** H8 (rival harvest AI — the big one) → H9 (all arenas + spec
-> reconciliation, incl. the CLAUDE.md rewrites listed in HARVEST_PLAN.md).
+> **H8 notes (2026-08-10):** the rivals play the Harvest. `rival_ufo.gd`'s
+> brain gains **HARVEST** (default life: steal > arm-when-dry > specimens;
+> falls back to the 3.6 need list) and **BANK** (run for the column, group
+> "bank"): entered on full hold, on hurt-with-cargo (below
+> `rival_bank_hurt_frac` 0.45 of the CURRENT segment top — banking is the
+> only heal), or on short clock with cargo (`rival_bank_clock_s` 25).
+> Chased on a bank run inside `rival_bank_defend_range` it pops whatever its
+> defensive slot holds; the radial panic-button fires on a pursuer in the
+> wave. `_nearest_enemy` is CARGO-WEIGHTED (`rival_cargo_lust` 0.5 divides
+> sq-distance by 1+lust×cargo; `rival_prize_lust` +4 for the scientist's
+> carrier), so loaded saucers get hunted exactly as the hull tell promises.
+> FLEE chains into BANK: grab the nearest safe specimen, then run it home.
+> Fight engagement/commit/disengage rules are UNTOUCHED (3.6) — fights still
+> interrupt harvesting, because killing a loaded rival IS harvesting.
+> Acceptance: `tests/_probe_harvest_ai.tscn` loads the real arena headless
+> with the player idle and passes when a rival banks.
+>
+> **Next:** H9 (all arenas + spec reconciliation, incl. the CLAUDE.md
+> rewrites listed in HARVEST_PLAN.md).
 >
 > **H5 notes (2026-08-10):** the spill moved from Health to the beam:
 > `tractor_beam._on_died` dumps the WHOLE `CargoHold` (died fires on falters

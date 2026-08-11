@@ -580,6 +580,12 @@ var rival_swipe_seek_range := 35.0       # sees an enemy beam mid-transit inside
 var rival_food_health := 80.0            # below this, eating outranks arming on the hunt list
 var rival_shield_health := 90.0          # hit while below this with a shield banked → pops it
 var rival_missile_interval := 3.0        # s between AI missile shots — dangerous, not a turret
+# ---- H8: THE RIVALS PLAY THE HARVEST (HARVEST_SPEC §12) ----
+var rival_bank_hurt_frac := 0.45         # below this fraction of the CURRENT segment top, a rival with cargo runs for the bank — banking is the only heal, a rival that never banks simply dies
+var rival_bank_clock_s := 25.0           # match seconds left under which any cargo aboard gets run to the column — never die holding score
+var rival_bank_defend_range := 25.0      # chased inside this on a bank run → pop whatever the defensive slot holds (§11.5: five answers to "how do I get my cargo home")
+var rival_cargo_lust := 0.5              # target weighting: an enemy's sq-distance is divided by (1 + this × cargo aboard) — a 6-hold saucer reads ~half the distance away; what makes the hull tell matter in both directions
+var rival_prize_lust := 4.0              # extra cargo-equivalents of lust for the scientist's carrier — the whole lobby knows, including the AI
 
 # ---- Ground forces (1.9 — below-you threats: don't score, threaten farming).
 # ---- TANKS and FIGHTER JETS were CUT 2026-07-27 (user call): the only ground
