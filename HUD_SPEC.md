@@ -1,5 +1,7 @@
 ﻿# HUD SPEC — UFO vs UFO
 
+> ⚑ **2026-08-10 — THE HARVEST PIVOT. `HARVEST_SPEC.md` (repo root) is the design authority and WINS wherever this document conflicts with it.** Headlines it overturns here: kills come off the HUD as the score — the readouts are cargo held, banked/quota, rivals remaining, clock (§9) · the health bar is NOTCHED (three notch marks, chars its lost quarters, the denominator shrinks — §5) · §2's damage-state ladder now runs on `notches_broken`, the segments and the four states map 1:1 · item ammo icons wear the WEAPON's colour (§10.2). §3 hardpoints stay rejected. Sections not contradicted still stand.
+
 > **Purpose:** defines the heads-up display approach — a largely diegetic HUD where the saucer's own appearance carries the player's vital information, with minimal overlays only where precision or match-meta requires. Companion to the art specs, `JUICE_SPEC.md`, `WEAPONS_SPEC.md`, `PROJECT_BRIEF.md`.
 >
 > **Engine:** Godot 4.x. **Target:** integrated graphics, no discrete GPU.

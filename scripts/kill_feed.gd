@@ -12,6 +12,11 @@ extends Control
 ## wreck twice). Names and colours are captured AT the kill — the nodes may be
 ## freed before the line fades. Right edge, under the offensive panel.
 ## Immediate-mode like the rest of the HUD: no nodes, no textures.
+##
+## H9 (the Harvest): kills are not the score any more, and most "kills" are
+## FALTERS — knockdowns the victim comes back from. The verb tells them apart:
+## DOWNED for a falter (came at the cost of their whole hold — real news),
+## DESTROYED only for the elimination, which is now the rare word it should be.
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 
@@ -41,9 +46,14 @@ func _ready() -> void:
 func _on_kill(killer: Node, victim: Node, finisher: bool) -> void:
 	if not finisher or killer == null or victim == null:
 		return
+	# eliminated is already set by the time the credit fires (health._knockdown
+	# orders it so), which is what lets the feed pick the honest verb
+	var vh: Node = victim.get_node_or_null("Health")
+	var fatal: bool = vh != null and ("eliminated" in vh) and vh.eliminated
 	_lines.push_front({
 		"k": GameState.name_of(killer), "kc": ArtPipeline.body_color(killer),
 		"v": GameState.name_of(victim), "vc": ArtPipeline.body_color(victim),
+		"verb": " DESTROYED " if fatal else " DOWNED ",
 		"t": LIFE})
 	while _lines.size() > MAX_LINES:
 		_lines.pop_back()
@@ -64,9 +74,10 @@ func _draw() -> void:
 	var y := TOP
 	for l in _lines:
 		var alpha: float = clampf(l.t / FADE, 0.0, 1.0)
+		var verb: String = l.get("verb", " DOWNED ")
 		var wk: float = _bold.get_string_size(l.k, HORIZONTAL_ALIGNMENT_LEFT, -1, PX).x
 		var wv: float = _bold.get_string_size(l.v, HORIZONTAL_ALIGNMENT_LEFT, -1, PX).x
-		var wm: float = _font.get_string_size(" DESTROYED ",
+		var wm: float = _font.get_string_size(verb,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, PX - 3).x
 		var total := wk + wm + wv
 		var x := size.x - RIGHT - total
@@ -78,7 +89,7 @@ func _draw() -> void:
 		_sb.anti_aliasing = true
 		draw_style_box(_sb, Rect2(x - 10.0, y, total + 20.0, ROW_H - 4.0))
 		_seg(l.k, base, l.kc, alpha, true)
-		_seg(" DESTROYED ", base + Vector2(wk, 0.0), COL_VERB, alpha * 0.85, false)
+		_seg(verb, base + Vector2(wk, 0.0), COL_VERB, alpha * 0.85, false)
 		_seg(l.v, base + Vector2(wk + wm, 0.0), l.vc, alpha, true)
 		y += ROW_H
 

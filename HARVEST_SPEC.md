@@ -1,8 +1,10 @@
 # HARVEST_SPEC.md — THE HARVEST (the new game mode)
 
-> **Status: DESIGN AGREED 2026-08-10, NOT YET BUILT.** Every ruling below came out
-> of one long design conversation with Mike on 2026-08-10. Build order lives in
-> `docs/HARVEST_PLAN.md`.
+> **Status: BUILT — H0 through H9 all executed 2026-08-10** (branch `harvest`,
+> tags `h0-no-refill` → `h9-shell`; the H0–H5 loop cleared its playtest gate
+> same day, H6–H9 await Mike's next flight). Every ruling below came out of one
+> long design conversation with Mike on 2026-08-10. Build order lives in
+> `docs/HARVEST_PLAN.md`; per-step notes in `docs/HANDOFF.md`.
 >
 > **⚑ THIS SUPERSEDES THE DEATHMATCH.** Timed-deathmatch-highest-kills-wins
 > (the 2026-07-24 pivot ruling, ROADMAP 3.4) is **REMOVED COMPLETELY** — user

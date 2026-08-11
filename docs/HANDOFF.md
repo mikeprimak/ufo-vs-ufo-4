@@ -62,6 +62,7 @@
 > | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — untested by Mike** |
 > | H7 — the scientist | `h7-scientist` | **done — untested by Mike** |
 > | H8 — rival harvest AI | `h8-ai` | **done — untested by Mike** |
+> | H9 — all arenas + spec reconciliation | `h9-shell` | **done — THE PLAN IS COMPLETE; untested by Mike** |
 >
 > ## ⛳ THE GATE CLEARED (2026-08-10, second flight)
 >
@@ -133,8 +134,26 @@
 > Acceptance: `tests/_probe_harvest_ai.tscn` loads the real arena headless
 > with the player idle and passes when a rival banks.
 >
-> **Next:** H9 (all arenas + spec reconciliation, incl. the CLAUDE.md
-> rewrites listed in HARVEST_PLAN.md).
+> **H9 notes (2026-08-10):** the Harvest runs in ALL FIVE arenas — each of
+> crucible/kansas/farmland/nevada gained `_add_harvest()` (the bank + a
+> scientist director whose sites DERIVE from that arena's respawn pads,
+> labelled by its `district_at`; Sector 51 keeps its hand-authored sites).
+> The kill feed picks an honest verb: **DOWNED** for a falter, **DESTROYED**
+> only for an elimination. `shell_probe` grew to 38/38 (exactly one bank per
+> loaded arena). ROADMAP gained PHASE 9 — THE HARVEST. Spec reconciliation:
+> CLAUDE.md's load-bearing lines rewritten per HARVEST_PLAN's table (the
+> Harvest bullet replaces the deathmatch bullet; weapon colours replace the
+> one-identity-colour rule; refill removed; splatch = weapon colour), and
+> ⚑ Harvest banners added to WEAPONS_SPEC / ABDUCTION_ECONOMY_SPEC_V2 /
+> HUD_SPEC / GAME_SPEC. HARVEST_SPEC's status banner now reads BUILT.
+>
+> **THE PLAN IS COMPLETE (H0–H9).** Next actions belong to Mike: fly the
+> H6–H9 batch (weapon colours + torpedo shuffle · the scientist · rival
+> harvest AI · the other four arenas), judge, and rule on the open
+> questions — most urgently the ⚠ ASSUMED sideline of decoy/gravity
+> well/plasma trail. After the verdict: re-time `match_time` against a
+> measured harvest→bank cycle, and the parked items (saucer identity colour,
+> hull variety, drones rework, mission wrapper).
 >
 > **H5 notes (2026-08-10):** the spill moved from Health to the beam:
 > `tractor_beam._on_died` dumps the WHOLE `CargoHold` (died fires on falters

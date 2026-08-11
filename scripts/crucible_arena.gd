@@ -120,6 +120,7 @@ func _enter_tree() -> void:
 	_merge.flush(self, "crucible")
 	_populate_abductables()
 	_place_respawn_points()
+	_add_harvest()
 	# 6.1 toon pipeline: banded moonlight, NO outlines (§3.2 — scenery never
 	# outlines; abductables/saucers toonify themselves). Emissives pass through.
 	ArtPipeline.toonify(self, false)
@@ -771,6 +772,17 @@ func _nearest_hatch(p: Vector2) -> Vector2:
 			bd = d
 			best = h
 	return best
+
+
+## THE HARVEST (H9): every arena plays the same mode — the roving bank plus
+## the scientist's three contests, sites derived from this arena's respawn
+## pads (open ground by construction) and labelled by district_at.
+func _add_harvest() -> void:
+	add_child(preload("res://scenes/arena/mothership_bank.tscn").instantiate())
+	var director: Node3D = preload("res://scripts/scientist_director.gd").new()
+	director.name = "ScientistDirector"
+	director.label_fn = Callable(self, "district_at")
+	add_child(director)
 
 
 ## Respawn points (3.4 deathmatch): one per district edge on open deck, at hover

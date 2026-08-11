@@ -118,6 +118,7 @@ func _enter_tree() -> void:
 	_flush_batches()
 	_populate_abductables()
 	_place_respawn_points()
+	_add_harvest()
 	_build_day.call_deferred()
 	print("[greenriver] arena built in %d ms (%d obstacles)" % [
 			Time.get_ticks_msec() - t0, _foot.size()])
@@ -728,6 +729,17 @@ static func _nearest(pool: Array[Vector2], p: Vector2) -> Vector2:
 			bd = d
 			best = q
 	return best
+
+
+## THE HARVEST (H9): every arena plays the same mode — the roving bank plus
+## the scientist's three contests, sites derived from this arena's respawn
+## pads (open ground by construction) and labelled by district_at.
+func _add_harvest() -> void:
+	add_child(preload("res://scenes/arena/mothership_bank.tscn").instantiate())
+	var director: Node3D = preload("res://scripts/scientist_director.gd").new()
+	director.name = "ScientistDirector"
+	director.label_fn = Callable(self, "district_at")
+	add_child(director)
 
 
 func _place_respawn_points() -> void:

@@ -246,6 +246,10 @@ func _loads() -> void:
 		var lights := _count(root, "DirectionalLight3D")
 		_ck("round%d_one_environment" % r, envs == 1, "env=%d" % envs)
 		_ck("round%d_one_sun" % r, lights == 1, "light=%d" % lights)
+		# H9: the Harvest runs in every arena — exactly ONE bank column (two
+		# would mean two drifting deposit points and a broken compass)
+		var banks := get_tree().get_nodes_in_group("bank").size()
+		_ck("round%d_one_bank" % r, banks == 1, "banks=%d" % banks)
 		if not _headless():
 			_ck("round%d_camera_current" % r,
 					get_viewport().get_camera_3d() != null)

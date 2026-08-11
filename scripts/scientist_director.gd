@@ -26,6 +26,10 @@ const BEACON_HEIGHT := 70.0
 const BEACON_LINGER := 30.0            # u — beacon dies once the scientist is this far gone
 
 var sites: Array[Dictionary] = []      # {at: Vector2, label: String} — set by the arena
+## H9: arenas that author no sites get them DERIVED from their respawn pads —
+## open ground by construction, one per district edge, already placed in every
+## arena. `label_fn` (the arena's static district_at) names the banner.
+var label_fn := Callable()
 
 var _next := 0                         # which of the scientist_spawns fires next
 var _last_site := -1                   # never the same site twice running
@@ -39,14 +43,31 @@ var _t := 0.0
 
 func _physics_process(delta: float) -> void:
 	_t += delta
-	if GameState.match_running and _next < Tuning.scientist_spawns \
-			and not sites.is_empty():
-		var frac := 1.0 - GameState.match_time_left / maxf(Tuning.match_time, 0.001)
-		if frac >= float(Tuning.scientist_spawn_fracs[_next]):
-			_spawn(_next)
-			_next += 1
+	if GameState.match_running and _next < Tuning.scientist_spawns:
+		_ensure_sites()
+		if not sites.is_empty():
+			var frac := 1.0 - GameState.match_time_left / maxf(Tuning.match_time, 0.001)
+			if frac >= float(Tuning.scientist_spawn_fracs[_next]):
+				_spawn(_next)
+				_next += 1
 	_update_beacon()
 	_update_tells()
+
+
+## The H9 fallback: no authored sites → the arena's respawn pads, labelled by
+## its district_at when provided. Run lazily so the pads exist first.
+func _ensure_sites() -> void:
+	if not sites.is_empty():
+		return
+	for m in get_tree().get_nodes_in_group("respawn_point"):
+		var m3 := m as Node3D
+		if m3 == null:
+			continue
+		var at := Vector2(m3.global_position.x, m3.global_position.z)
+		var label := "THE FIELD"
+		if label_fn.is_valid():
+			label = String(label_fn.call(at)).to_upper().replace("_", " ")
+		sites.append({"at": at, "label": label})
 
 
 func _spawn(n: int) -> void:

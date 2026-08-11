@@ -1,5 +1,10 @@
 # HARVEST_PLAN.md — the build plan for THE HARVEST
 
+> ✅ **EXECUTED IN FULL, 2026-08-10** — H0→H9 built, tagged and pushed on
+> branch `harvest`; the ⛳ gate after H5 was flown and cleared the same day
+> ("ok tested and good. keep building"). This file is now the record of the
+> ordered build; live state lives in `docs/HANDOFF.md`.
+
 > **Read `HARVEST_SPEC.md` (repo root) first — it is the design authority.** This
 > file is the ordered build: what to touch, in what order, how to know each step
 > works, and what to commit.

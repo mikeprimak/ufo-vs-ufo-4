@@ -1,5 +1,7 @@
 # WEAPONS & ITEMS SPEC — UFO vs UFO
 
+> ⚑ **2026-08-10 — THE HARVEST PIVOT. `HARVEST_SPEC.md` (repo root) is the design authority and WINS wherever this document conflicts with it.** Headlines it overturns here: the win is the Harvest (quota / wreck-the-field / most banked), not kills · weapons own COLOUR (§10 — the identity-colour system is retired for projectiles; each weapon has its own hue, white-hot core) · the torpedo is ONE per pull, 3 rounds, one lesser missile shuffled per grant (§11.1 — the TNG pair is retired) · the Mothership Strike item is CANCELLED (§3.1 — its column IS the bank) · drones are SIDELINED (§11.2) and the decoy/gravity-well/plasma-trail trio with them (§11.3's clean 5/5 roster) · the refill mechanic is REMOVED (§11.4 — occupied slot = locked). Sections not contradicted still stand.
+
 > **Purpose:** defines the offensive weapon set and defensive item set. Companion to `PROJECT_BRIEF.md`, `ARENA_SECTOR_51.md`, `AIMING_SPEC.md`, `ABDUCTION_ECONOMY_SPEC_V2.md`, `ART_DIRECTION_SPEC.md`.
 >
 > **Engine:** Godot 4.x. **Target:** integrated graphics, no discrete GPU.

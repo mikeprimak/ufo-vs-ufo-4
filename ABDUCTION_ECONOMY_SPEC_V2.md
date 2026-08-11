@@ -1,5 +1,7 @@
 # ABDUCTION ECONOMY SPEC (v2)
 
+> ⚑ **2026-08-10 — THE HARVEST PIVOT. `HARVEST_SPEC.md` (repo root) is the design authority and WINS wherever this document conflicts with it.** Headlines it overturns here: humans/livestock yield **CARGO**, not health — they ride in a hold (cap 6) and are BANKED at the roving mothership for score AND the game's ONLY heal (§2–§4) · abduction is the OBJECTIVE now, not just the item economy · the refill mechanic is removed (§11.4 — occupied slot = locked, random roll into an empty slot only) · the scientist is the one specimen worth more than 1 (§8). The beam, the swipe, the category split and the plentiful-abundance ruling all still stand.
+
 > **This system replaces conventional pickup boxes entirely.** There are no floating crates or spawned pickup items in the arena. All health, weapons, and defensive items are acquired by abducting objects from the environment with the tractor beam. This document supersedes v1.
 
 **Changes from v1:** no weight/speed tiers (everything captures at full speed); no health regeneration; three clearly-differentiated yield categories; simplified yield mapping.
