@@ -11,6 +11,7 @@ extends Node3D
 
 const ArtPipeline := preload("res://scripts/art_pipeline.gd")
 const HUMAN_SCENE := preload("res://scenes/ground/human.tscn")
+const SCIENTIST_SCENE := preload("res://scenes/ground/scientist.tscn")
 const RAY_DOWN := 120.0       # ground probe for beam length (same span as the player's)
 const CONE_TOP_FRAC := 0.2    # beam mouth radius as a fraction of the capture radius
 const DROP_RING_MIN := 3.0    # dropped humans scatter this far around the wreck...
@@ -140,9 +141,10 @@ func _on_abducted(obj: Node3D) -> void:
 				_slots.grant_defensive(_roll_defensive(obj))
 		_:  # humans/livestock → CARGO (H1, HARVEST_SPEC §2 — abduction no
 			# longer heals; healing comes from BANKING the hold at the
-			# mothership, H3). All specimens are worth 1 (§2, user ruling).
+			# mothership, H3). Worth 1 each (§2, user ruling) — except the
+			# scientist (H7, §8), whose cargo_worth override rides along.
 			if _cargo:
-				_cargo.add(1)
+				_cargo.add(obj.cargo_worth() if obj.has_method("cargo_worth") else 1)
 
 
 ## Roll the offensive grant. Sandbox (dev_infinite_items) keeps the OLD
@@ -301,11 +303,16 @@ func receive_stolen(obj: Node3D) -> void:
 ## (human.gd): permanent drops would silt the map with free score, instant
 ## despawn would make kills hollow. Symmetric for rivals.
 func _on_died() -> void:
-	var dropped: int = _cargo.dump() if _cargo != null else 0
-	if dropped <= 0:
+	var manifest: Array = _cargo.dump() if _cargo != null else []
+	if manifest.is_empty():
 		return
-	for i in dropped:
-		var human: Node3D = HUMAN_SCENE.instantiate()
+	for w in manifest:
+		# a scientist (worth > 1, H7 §8) falls back out AS a scientist — the
+		# contest survives the knockdown, on the same 25s drop clock as the rest
+		var human: Node3D = SCIENTIST_SCENE.instantiate() if int(w) > 1 \
+				else HUMAN_SCENE.instantiate()
+		if int(w) > 1:
+			human.worth = int(w)
 		get_tree().current_scene.add_child(human)
 		# spawn AT the wreck and tumble down to the ring — the spill must be
 		# SEEN to read as theft bait (playtest call)

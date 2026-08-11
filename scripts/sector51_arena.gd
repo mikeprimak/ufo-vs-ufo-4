@@ -110,6 +110,20 @@ func _enter_tree() -> void:
 	# deposit point. Added before toonify, but it builds its own FX in _ready
 	# (after), so its additive column stays unbanded.
 	add_child(preload("res://scenes/arena/mothership_bank.tscn").instantiate())
+	# H7: the scientist's three contests. Candidate sites are OPEN GROUND, one
+	# per district flavour, checked against _inside_building by construction —
+	# the director picks per spawn (unseeded: the contest must vary per match).
+	var director: Node3D = preload("res://scripts/scientist_director.gd").new()
+	director.name = "ScientistDirector"
+	var sci_sites: Array[Dictionary] = [
+		{"at": Vector2(-92.0, 30.0), "label": "FACILITY APRON"},
+		{"at": Vector2(130.0, 20.0), "label": "TEST RANGE"},
+		{"at": Vector2(0.0, 120.0), "label": "DRY WASH"},
+		{"at": Vector2(46.0, 46.0), "label": "CRATER RIM"},
+		{"at": Vector2(0.0, -100.0), "label": "NORTH LANE"},
+	]
+	director.sites = sci_sites
+	add_child(director)
 	# 6.1 toon pipeline: every arena material to banded moonlight, NO outlines
 	# (§3.2 — scenery never outlines; abductables/saucers toonify themselves)
 	ArtPipeline.toonify(self, false)

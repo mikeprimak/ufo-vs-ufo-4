@@ -172,8 +172,9 @@ func _serve_depositors(delta: float) -> void:
 		left -= delta
 		if left <= 0.0:
 			left = Tuning.bank_upload_interval
-			if hold.take_one():
-				_upload_one(s)
+			var worth: int = hold.take_one()   # the specimen's banked worth (H7)
+			if worth > 0:
+				_upload_one(s, worth)
 		_timers[id] = left
 	for id in _timers.keys():
 		if not seen.has(id):
@@ -186,13 +187,15 @@ func _serve_depositors(delta: float) -> void:
 ## rising scale — the abduction sound played back the other way.
 ##
 ## H3: the upload is also the SCORE and the game's ONLY HEAL (§4, user-ruled
-## and re-affirmed): one point banked and bank_heal_per_specimen hp per
-## specimen — a sip keeps you alive, a feast wins the match, and the wounded
-## are pulled toward the most predictable place on the map.
-func _upload_one(s: Node3D) -> void:
-	GameState.record_bank(s, 1)
+## and re-affirmed): `worth` points banked and worth × bank_heal_per_specimen
+## hp — worth is 1 for everything but the scientist (H7, §8), who banks and
+## heals as the several specimens he is worth. A sip keeps you alive, a feast
+## wins the match, and the wounded are pulled toward the most predictable
+## place on the map.
+func _upload_one(s: Node3D, worth := 1) -> void:
+	GameState.record_bank(s, worth)
 	if s.has_method("heal"):
-		s.heal(Tuning.bank_heal_per_specimen)
+		s.heal(Tuning.bank_heal_per_specimen * float(worth))
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -205,6 +208,8 @@ func _upload_one(s: Node3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	m.global_position = s.global_position + Vector3.UP * 0.5
+	# the scientist's mote rides up visibly bigger — a rich upload LOOKS rich
+	m.scale = Vector3.ONE * (1.0 + 0.3 * float(mini(worth, 7) - 1))
 	_risers.append({"mesh": m, "t": 0.0, "from": m.global_position})
 	Sfx.voomp(s, s.global_position)
 

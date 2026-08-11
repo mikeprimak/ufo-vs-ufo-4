@@ -100,6 +100,19 @@ var _tint := Color(0.30, 0.78, 1.0)
 var _warn := -1.0           # <0 = not in the final window; else s since it opened
 var _warn_sec := -1         # last whole second we beeped on, so each numeral chimes once
 
+## THE EVENT BANNER (H7): a one-shot announcement line any system can post —
+## the scientist director's "SCIENTIST SPOTTED" is the first customer. Lives
+## here because this node already owns the game's headline-type grammar (font,
+## outline, punch curve) and is idle for the whole middle of the match; a new
+## node would be a second copy of all of it. Drawn ABOVE the header line so a
+## mid-match note and the final-countdown banner can coexist.
+const NOTE_S := 3.5          # how long a posted note stays up
+const NOTE_PX := 40
+const NOTE_Y := 0.28         # of viewport height — clear of the top strip and HEAD_Y
+var _note := -1.0            # <0 = no note; else s since it was posted
+var _note_text := ""
+var _note_tint := Color(1.0, 0.9, 0.6)
+
 @onready var _font: Font = ThemeDB.fallback_font
 @onready var _player: Node3D = get_node("../../..")
 
@@ -124,9 +137,31 @@ func _on_match_started() -> void:
 	queue_redraw()
 
 
+## Post a one-shot banner (H7). Safe from any node; ignored while the intro
+## count itself is running (the count outranks everything for those seconds).
+func announce(text: String, tint: Color) -> void:
+	_note = 0.0
+	_note_text = text
+	_note_tint = tint
+	visible = true
+	queue_redraw()
+
+
+func _tick_note(delta: float) -> void:
+	if _note < 0.0:
+		return
+	_note += delta
+	if _note >= NOTE_S:
+		_note = -1.0
+		if _warn < 0.0:
+			visible = false
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if _t < 0.0:
 		_tick_warning(delta)
+		_tick_note(delta)
 		return
 	# THE FIRST FRAME'S DELTA IS A LIE. The card starts one idle frame after the
 	# arena populator's _ready, and building an arena takes the better part of a
@@ -161,7 +196,8 @@ func _tick_warning(delta: float) -> void:
 		if _warn >= 0.0:
 			_warn = -1.0
 			_warn_sec = -1
-			visible = false
+			if _note < 0.0:   # a posted note keeps the canvas alive (H7)
+				visible = false
 		return
 	if _warn < 0.0:
 		_warn = 0.0
@@ -191,6 +227,8 @@ func _draw() -> void:
 	if _t < 0.0:
 		if _warn >= 0.0:
 			_draw_warning()
+		if _note >= 0.0:
+			_draw_note()
 		return
 	var u: float = _t / Tuning.match_intro_s
 	var vp := get_viewport_rect().size
@@ -287,6 +325,18 @@ func _draw_warning() -> void:
 			0.0, TAU, 48, Color(WARN_TINT.r, WARN_TINT.g, WARN_TINT.b, nc.a * 0.45),
 			maxf(5.0 * (1.0 - k), 1.0), true)
 	_centred(str(sec), at_px, int(COUNT_PX * scale), nc, true)
+
+
+## The posted note (H7): same punch-in/fade grammar as the warn banner, its own
+## line higher up. Whatever tint the poster chose, cooled from white-hot.
+func _draw_note() -> void:
+	var vp := get_viewport_rect().size
+	var b: float = _note / NOTE_S
+	var punch: float = exp(-b * 6.0)
+	var col: Color = _note_tint.lerp(Color(1, 1, 1), punch * 0.85)
+	col.a = clampf(1.0 - b * b, 0.0, 1.0)
+	_centred(_note_text, Vector2(vp.x * 0.5, vp.y * NOTE_Y),
+			int(NOTE_PX * (1.0 + 0.35 * punch)), col, true)
 
 
 ## Four-direction outline under a bright core — the round-7 reticle rule applied

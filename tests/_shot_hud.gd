@@ -54,7 +54,10 @@ func _ready() -> void:
 	GameState.record_bank(player, 1)
 	var hold: Node = player.get_node_or_null("CargoHold")
 	if hold:
-		hold.add(2)
+		# H7 semantics: add() is ONE specimen of a given WORTH — two calls = two
+		# ordinary specimens (add(2) would be one scientist-grade prize)
+		hold.add()
+		hold.add()
 	for i in 8:
 		await get_tree().process_frame
 	await _shot(dir, "hud_kill_pop")

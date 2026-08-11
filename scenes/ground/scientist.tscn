@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/scientist.gd" id="1_scientist"]
+
+[sub_resource type="CapsuleMesh" id="torso_mesh"]
+radius = 0.22
+height = 0.95
+
+[sub_resource type="StandardMaterial3D" id="torso_mat"]
+albedo_color = Color(0.92, 0.93, 0.95, 1)
+
+[sub_resource type="SphereMesh" id="head_mesh"]
+radius = 0.17
+height = 0.34
+
+[sub_resource type="StandardMaterial3D" id="head_mat"]
+albedo_color = Color(0.6, 0.48, 0.38, 1)
+
+[node name="Scientist" type="Node3D"]
+script = ExtResource("1_scientist")
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Torso" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+mesh = SubResource("torso_mesh")
+surface_material_override/0 = SubResource("torso_mat")
+
+[node name="Head" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.28, 0)
+mesh = SubResource("head_mesh")
+surface_material_override/0 = SubResource("head_mat")

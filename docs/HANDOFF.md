@@ -60,6 +60,7 @@
 > | H4 — notched health | `h4-notches` | **done** |
 > | H5 — dropped cargo → ⛳ playtest gate | `h5-drops` | **done — GATE CLEARED, see below** |
 > | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — untested by Mike** |
+> | H7 — the scientist | `h7-scientist` | **done — untested by Mike** |
 >
 > ## ⛳ THE GATE CLEARED (2026-08-10, second flight)
 >
@@ -95,9 +96,27 @@
 > (hull, tractor beam, scoreboard, kill feed) deliberately untouched — §10
 > parks it.
 >
-> **Next:** H7 (the scientist) → H8 (rival harvest AI — the big one) → H9
-> (all arenas + spec reconciliation, incl. the CLAUDE.md rewrites listed in
-> HARVEST_PLAN.md).
+> **H7 notes (2026-08-10):** the scientist is CARGO, not score (§8's
+> load-bearing call). `cargo_hold.gd` carries a per-specimen WORTH manifest
+> now — `add(worth)` is ONE specimen, `take_one()` returns its worth (FIFO up
+> the beam), `dump()` returns the manifest and the beam spills a worth>1
+> entry back out AS a scientist (`scenes/ground/scientist.tscn`, 25s drop
+> clock like everything else); `has_prize()` feeds the carrier tell. The bank
+> pays `record_bank(s, worth)` and heals `bank_heal_per_specimen × worth`.
+> `scripts/scientist_director.gd` (instanced by the arena, fed candidate
+> sites like district_regen's slots): 3 spawns at 25/55/85%, worths 3/5/7,
+> site UNSEEDED and never repeated back-to-back, 2 shotgunner guards ringed
+> around the grab, a WARM beacon column at the site (dies when the scientist
+> leaves ~30u), a warm pulsing tell over the carrier's hull, and a banner via
+> `match_intro.announce()` (new one-shot event-banner API on the card node —
+> "SCIENTIST SPOTTED · TEST RANGE · WORTH 5"). Sector 51 sites: facility
+> apron / test range / dry wash / crater rim / north lane.
+> `tests/_probe_cargo.tscn` (17 checks) covers the manifest + a forced
+> director spawn. No announce STING yet — the banner + beacon carry it;
+> flag if it needs audio.
+>
+> **Next:** H8 (rival harvest AI — the big one) → H9 (all arenas + spec
+> reconciliation, incl. the CLAUDE.md rewrites listed in HARVEST_PLAN.md).
 >
 > **H5 notes (2026-08-10):** the spill moved from Health to the beam:
 > `tractor_beam._on_died` dumps the WHOLE `CargoHold` (died fires on falters

@@ -227,6 +227,11 @@ var bank_heal_per_specimen := 24.0       # hp per uploaded specimen — banking 
 var notch_count := 3                     # notches in the health bar → notch_count+1 segments (§5, RULED: "three notches... divided into four quarters"). Crossing one = a falter; the last segment at zero = eliminated
 var notch_clamp := true                  # §5.3 RULED "notches clamp for now": a hit can never carry past a notch. false = the overflow rule (carry the spill into the next segment, never two notches in one hit) — the fix if the sniper feels robbed in playtest
 var cargo_drop_lifetime := 25.0          # s a spilled hold stays grabbable at the crash site (§7) — a brief contested pile, blinking out at the end; the scramble is the payoff
+# ---- THE SCIENTIST (H7 — HARVEST_SPEC §8; shape RULED, numbers ASSUMED) ----
+var scientist_spawns := 3                # contests per match — a single spawn is a coinflip rolled once; three give the match a pulse and the trailing player a next one to plan for
+var scientist_values := [3, 5, 7]        # cargo each is worth, escalating — total ≈ 75% of the quota if you take all three; ONE hold slot each (value concentrates, bulk doesn't)
+var scientist_spawn_fracs := [0.25, 0.55, 0.85]  # when in the match each appears (fraction elapsed)
+var scientist_guards := 2                # shotgunners ringing the site — a careless grab arrives into the fight weaker (§8)
 
 # ---- Yields + the two item slots (3.3 — ECONOMY_V2 §5/§7: humans/livestock →
 # ---- health · military vehicles → offensive · civilian vehicles → defensive;

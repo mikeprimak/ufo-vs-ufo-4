@@ -64,6 +64,13 @@ func yield_amount() -> float:
 	return Tuning.yield_health_human
 
 
+## H7 (HARVEST_SPEC §8): what one of these is worth when BANKED. Everything is
+## 1 (§2: all cargo is worth 1, user-ruled); the scientist overrides — the one
+## ruled exception.
+func cargo_worth() -> int:
+	return 1
+
+
 ## Humans are the 2.3 pool/score resource (books retire at 3.4);
 ## vehicles/livestock live outside those books.
 func pool_tracked() -> bool:
