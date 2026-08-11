@@ -53,16 +53,35 @@
 >
 > | Step | Tag | State |
 > |---|---|---|
-> | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done** |
-> | H1 — cargo hold | `h1-cargo` | **done** |
-> | H2 — the bank | `h2-bank` | **done** |
-> | H3 — score/heal/win | `h3-score` | **done** |
-> | H4 — notched health | `h4-notches` | **done** |
-> | H5 — dropped cargo → ⛳ playtest gate | `h5-drops` | **done — GATE CLEARED, see below** |
-> | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — untested by Mike** |
-> | H7 — the scientist | `h7-scientist` | **done — untested by Mike** |
-> | H8 — rival harvest AI | `h8-ai` | **done — untested by Mike** |
-> | H9 — all arenas + spec reconciliation | `h9-shell` | **done — THE PLAN IS COMPLETE; untested by Mike** |
+> | H0 — refill removed, occupied slot locked | `h0-no-refill` | **done — approved** |
+> | H1 — cargo hold | `h1-cargo` | **done — approved** |
+> | H2 — the bank | `h2-bank` | **done — approved** |
+> | H3 — score/heal/win | `h3-score` | **done — approved** |
+> | H4 — notched health | `h4-notches` | **done — approved** |
+> | H5 — dropped cargo → ⛳ playtest gate | `h5-drops` | **done — approved (gate flight)** |
+> | H6 — weapon colours + torpedo shuffle | `h6-colour` | **done — approved** |
+> | H7 — the scientist | `h7-scientist` | **done — approved** |
+> | H8 — rival harvest AI | `h8-ai` | **done — approved** |
+> | H9 — all arenas + spec reconciliation | `h9-shell` | **done — approved. THE PLAN IS COMPLETE AND PLAYTESTED** |
+>
+> ## ✅ THE WHOLE HARVEST IS APPROVED (2026-08-10, third flight)
+>
+> Mike flew the H6–H9 batch and closed the day: **"i tested. this is good."**
+> Blanket verdict on the entire mode — the loop (approved at the gate), the
+> weapon colours + torpedo shuffle, the scientist, the rival harvest AI, and
+> the mode across all five arenas. As always, a later contradicting note is a
+> RETUNE, not a reversal.
+>
+> **Still open after the approval (nothing blocks):**
+> - `main` is still the preserved deathmatch — merging `harvest` into it is
+>   MIKE'S call to make explicitly; approval to play is not approval to merge.
+> - The ⚠ ASSUMED sideline of decoy/gravity well/plasma trail
+>   (`Tuning.legacy_defensives_sidelined`) rode in approved — flag it again
+>   only if Mike asks where those items went.
+> - Re-time `match_time` (180) against a measured harvest→bank cycle; watch
+>   whether the 4th notch is ever approached (§6.3).
+> - Parked: saucer identity colour · hull variety · drones rework · the
+>   mission wrapper (HARVEST_SPEC §14).
 >
 > ## ⛳ THE GATE CLEARED (2026-08-10, second flight)
 >
